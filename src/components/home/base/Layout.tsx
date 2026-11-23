@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Children, type ReactNode } from "react";
 import Card from "@/components/shared/ui/containers/gem/Card";
+import { DUR, EASE } from "@/components/shared/lib/motion";
 import {
   getAboutSection,
   getExperienceSection,
@@ -63,7 +64,7 @@ const deckContainerVariants = {
   exit: {
     transition: {
       staggerChildren: 0,
-      duration: 0.2,
+      duration: DUR.base,
     },
   },
 };
@@ -73,11 +74,11 @@ const deckItemVariants = {
   visible: {
     y: 0,
     opacity: 1,
-    transition: { duration: 0.3, ease: [0.4, 0, 0.2, 1] },
+    transition: { duration: DUR.enter, ease: EASE.standard },
   },
   exit: {
     opacity: 0,
-    transition: { duration: 0.2 },
+    transition: { duration: DUR.base, ease: EASE.exit },
   },
 } as const;
 
@@ -103,13 +104,13 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
 
   return (
     <div
-      className="fixed inset-0 z-20 pointer-events-none grid content-start justify-items-center gap-y-2 md:gap-y-4"
+      className="fixed inset-0 z-20 pointer-events-none grid content-start justify-items-center gap-y-2 tablet:gap-y-4"
       style={{ paddingTop: isLarge ? "14vh" : "8vh" }}
     >
 
       {/* Row 1 — Narrative Panel */}
       <motion.div
-        className="pointer-events-auto w-[min(92vw,540px)]"
+        className="pointer-events-auto w-[min(92vw,var(--width-panel))]"
       >
         <Card>
           <AnimatePresence mode="wait" initial={false}>
@@ -117,15 +118,15 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
               key={activeSection}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE.exit } }}
+              transition={{ duration: DUR.base, ease: EASE.enter }}
             >
               <div className="mb-4 text-center relative z-20">
-                <h2 className="text-lg md:text-xl font-display font-bold tracking-wider text-cyan-300 uppercase inline-block mx-auto">
+                <h2 className="text-title font-display font-bold tracking-wide text-text uppercase inline-block mx-auto">
                   {config.heading}
                 </h2>
               </div>
-              <div className="text-sm text-white/70 leading-relaxed">
+              <div className="text-body text-text-muted leading-relaxed">
                 {config.panelContent}
               </div>
             </motion.div>
@@ -137,7 +138,7 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
       {hasTabs && (
         <div
           role="tablist"
-          className="w-[min(92vw,540px)] pointer-events-auto flex justify-center gap-3 md:gap-6"
+          className="w-[min(92vw,var(--width-panel))] pointer-events-auto flex justify-center gap-3 tablet:gap-6"
         >
           {config.deckTabs!.map((tab, i) => (
             <Card
@@ -145,7 +146,7 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
               flippable
               isFlipped={selectedIndex === i}
               onFlip={() => setSelectedIndex((prev) => (prev === i ? null : i))}
-              className="h-32 md:h-40 cursor-pointer"
+              className="h-32 tablet:h-40 cursor-pointer"
               size="sm"
             >
               {tab.label}
@@ -163,9 +164,9 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="pointer-events-auto px-4 md:px-0 overflow-y-auto md:overflow-y-visible max-h-[50vh] md:max-h-none w-[min(92vw,540px)]"
+            className="pointer-events-auto px-4 tablet:px-0 overflow-y-auto tablet:overflow-y-visible max-h-[50vh] tablet:max-h-none w-[min(92vw,var(--width-panel))]"
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 tablet:grid-cols-3 gap-4">
               <DeckItems>{config.deckContent}</DeckItems>
             </div>
           </motion.div>
@@ -178,14 +179,14 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
           {selectedIndex !== null && (
             <motion.div
               key={selectedIndex}
-              className="w-[min(92vw,540px)] pointer-events-auto"
+              className="w-[min(92vw,var(--width-panel))] pointer-events-auto"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+              exit={{ opacity: 0, y: -10, transition: { duration: DUR.base, ease: EASE.exit } }}
+              transition={{ duration: DUR.enter, ease: EASE.standard }}
             >
               <Card>
-                <div className="text-sm text-white/70 leading-relaxed">
+                <div className="text-body text-text-muted leading-relaxed">
                   {config.deckTabs![selectedIndex].detail}
                 </div>
               </Card>

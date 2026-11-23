@@ -52,7 +52,7 @@ export default function Scene({ children }: { children?: React.ReactNode }) {
       <canvas ref={flamesRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       <canvas ref={topRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       <div
-        className={`absolute inset-0 bg-black pointer-events-none transition-opacity duration-1000 ease-out ${ready ? "opacity-0" : "opacity-100"}`}
+        className={`absolute inset-0 bg-void pointer-events-none transition-opacity duration-(--duration-scene) ease-(--ease-enter) ${ready ? "opacity-0" : "opacity-100"}`}
       />
     </div>
   );

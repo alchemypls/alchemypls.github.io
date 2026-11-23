@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useSurveyStore } from '@/store/surveyStore';
 import { Button } from '@/components/shared/ui/containers/gem/Button';
 import CoriBubble from '@/components/game/cori/CoriBubble';
+import { DUR, EASE } from '@/components/shared/lib/motion';
 
 const SCANNER_LABELS: Record<string, string> = {
   far: 'NO SIGNAL',
@@ -13,11 +14,18 @@ const SCANNER_LABELS: Record<string, string> = {
 };
 
 const SCANNER_COLORS: Record<string, string> = {
-  far: 'text-white/30',
-  close: 'text-yellow-400/80',
-  scannable: 'text-cyan-400',
-  complete: 'text-emerald-400',
+  far: 'text-text-faint',
+  close: 'text-gold',
+  scannable: 'text-signal',
+  complete: 'text-signal',
 };
+
+// Dev controls (dev builds only, not designed): quiet line buttons on the tokens
+const DEV_BTN =
+  'border border-line hover:border-text-faint text-text-muted hover:text-text leading-none ' +
+  'transition-colors duration-(--duration-fast) ease-(--ease-standard) ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal';
+const DEV_LABEL = 'font-mono text-micro tracking-spaced text-text-faint uppercase w-12';
 
 export default function GameHUD() {
   const scannerState = useSurveyStore((s) => s.scannerState);
@@ -39,23 +47,23 @@ export default function GameHUD() {
       className="fixed inset-0 z-50 pointer-events-none"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.6 }}
+      transition={{ duration: DUR.slow, ease: EASE.enter }}
     >
       {/* Top bar */}
-      <div className="absolute top-0 left-0 right-0 flex items-start justify-between p-4 md:p-6">
+      <div className="absolute top-0 left-0 right-0 flex items-start justify-between p-3 tablet:p-6 desktop:p-12">
 
         {/* Scanner */}
         <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[9px] tracking-[0.35em] text-white/30 uppercase">Scanner</span>
+          <div className="flex flex-col gap-1">
+            <span className="font-mono text-micro tracking-spread text-text-faint uppercase">Scanner</span>
             <AnimatePresence mode="wait">
               <motion.span
                 key={scannerState}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.2 }}
-                className={`text-[10px] tracking-[0.25em] uppercase font-display ${SCANNER_COLORS[scannerState]}`}
+                exit={{ opacity: 0, y: -4, transition: { duration: DUR.fast, ease: EASE.exit } }}
+                transition={{ duration: DUR.base, ease: EASE.enter }}
+                className={`font-mono text-micro tracking-spaced uppercase ${SCANNER_COLORS[scannerState]}`}
               >
                 {SCANNER_LABELS[scannerState]}
               </motion.span>
@@ -72,30 +80,26 @@ export default function GameHUD() {
       </div>
 
       {/* Dev controls */}
-      <div className="absolute bottom-16 left-4 pointer-events-auto flex flex-col gap-2">
+      <div className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
         {/* Zoom */}
         <div className="flex items-center gap-2">
-          <span className="text-[9px] tracking-[0.25em] text-white/30 uppercase w-12">Zoom</span>
+          <span className={DEV_LABEL}>Zoom</span>
           <button
-            className="w-6 h-6 text-white/50 hover:text-white border border-white/20 hover:border-white/40 text-sm leading-none"
+            className={`w-6 h-6 text-body ${DEV_BTN}`}
             onClick={() => setDevZoom(Math.max(5, devZoom - 5))}
           >−</button>
-          <span className="text-[10px] text-white/40 w-6 text-center">{devZoom}</span>
+          <span className="font-mono text-micro text-text-muted w-6 text-center">{devZoom}</span>
           <button
-            className="w-6 h-6 text-white/50 hover:text-white border border-white/20 hover:border-white/40 text-sm leading-none"
+            className={`w-6 h-6 text-body ${DEV_BTN}`}
             onClick={() => setDevZoom(devZoom + 5)}
           >+</button>
         </div>
 
         {/* Zone lines toggle */}
         <div className="flex items-center gap-2">
-          <span className="text-[9px] tracking-[0.25em] text-white/30 uppercase w-12">Lines</span>
+          <span className={DEV_LABEL}>Lines</span>
           <button
-            className={`px-2 h-6 border text-[9px] tracking-widest uppercase leading-none ${
-              showZoneLines
-                ? 'text-white/50 border-white/20 hover:text-white hover:border-white/40'
-                : 'text-white/20 border-white/10 hover:text-white/40'
-            }`}
+            className={`px-2 h-6 font-mono text-micro tracking-wide uppercase ${DEV_BTN} ${showZoneLines ? '' : '!text-text-faint'}`}
             onClick={toggleZoneLines}
           >
             {showZoneLines ? 'On' : 'Off'}
@@ -104,17 +108,17 @@ export default function GameHUD() {
 
         {/* Unlock */}
         <div className="flex items-center gap-2">
-          <span className="text-[9px] tracking-[0.25em] text-white/30 uppercase w-12">Unlock</span>
+          <span className={DEV_LABEL}>Unlock</span>
           <button
-            className="px-2 h-6 text-white/50 hover:text-cyan-400 border border-white/20 hover:border-cyan-400/40 text-[9px] tracking-widest uppercase leading-none disabled:opacity-20 disabled:cursor-not-allowed"
+            className={`px-2 h-6 font-mono text-micro tracking-wide uppercase ${DEV_BTN} hover:!text-signal hover:!border-signal/40 disabled:opacity-20 disabled:cursor-not-allowed`}
             onClick={() => nextConstellation && unlockConstellation(nextConstellation)}
             disabled={!nextConstellation}
           >
             {nextConstellation ?? 'All'}
           </button>
-          <span className="text-[9px] text-white/20">{unlockedConstellations.length}/{ALL_CONSTELLATIONS.length}</span>
+          <span className="font-mono text-micro text-text-muted">{unlockedConstellations.length}/{ALL_CONSTELLATIONS.length}</span>
           <button
-            className="px-2 h-6 text-white/30 hover:text-red-400 border border-white/10 hover:border-red-400/40 text-[9px] tracking-widest uppercase leading-none disabled:opacity-20 disabled:cursor-not-allowed"
+            className={`px-2 h-6 font-mono text-micro tracking-wide uppercase ${DEV_BTN} hover:!text-ember hover:!border-ember/40 disabled:opacity-20 disabled:cursor-not-allowed`}
             onClick={resetProgress}
             disabled={unlockedConstellations.length === 0}
           >
@@ -127,15 +131,15 @@ export default function GameHUD() {
       <CoriBubble />
 
       {/* Bottom bar */}
-      <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-4 md:p-6">
+      <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
         {/* Controls hint */}
-        <div className="text-[9px] tracking-[0.2em] text-white/20 uppercase leading-relaxed">
+        <div className="font-mono text-micro tracking-spaced text-text-faint uppercase leading-relaxed">
           WASD · move · Shift · thrust · hold LMB / space · silk · RMB / R · recall · C · ask C.O-R.I
         </div>
 
         {/* Progress */}
         <div className="text-right">
-          <span className="text-[9px] tracking-[0.25em] text-white/25 uppercase">
+          <span className="font-mono text-micro tracking-spaced text-text-faint uppercase">
             {scannedNodeIds.length} nodes scanned
           </span>
         </div>

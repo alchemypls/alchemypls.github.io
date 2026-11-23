@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { TYPE_RATE } from "./director";
 import { coriAnchor, useCoriStore } from "./store";
 import type { CoriMood } from "./types";
+import { DUR, EASE } from "@/components/shared/lib/motion";
 
 /**
  * C.O-R.I's speech bubble: rides beside the butterfly, types its line out,
@@ -15,12 +16,17 @@ import type { CoriMood } from "./types";
  * the game each frame), so following the butterfly costs no React renders.
  */
 
+/** Mood colors her live dot, line, glow and pointers (Color: Cori's moods). */
 const MOOD_ACCENT: Record<CoriMood, string> = {
-  neutral: "#67e8f9", // cyan-300
-  happy: "#6ee7b7",   // emerald-300
-  curious: "#c4b5fd", // violet-300
-  alert: "#fcd34d",   // amber-300
+  neutral: "var(--color-signal)",
+  happy: "var(--color-gold)",
+  curious: "var(--color-flame)",
+  alert: "var(--color-ember)",
 };
+/** Her eyebrow takes the mood too, except alert: ember fails as small text at 90%, so it stays cream. */
+const MOOD_EYEBROW: Record<CoriMood, string> = { ...MOOD_ACCENT, alert: "var(--color-text)" };
+/** `color` at `pct`% opacity (works for CSS variables, unlike hex-alpha suffixes). */
+const mix = (color: string, pct: number) => `color-mix(in oklab, ${color} ${pct}%, transparent)`;
 
 /** Bubble sits this far (px) up-and-beside the butterfly. */
 const OFFSET = 26;
@@ -97,7 +103,9 @@ export default function CoriBubble() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const accent = MOOD_ACCENT[line?.mood ?? "neutral"];
+  const mood = line?.mood ?? "neutral";
+  const accent = MOOD_ACCENT[mood];
+  const typing = !!line && typed < line.text.length;
   const shown = line ? line.text.slice(0, typed) : "";
 
   return (
@@ -110,17 +118,17 @@ export default function CoriBubble() {
               key={line.key}
               initial={{ opacity: 0, scale: 0.92, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: -4 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className="relative max-w-[min(300px,70vw)] rounded-lg border bg-black/65 backdrop-blur-sm"
-              // Inline padding: globals.css has an unlayered `* { padding: 0 }` that beats Tailwind's px-/py- utilities
-              style={{ padding: "8px 12px", borderColor: `${accent}55`, boxShadow: `0 0 18px ${accent}22` }}
+              exit={{ opacity: 0, scale: 0.96, y: -4, transition: { duration: DUR.fast, ease: EASE.exit } }}
+              transition={{ duration: DUR.base, ease: EASE.enter }}
+              // Alive while typing: the glow in her mood color (Shape & Depth)
+              className={`relative max-w-[min(300px,70vw)] border bg-surface/65 backdrop-blur-xs px-3 py-2 transition-shadow duration-(--duration-base) ${typing ? "shadow-glow-active" : ""}`}
+              style={{ borderColor: mix(accent, 35), ["--glow-color" as string]: accent }}
             >
-              <div className="flex items-center gap-1.5" style={{ marginBottom: 2 }}>
+              <div className="flex items-center gap-1.5 mb-0.5">
                 <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: accent }} />
-                <span className="font-display text-[9px] uppercase tracking-[0.3em]" style={{ color: accent }}>C.O-R.I</span>
+                <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>C.O-R.I</span>
               </div>
-              <p className="text-[13px] leading-snug text-white/90">
+              <p className="text-body leading-snug text-text">
                 {shown}
                 {/* Reserve the full text's space so the bubble doesn't grow while typing */}
                 <span className="invisible">{line.text.slice(typed)}</span>
@@ -131,15 +139,15 @@ export default function CoriBubble() {
       </div>
 
       {/* On-screen target marker */}
-      <div ref={markRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-300">
+      <div ref={markRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-(--duration-base)">
         <div className="-translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full border animate-ping"
-          style={{ borderColor: `${accent}99` }} />
+          style={{ borderColor: mix(accent, 60) }} />
       </div>
 
       {/* Off-screen arrow (points right before rotation) */}
-      <div ref={arrowRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-300">
+      <div ref={arrowRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-(--duration-base)">
         <svg width="26" height="26" viewBox="-13 -13 26 26" className="-translate-x-1/2 -translate-y-1/2 overflow-visible">
-          <path d="M -6 -9 L 8 0 L -6 9 L -2 0 Z" fill={accent} fillOpacity="0.85" />
+          <path d="M -6 -9 L 8 0 L -6 9 L -2 0 Z" style={{ fill: accent }} fillOpacity="0.85" />
         </svg>
       </div>
     </div>

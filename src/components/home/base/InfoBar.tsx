@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/shared/ui/containers/gem/Button";
 import { useSurveyStore } from "@/store/surveyStore";
 import type { OrbContent } from "@/components/home/pages/types";
+import { DUR, EASE } from "@/components/shared/lib/motion";
 
 interface InfoBarProps {
   activeSection: string;
@@ -14,20 +15,20 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
   const setGameActive = useSurveyStore((state) => state.setGameActive);
 
   return (
-    <div className="fixed left-6 bottom-8 md:left-12 md:bottom-12 pointer-events-auto z-40">
+    <div className="fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40">
       <AnimatePresence mode="wait">
         <motion.div
           key={activeSection}
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3 }}
-          className="flex flex-col gap-1.5 items-start text-left"
+          exit={{ opacity: 0, x: -20, transition: { duration: DUR.base, ease: EASE.exit } }}
+          transition={{ duration: DUR.enter, ease: EASE.enter }}
+          className="flex flex-col gap-2 items-start text-left"
         >
-          <div className="text-cyan-400 text-[10px] md:text-xs tracking-[0.4em] uppercase">
+          <div className="font-mono text-signal text-micro tablet:text-small tracking-spread uppercase">
             {orbContent.date}
           </div>
-          <h2 className="text-2xl md:text-5xl font-black tracking-wider text-white">
+          <h2 className="font-display text-display desktop:text-hero font-bold tracking-wide leading-tight text-text">
             {orbContent.title}
           </h2>
 
@@ -38,15 +39,15 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
                 size="lg"
                 glow
                 onClick={() => setGameActive(true)}
-                className="min-w-[120px] md:min-w-[200px]"
+                className="min-w-[120px] tablet:min-w-[200px]"
               >
                 LAUNCH SHIP
               </Button>
             </div>
           ) : (
             <>
-              <div className="w-16 md:w-24 h-0.5 bg-cyan-500/50 mb-1" />
-              <h3 className="text-white/80 font-display text-sm md:text-lg">
+              <div className="w-16 tablet:w-24 h-0.5 bg-signal/50 mb-1" />
+              <h3 className="text-text font-display font-semibold text-body tablet:text-title">
                 {orbContent.role}
               </h3>
             </>

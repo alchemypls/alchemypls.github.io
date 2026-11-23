@@ -2,7 +2,7 @@ import type { SectionConfig, DeckTab } from "./types";
 
 function TechBadge({ label }: { label: string }) {
   return (
-    <span className="text-xs text-white/80 bg-white/5 border border-white/10 rounded px-2 py-0.5">
+    <span className="text-small text-text bg-plum border border-line rounded-sm px-2 py-0.5">
       {label}
     </span>
   );
@@ -42,18 +42,18 @@ const JOBS: JobData[] = [
 const JOB_TABS: DeckTab[] = JOBS.map((job) => ({
   label: (
     <div className="text-center">
-      <span className="text-cyan-300 font-display text-sm font-semibold block">{job.title}</span>
-      <span className="text-white/40 text-xs font-mono mt-1 block">{job.period}</span>
+      <span className="text-text font-display text-body font-bold block">{job.title}</span>
+      <span className="text-text-faint text-small font-mono mt-1 block">{job.period}</span>
     </div>
   ),
   detail: (
     <div>
       <div className="mb-3 overflow-hidden">
-        <span className="text-cyan-300 font-display text-sm font-semibold float-left">{job.title}</span>
-        <span className="text-white/40 text-xs font-mono float-right mt-0.5">{job.period}</span>
+        <span className="text-text font-display text-body font-bold float-left">{job.title}</span>
+        <span className="text-text-faint text-small font-mono float-right mt-1">{job.period}</span>
       </div>
-      <p className="text-white/60 text-sm leading-relaxed">{job.description}</p>
-      <div className="flex flex-wrap gap-1.5 mt-4 justify-center">
+      <p className="text-text-muted text-body leading-relaxed">{job.description}</p>
+      <div className="flex flex-wrap gap-2 mt-4 justify-center">
         {job.tech.map((t) => (
           <TechBadge key={t} label={t} />
         ))}

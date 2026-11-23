@@ -8,6 +8,7 @@ import InfoBar from "./InfoBar";
 import ContentOrb from "./Orb";
 import ContentLayout from "./Layout";
 import { useSurveyStore } from "@/store/surveyStore";
+import { DUR, EASE, scrollBehavior } from "@/components/shared/lib/motion";
 import {
   getAboutSection,
   getExperienceSection,
@@ -50,7 +51,7 @@ export default function OrreryNavigation() {
         const container = containerRef.current;
         const maxScroll = container.scrollHeight - container.clientHeight;
         const targetScroll = (nextIndex / (SECTIONS.length - 1)) * maxScroll;
-        container.scrollTo({ top: targetScroll, behavior: "smooth" });
+        container.scrollTo({ top: targetScroll, behavior: scrollBehavior() });
       }
     };
 
@@ -79,7 +80,7 @@ export default function OrreryNavigation() {
       className="absolute inset-0 z-50"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 1 } }}
+      exit={{ opacity: 0, transition: { duration: DUR.scene, ease: EASE.exit } }}
     >
       {/* Invisible scrollable container — sits behind UI */}
       <div

@@ -42,8 +42,8 @@ import {
 import { nearestStar } from "../silk/silkRope";
 import { FxState, createFx, resetFxAt, stepFx } from "../render/fx";
 import {
-  View, createArtLayer, drawEnergyBar, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines, drawSilk,
-  drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
+  View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines, drawSilk,
+  drawSlingshot, drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
 } from "../render/skyRender";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
 import { gameDpr } from "../render/pixelRatio";
@@ -430,7 +430,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers
     drawSwarm(top, scene);
     if (playing) {
-      drawEnergyBar(top, scene);
+      drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost
       drawTieProgress(top, scene, CONSTELLATION_NAMES);
     }
     drawMoth(top, scene);

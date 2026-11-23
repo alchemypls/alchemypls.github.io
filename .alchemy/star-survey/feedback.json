@@ -21,24 +21,38 @@
     "why": "Each apply step can be checked against a clean lint."
   },
   {
-    "id": "cori-dot-color",
-    "topic": "avatars",
-    "kind": "question",
-    "text": "Cori's live dot: Avatars says 'live dot gold while speaking'; Color says the dot takes her mood colour (neutral signal, happy gold, curious flame, alert ember). Which one?",
-    "why": "Two decided pages disagree; the build needs one."
+    "id": "page-edge",
+    "topic": "spacing",
+    "kind": "evidence",
+    "text": "Built with the owner's pick: page edge 12 / 24 / 48 (phone / tablet / desktop), not the proposed 16 / 24 / 48. Info readout and game HUD bars use it; the rail stays 16 from the top.",
+    "why": "Chosen on a side-by-side comparison 2026-11-23; the h-edge leaning can close."
   },
   {
-    "id": "load-length",
-    "topic": "opening",
+    "id": "moth-halo-color",
+    "topic": "color",
     "kind": "question",
-    "text": "The PDF's Story page says the load is 'about 6 s, skippable'; Opening lists load length as open. Is 6 s decided?",
-    "why": "The drawing and the brief disagree."
+    "text": "Color maps skyRender [186,236,214] to signal and calls it the shift bar, but in the code it's the moth's halo (MOTH_GLOW, the soft glow behind him that swells on thrust). The shift bar's color was [127,255,216]. Effects says character colors stay. Is the halo character (keep mint) or overlay (signal)? Left mint for now.",
+    "why": "The brief's survey note names the wrong thing; the two readings change how the moth looks."
   },
   {
-    "id": "font-tokens",
-    "topic": "type",
+    "id": "moth-body-color",
+    "topic": "color",
     "kind": "question",
-    "text": "tokens/theme.css sets --font-display/--font-sans/--font-mono to literal family names; the Type brief says load them with next/font and point the tokens at its CSS variables. The build will follow the brief; should the theme export match it?",
-    "why": "Keeps the one token set truly one."
+    "text": "Color says moth body rgb(72,40,98) → plum, but the same brief marks character colors (moth included) as superseded by Effects: 'stay as they are'. Left unchanged. Which wins?",
+    "why": "Two lines of the same brief disagree."
+  },
+  {
+    "id": "scan-complete-color",
+    "topic": "color",
+    "kind": "question",
+    "text": "Scan complete: Color maps emerald-400 → signal, Shape lists 'scan complete (gold, one pulse)' as alive. Built signal for now (the scanner is dev-only, so it barely matters).",
+    "why": "Color and Shape disagree."
+  },
+  {
+    "id": "rail-phone-early",
+    "topic": "responsive",
+    "kind": "evidence",
+    "text": "Phones already show the rail's dots + only the current label (brought forward from Responsive into step 1): at the 10px type floor the six labels overlapped at 390px.",
+    "why": "Type's floor and the old 320px rail can't coexist on phones."
   }
 ]

@@ -30,17 +30,17 @@ const CONTRIBUTIONS: ContributionData[] = [
 const CONTRIBUTION_TABS: DeckTab[] = CONTRIBUTIONS.map((contrib) => ({
   label: (
     <div className="text-center">
-      <span className="text-cyan-300 font-display text-sm font-semibold block">{contrib.project}</span>
-      <span className="text-white/30 text-xs font-mono mt-1 block">{contrib.impact}</span>
+      <span className="text-text font-display text-body font-bold block">{contrib.project}</span>
+      <span className="text-text-faint text-small font-mono mt-1 block">{contrib.impact}</span>
     </div>
   ),
   detail: (
     <div>
-      <span className="text-cyan-300 font-display text-sm font-semibold block text-center mb-3">
+      <span className="text-text font-display text-body font-bold block text-center mb-3">
         {contrib.project}
       </span>
-      <p className="text-white/60 text-sm leading-relaxed text-center">{contrib.description}</p>
-      <span className="text-white/30 text-xs font-mono mt-3 block text-center">{contrib.impact}</span>
+      <p className="text-text-muted text-body leading-relaxed text-center">{contrib.description}</p>
+      <span className="text-text-faint text-small font-mono mt-3 block text-center">{contrib.impact}</span>
     </div>
   ),
 }));

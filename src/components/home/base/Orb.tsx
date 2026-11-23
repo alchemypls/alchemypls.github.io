@@ -58,14 +58,14 @@ export default function ContentOrb({ activeSection, scrollProgress, onScrollTo, 
           style={{ rotateZ: smoothRotation }}
         >
           {/* Outer Ring */}
-          <div className="absolute inset-0 border border-cyan-500/40 rounded-full border-dashed animate-[spin_60s_linear_infinite]" />
+          <div className="absolute inset-0 border border-signal/40 rounded-full border-dashed motion-safe:animate-[spin_60s_linear_infinite]" />
 
           {/* Middle Ring */}
-          <div className="absolute inset-12 md:inset-24 border border-cyan-400/50 rounded-full" />
+          <div className="absolute inset-12 tablet:inset-24 border border-signal/50 rounded-full" />
 
           {/* Receiver Port */}
           <div
-            className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 flex items-center justify-center z-50 ml-[3px] touch-none"
+            className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 flex items-center justify-center z-50 ml-1 touch-none"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}

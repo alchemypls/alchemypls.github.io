@@ -15,6 +15,9 @@ export interface ZoneData {
 const SCALE = GAME_UNITS_PER_DEGREE; // world units per degree
 const LINE_OPACITY = 0.15;
 const FADE_SECONDS = 0.6;
+/** Constellation names: Rajdhani (the display face) from a font file (troika can't use CSS fonts), in signal. */
+const LABEL_FONT = "/fonts/rajdhani-700.woff";
+const SIGNAL = "#3dbdb4";
 
 /** One zone's boundary, fading in while `on` and out after. */
 function ZoneBoundary({ points, on }: { points: THREE.Vector3[]; on: boolean }) {
@@ -33,7 +36,7 @@ function ZoneBoundary({ points, on }: { points: THREE.Vector3[]; on: boolean }) 
     line.visible = level.current > 0;
   });
   // (no `visible` prop: drei passes props to the material too, which would hide it for good)
-  return <Line ref={ref} points={points} color="#ffffff" lineWidth={1} transparent opacity={0} />;
+  return <Line ref={ref} points={points} color="#fff4e3" lineWidth={1} transparent opacity={0} />;
 }
 
 export default function ConstellationZones({ zones }: { zones: ZoneData[] }) {
@@ -61,8 +64,9 @@ export default function ConstellationZones({ zones }: { zones: ZoneData[] }) {
               <Suspense fallback={null}>
                 <Text
                   position={[zone.centroid[0] * SCALE, zone.centroid[1] * SCALE, -0.7]}
+                  font={LABEL_FONT}
                   fontSize={2}
-                  color="#00ffff"
+                  color={SIGNAL}
                   fillOpacity={0.8}
                   anchorX="center"
                   anchorY="middle"

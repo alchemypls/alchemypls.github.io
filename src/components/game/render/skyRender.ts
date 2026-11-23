@@ -31,6 +31,20 @@ import { GameTuning } from "../tuning";
 import { FxState } from "./fx";
 import { gameDpr } from "./pixelRatio";
 
+// ── Canvas text: the site's tokens (Type, Color) ────────────────────────────
+// Every piece of text the game draws is JetBrains Mono, read once from the
+// --font-mono token (next/font's family on <html>), with a plain fallback.
+let monoFamily = "";
+function mono(px: number): string {
+  if (!monoFamily) {
+    const css = typeof document !== "undefined" ? getComputedStyle(document.documentElement) : null;
+    monoFamily = css?.getPropertyValue("--font-mono").trim() || css?.getPropertyValue("--font-jetbrains-mono").trim() || "monospace";
+  }
+  return `${px}px ${monoFamily}`;
+}
+/** Palette as canvas rgba (globals.css @theme). */
+const GOLD = "255,208,59", TEXT = "255,244,227", FAINT = "161,143,170", MUTED = "201,184,196";
+
 /** Camera: world point at the screen centre, px per world unit, screen size (CSS px). */
 export interface View {
   scale: number;
@@ -312,9 +326,9 @@ export function drawTieProgress(ctx: CanvasRenderingContext2D, s: RenderScene, n
   // Silk bent round another constellation's star: say whose it is, so a
   // loop that won't knot isn't a mystery
   ctx.save();
-  ctx.font = "10px monospace";
+  ctx.font = mono(10);
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(200,200,210,0.7)";
+  ctx.fillStyle = `rgba(${FAINT},0.95)`;
   for (const wr of silk.wraps) {
     const st = w.stars[wr.star];
     if (!st || inGroup(silk, w.stars, wr.star) || !onScreen(v, st.x, st.y, st.r)) continue;
@@ -325,9 +339,9 @@ export function drawTieProgress(ctx: CanvasRenderingContext2D, s: RenderScene, n
 
   const name = silk.group ? names[silk.group] ?? silk.group : "";
   ctx.save();
-  ctx.font = "10px monospace";
+  ctx.font = mono(10);
   ctx.textAlign = "center";
-  ctx.fillStyle = done === group.length ? "rgba(255,205,90,0.95)" : "rgba(255,255,255,0.6)";
+  ctx.fillStyle = done === group.length ? `rgba(${GOLD},0.95)` : `rgba(${MUTED},0.95)`;
   ctx.fillText(`${name.toUpperCase()}  ${done} / ${group.length} knotted`, v.w / 2, v.h - 76);
   ctx.restore();
 }
@@ -550,30 +564,40 @@ export function drawEnergyBar(ctx: CanvasRenderingContext2D, s: RenderScene) {
     : k < 0.25 ? "rgba(255,150,70,0.95)" : "rgba(127,255,216,0.9)";
   ctx.fillRect(x, y, free ? bw : bw * k, h);
 
-  // Slingshot wind-up: three pips, the next one filling as a ring
-  const sl = slingshotTier(w.silk);
-  if (sl.star >= 0) {
-    for (let i = 0; i < 3; i++) {
-      const px = x + bw + 18 + i * 16, py = y + h / 2;
-      ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
-      ctx.fillStyle = i < sl.tier ? "rgba(255,205,90,0.95)" : "rgba(255,255,255,0.12)";
-      ctx.fill();
-      if (i === sl.tier && sl.tier < 3) {
-        ctx.beginPath(); ctx.arc(px, py, 7, -Math.PI / 2, -Math.PI / 2 + sl.progress * Math.PI * 2);
-        ctx.strokeStyle = "rgba(255,205,90,0.8)"; ctx.lineWidth = 1.5; ctx.stroke();
-      }
-    }
-    ctx.font = "10px monospace";
-    ctx.fillStyle = sl.tier > 0 ? "rgba(255,205,90,0.95)" : "rgba(255,255,255,0.5)";
-    ctx.fillText(sl.tier > 0 ? "SLINGSHOT — let go to launch" : "SLINGSHOT — wrap to wind up", x + bw + 10, y - 6);
-  }
+  drawSlingshot(ctx, s);
 
   // Second ticks
   ctx.fillStyle = "rgba(0,0,0,0.45)";
   for (let i = 1; i < cap; i++) ctx.fillRect(x + (bw * i) / cap - 0.5, y, 1, h);
 
-  ctx.font = "10px monospace";
-  ctx.fillStyle = f.boosting ? "rgba(255,170,90,0.95)" : "rgba(255,255,255,0.5)";
+  ctx.font = mono(10);
+  ctx.fillStyle = f.boosting ? "rgba(255,170,90,0.95)" : `rgba(${MUTED},0.95)`;
   const status = free ? `FREE ${(f.freeBoostUntil - w.time).toFixed(1)}s` : dry ? "EMPTY — release Shift" : f.boosting ? "THRUST" : f.energy < cap && f.sinceBoost < s.tuning.boostRegenDelay ? "…" : f.energy < cap ? "recharging" : "";
   ctx.fillText(`SHIFT  ${f.energy.toFixed(1)}s  ${status}`, x, y - 6);
+}
+
+/**
+ * Slingshot wind-up (HUD), bottom-centre, while the silk holds a finished
+ * star: three pips, the next one filling as a ring. Drawn beside where the
+ * old thruster bar sat; the bar itself is dev-only now (the trail shows boost).
+ */
+export function drawSlingshot(ctx: CanvasRenderingContext2D, s: RenderScene) {
+  const sl = slingshotTier(s.world.silk);
+  if (sl.star < 0) return;
+  const v = s.view;
+  const bw = 220, h = 7;
+  const x = (v.w - bw) / 2, y = v.h - 52;
+  for (let i = 0; i < 3; i++) {
+    const px = x + bw + 18 + i * 16, py = y + h / 2;
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.fillStyle = i < sl.tier ? `rgba(${GOLD},0.95)` : `rgba(${TEXT},0.12)`;
+    ctx.fill();
+    if (i === sl.tier && sl.tier < 3) {
+      ctx.beginPath(); ctx.arc(px, py, 7, -Math.PI / 2, -Math.PI / 2 + sl.progress * Math.PI * 2);
+      ctx.strokeStyle = `rgba(${GOLD},0.8)`; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  }
+  ctx.font = mono(10);
+  ctx.fillStyle = sl.tier > 0 ? `rgba(${GOLD},0.95)` : `rgba(${MUTED},0.95)`;
+  ctx.fillText(sl.tier > 0 ? "SLINGSHOT — let go to launch" : "SLINGSHOT — wrap to wind up", x + bw + 10, y - 6);
 }

@@ -3,6 +3,7 @@
 import { forwardRef } from 'react';
 import { motion, HTMLMotionProps } from 'framer-motion';
 import { cn } from '@/components/shared/lib/utils';
+import { DUR } from '@/components/shared/lib/motion';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'glass';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -15,46 +16,32 @@ interface ButtonProps extends Omit<HTMLMotionProps<'button'>, 'size'> {
   children: React.ReactNode;
 }
 
+// Interim, on the tokens (Controls in step 2 finishes it: action / quiet, ticks, press burst).
+// action = outlined gold; quiet = signal line. primary → action; secondary, ghost, glass, danger → quiet.
+const ACTION = 'bg-gold/10 border-gold text-gold hover:bg-gold/16 active:bg-gold/22 [--glow-color:var(--color-gold)]';
+const QUIET = 'border-signal/40 text-text-muted hover:border-signal/80 hover:text-text active:bg-signal/14 [--glow-color:var(--color-signal)]';
+
 const variantStyles: Record<ButtonVariant, string> = {
-  primary: `
-    bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-[var(--btn-primary-border)]
-    hover:bg-[var(--btn-primary-hover-bg)] hover:border-[var(--btn-primary-hover-border)]
-    active:bg-[var(--btn-primary-active-bg)]
-  `,
-  secondary: `
-    bg-[var(--btn-secondary-bg)] text-[var(--btn-secondary-text)] border-[var(--btn-secondary-border)]
-    hover:bg-[var(--btn-secondary-hover-bg)] hover:border-[var(--btn-secondary-hover-border)]
-    active:bg-[var(--btn-secondary-active-bg)]
-  `,
-  ghost: `
-    bg-[var(--btn-ghost-bg)] text-[var(--btn-ghost-text)] border-[var(--btn-ghost-border)]
-    hover:bg-[var(--btn-ghost-hover-bg)] hover:text-[var(--btn-ghost-hover-text)] hover:border-[var(--btn-ghost-hover-border)]
-    active:bg-[var(--btn-ghost-active-bg)]
-  `,
-  danger: `
-    bg-[var(--btn-danger-bg)] text-[var(--btn-danger-text)] border-[var(--btn-danger-border)]
-    hover:bg-[var(--btn-danger-hover-bg)] hover:border-[var(--btn-danger-hover-border)]
-    active:bg-[var(--btn-danger-active-bg)]
-  `,
-  glass: `
-    bg-[var(--panel-bg-glass)] text-white border border-white/10 backdrop-blur-md
-    hover:bg-white/10 hover:border-white/30
-    active:bg-white/20
-  `,
+  primary: ACTION,
+  secondary: QUIET,
+  ghost: QUIET,
+  danger: QUIET,
+  glass: QUIET,
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs gap-1.5',
-  md: 'px-4 py-2 text-sm gap-2',
-  lg: 'px-6 py-3 text-base gap-2.5',
+  sm: 'px-3 py-2 text-small gap-2',
+  md: 'px-4 py-2 text-body gap-2',
+  lg: 'px-6 py-3 text-lead gap-3',
 };
 
+// Glow means alive: hover/active glow in the variant's color; the launch (primary + glow) glows at rest
 const glowStyles: Record<ButtonVariant, string> = {
-  primary: '[box-shadow:var(--glow-primary)] hover:[box-shadow:var(--glow-primary-lg)]',
-  secondary: '[box-shadow:var(--glow-secondary)] hover:[box-shadow:var(--glow-secondary-lg)]',
-  ghost: 'hover:[box-shadow:var(--glow-white-sm)]',
-  danger: '[box-shadow:var(--glow-danger)] hover:[box-shadow:var(--glow-danger)]',
-  glass: 'hover:[box-shadow:var(--glow-white-sm)]',
+  primary: 'shadow-glow-active',
+  secondary: '',
+  ghost: '',
+  danger: '',
+  glass: '',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -73,13 +60,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         whileHover={{ scale: disabled ? 1 : 1.02 }}
         whileTap={{ scale: disabled ? 1 : 0.98 }}
-        transition={{ duration: 0.15 }}
+        transition={{ duration: DUR.fast }}
         disabled={disabled || loading}
         className={cn(
           // Base styles
           'relative inline-flex items-center justify-center font-display font-medium',
-          'border rounded uppercase tracking-wider',
-          'transition-all duration-[var(--duration-default)] ease-[var(--ease-default)]',
+          'border uppercase tracking-wide',
+          'transition-[color,background-color,border-color,box-shadow] duration-(--duration-base) ease-(--ease-standard)',
+          'hover:shadow-glow-hover active:shadow-glow-active',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal',
           'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
           // Variant & size
           variantStyles[variant],

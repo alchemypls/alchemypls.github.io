@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useMemo } from "react";
 import { Crystal } from "@/components/shared/ui/effects/crystal";
+import { DUR, EASE } from "@/components/shared/lib/motion";
 
 interface ReceiverDiamondProps {
     activeSection: string;
@@ -34,7 +35,7 @@ export default function ReceiverDiamond({ activeSection, onLaunch, isGameActive 
                 {!isGameActive ? (
                     <motion.div
                         key="crystal"
-                        exit={{ scale: 0, opacity: 0, transition: { duration: 0.5 } }}
+                        exit={{ scale: 0, opacity: 0, transition: { duration: DUR.slow, ease: EASE.exit } }}
                         className="relative w-full h-full"
                     >
                         <Crystal
@@ -57,8 +58,8 @@ export default function ReceiverDiamond({ activeSection, onLaunch, isGameActive 
                         key="star"
                         initial={{ scale: 0, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                        className="w-4 h-4 rounded-full bg-white shadow-[0_0_20px_white,0_0_40px_cyan]"
+                        transition={{ duration: DUR.slow, delay: DUR.base, ease: EASE.enter }}
+                        className="w-4 h-4 rounded-full bg-text shadow-[0_0_20px_var(--color-text),0_0_40px_var(--color-signal)]"
                     />
                 )}
             </AnimatePresence>
