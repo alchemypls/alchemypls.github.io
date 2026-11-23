@@ -4,4 +4,4 @@ export { getSkillsSection } from "./Skills";
 export { getProjectsSection } from "./Projects";
 export { getOSCSection } from "./OSC";
 export { getPlaySection } from "./Game";
-export type { SectionConfig, DeckTab, OrbContent } from "./types";
+export type { SectionConfig, Entry, OrbContent } from "./types";

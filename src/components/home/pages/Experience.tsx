@@ -1,78 +1,38 @@
-import type { SectionConfig, DeckTab } from "./types";
+import type { Entry, SectionConfig } from "./types";
 
-function TechBadge({ label }: { label: string }) {
-  return (
-    <span className="text-small text-text bg-plum border border-line rounded-sm px-2 py-0.5">
-      {label}
-    </span>
-  );
-}
-
-interface JobData {
-  title: string;
-  period: string;
-  description: string;
-  tech: string[];
-}
-
-const JOBS: JobData[] = [
+// eyebrow (the company) and links wait on the owner: never guessed
+const JOBS: Entry[] = [
   {
     title: "Teaching Team Assistant",
-    period: "Aug 2025 — Dec 2025",
-    description:
-      "Provided technical guidance, code reviews, and mentorship for a cohort of adult learners transitioning into software development and AI at Columbia Business School.",
-    tech: ["Python", "APIs", "Databases", "Testing"],
+    meta: "Aug 2025 — Dec 2025",
+    body: "Provided technical guidance, code reviews, and mentorship for a cohort of adult learners transitioning into software development and AI at Columbia Business School.",
+    tags: ["Python", "APIs", "Databases", "Testing"],
   },
   {
     title: "Software Engineer",
-    period: "Jan 2026 — Present",
-    description:
-      "Contributed to CiviForm, an open-source civic tech platform streamlining government assistance applications. Authored and merged major feature improvements.",
-    tech: ["CI/CD", "TypeScript", "React"],
+    meta: "Jan 2026 — Present",
+    body: "Contributed to CiviForm, an open-source civic tech platform streamlining government assistance applications. Authored and merged major feature improvements.",
+    tags: ["CI/CD", "TypeScript", "React"],
   },
   {
     title: "Lead Expediter & Pit Master",
-    period: "June 2021 — Present",
-    description:
-      "Led high-pressure kitchen operations at L&L Hawaiian Barbecue, optimizing workflows and quality control for over 200 orders daily.",
-    tech: ["Process Optimization", "Leadership"],
+    meta: "June 2021 — Present",
+    body: "Led high-pressure kitchen operations at L&L Hawaiian Barbecue, optimizing workflows and quality control for over 200 orders daily.",
+    tags: ["Process Optimization", "Leadership"],
   },
 ];
-
-const JOB_TABS: DeckTab[] = JOBS.map((job) => ({
-  label: (
-    <div className="text-center">
-      <span className="text-text font-display text-body font-bold block">{job.title}</span>
-      <span className="text-text-faint text-small font-mono mt-1 block">{job.period}</span>
-    </div>
-  ),
-  detail: (
-    <div>
-      <div className="mb-3 overflow-hidden">
-        <span className="text-text font-display text-body font-bold float-left">{job.title}</span>
-        <span className="text-text-faint text-small font-mono float-right mt-1">{job.period}</span>
-      </div>
-      <p className="text-text-muted text-body leading-relaxed">{job.description}</p>
-      <div className="flex flex-wrap gap-2 mt-4 justify-center">
-        {job.tech.map((t) => (
-          <TechBadge key={t} label={t} />
-        ))}
-      </div>
-    </div>
-  ),
-}));
 
 export function getExperienceSection(): SectionConfig {
   return {
     heading: "Experience",
     panelContent: (
-      <p className="text-center">
+      <p>
         A journey through building products that matter — from teaching AI concepts to contributing
         to enterprise-level open-source platforms. Each role sharpened a different edge of the craft.
       </p>
     ),
     deckContent: null,
-    deckTabs: JOB_TABS,
+    entries: JOBS,
     orbContent: { title: "WORK EXP", date: "CAREER", role: "Software Engineer" },
   };
 }

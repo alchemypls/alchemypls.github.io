@@ -355,7 +355,8 @@ function piece(
 
 // Local-frame shape builders (piece points along +x)
 
-function petalPath(c: CanvasRenderingContext2D, r0: number, r1: number, w: number) {
+/** One paper petal along +x from r0 to r1, w wide (also the UI press burst). */
+export function petalPath(c: CanvasRenderingContext2D, r0: number, r1: number, w: number) {
   const wt = w, wb = w * 0.45;
   const tip = Math.max(r0 + wt * 0.5, r1 - wt / 2);
   c.moveTo(r0, -wb / 2);

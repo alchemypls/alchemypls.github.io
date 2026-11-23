@@ -30,3 +30,21 @@ Left on purpose:
 - Dev stuff out, first pass: the scanner readout (HUD, `scannerState` in the store, the per-frame check in SkyPlay) and the thruster gauge (`drawEnergyBar`, the sandbox's too). Slingshot pips stay via `drawSlingshot`.
 
 Left on purpose: the dev controls (zoom, lines, unlock, reset), the controls hint and the progress line are still there; they go bit by bit (Shell: dev builds only).
+
+## 2026-11-23 — apply: components (containers, controls, content blocks, press burst) — ~120 raw → tokens, ~2 000 lines of old UI deleted
+
+What changed:
+- New shared parts: `Ticks` (2px corner L's: frame 12 / 8 on phones, plate and button 8, sm button 6), `Frame` + `Plate` (see-through void/35 or reading void/60, signal/6 wash, 4px frost, 1px signal/35 line; `alive` = signal/80 + glow-active; optional eyebrow + title header), `MenuList` (tablist of rows: mono index, title, meta; selected gold with the 3px bar and gold/8; arrows / Home / End), `Leader` + `leaderPath()` (one 45° elbow, draws in over DUR.enter, whole when calm), `Button` (action / quiet, sm 24 / md 32 / lg 40, ticks on action, 44px hit pad on coarse pointers, disabled faint, loading scan line, `href` renders a link with new-tab rel), `PressBurst` (eight firework petals from the press point, clipped, .7 → 0 over DUR.slow with EASE.exit, in the object's --glow-color, action alternating gold / flame; calm: a rim flash), content parts `Eyebrow` / `EntryTitle` / `Meta` / `Body` / `Chip`, `EntryDetail` (links as quiet sm Buttons with ↗), `Readout`.
+- `.projected` in globals.css: component roots at 90%, nested ones don't compound.
+- Data: `Entry` replaces `DeckTab`; Experience, Projects, Open Source are entry lists; Skills is Education (EntryDetail) + four Readouts; intros left-aligned.
+- Layout: the intro is a reading Frame with the section title in its header (h1); Menu list + an alive Detail frame (tabpanel) under it; Skills in a reading Frame. Side by side, the 1280 split, the accordion and the row → detail leader are Layouts (step 3).
+- InfoBar: LAUNCH SHIP is the action lg Button, alive at rest. GameHUD: Disengage quiet md; the dev controls are quiet sm Buttons on a Plate.
+- Rail labels carry the press burst and aria-current. The orb's Diamond is an AR node: 1px signal ring + gold diamond outline, lit while dragged and on Play, press burst.
+- Cori speaks on a reading Plate, alive in her mood color while typing, with a leader from the plate to the butterfly drawn in her own frame loop.
+- Deleted: gem/Card (flip, tarot, CrystalChrome), gem/Button, effects/crystal/**, animations/HoverSparkles, the old unused ui/Text.tsx.
+- `cn()` now knows the token names (tailwind-merge was dropping `text-micro` next to a text color; that also fixes step 1's rail labels).
+
+Left on purpose:
+- Entry eyebrows and links: not in the data, never guessed (question sent).
+- The SilkSandbox's own dev buttons; Leader between a selected row and its Detail and from the rail / orb (Layouts, Shell, Orb steps).
+- Press burst petals use drawFirework's petal shape with one palette color, not a chiyogami pattern (the pattern sets wait on Effects' 8 designs).

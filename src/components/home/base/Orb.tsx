@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, MotionValue, useTransform } from "framer-motion";
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
 import ReceiverDiamond from "@/components/shared/ui/containers/gem/Diamond";
 import { useSurveyStore } from "@/store/surveyStore";
 import type { OrbContent } from "@/components/home/pages/types";
@@ -18,6 +18,7 @@ export default function ContentOrb({ activeSection, scrollProgress, onScrollTo, 
   const isGameActive = useSurveyStore((state) => state.isGameActive);
   const orbRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
+  const [dragging, setDragging] = useState(false);
 
   // Rotation: scroll [0,1] → rotation [15°, 90°]
   const smoothRotation = useTransform(scrollProgress, [0, 1], [15, 90]);
@@ -25,6 +26,7 @@ export default function ContentOrb({ activeSection, scrollProgress, onScrollTo, 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (!onScrollTo || !orbRef.current) return;
     isDragging.current = true;
+    setDragging(true);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     e.preventDefault();
   }, [onScrollTo]);
@@ -47,6 +49,7 @@ export default function ContentOrb({ activeSection, scrollProgress, onScrollTo, 
   const handlePointerUp = useCallback(() => {
     wasDragging.current = isDragging.current;
     isDragging.current = false;
+    setDragging(false);
   }, []);
 
   return (
@@ -77,6 +80,7 @@ export default function ContentOrb({ activeSection, scrollProgress, onScrollTo, 
                 if (!wasDragging.current) setGameActive(true);
               }}
               isGameActive={isGameActive}
+              alive={dragging}
             />
           </div>
         </motion.div>

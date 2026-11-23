@@ -1,57 +1,54 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useMemo } from "react";
-import { Crystal } from "@/components/shared/ui/effects/crystal";
+import { cn } from "@/components/shared/lib/utils";
 import { DUR, EASE } from "@/components/shared/lib/motion";
+import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 
 interface ReceiverDiamondProps {
     activeSection: string;
     onLaunch: () => void;
     isGameActive?: boolean;
+    /** Alive while the orb is being dragged. */
+    alive?: boolean;
 }
 
-const SECTIONS = ["about", "work", "skills", "projects", "osc", "play"];
-
-// Diamond geometry — tall kite shape
-// viewBox 0 0 200 300: top vertex (100,2), right (198,150), bottom (100,298), left (2,150)
-const DIAMOND_SHAPE = "100,2 198,150 100,298 2,150";
-
-export default function ReceiverDiamond({ activeSection, onLaunch, isGameActive }: ReceiverDiamondProps) {
-    const fillLevel = useMemo(() => {
-        const index = SECTIONS.indexOf(activeSection);
-        if (index === -1) return 0;
-        return ((index + 1) / SECTIONS.length) * 100;
-    }, [activeSection]);
-
+/**
+ * The orb's node, as an AR mark (Effects): a 1px signal ring with a gold
+ * diamond outline; glows while dragged and on Play, where pressing it launches.
+ * The OrbStick replaces it in step 5.
+ */
+export default function ReceiverDiamond({ activeSection, onLaunch, isGameActive, alive = false }: ReceiverDiamondProps) {
     const isCritical = activeSection === "play";
+    const lit = alive || isCritical;
 
     return (
         <div
-            className="relative w-12 h-24 flex items-center justify-center pointer-events-auto cursor-pointer group"
+            className="projected relative w-12 h-24 flex items-center justify-center pointer-events-auto cursor-pointer [--glow-color:var(--color-gold)]"
             onClick={isCritical ? onLaunch : undefined}
         >
             <AnimatePresence mode="wait">
                 {!isGameActive ? (
                     <motion.div
-                        key="crystal"
+                        key="node"
                         exit={{ scale: 0, opacity: 0, transition: { duration: DUR.slow, ease: EASE.exit } }}
-                        className="relative w-full h-full"
+                        className={cn(
+                            "relative w-full h-full transition-[filter] duration-(--duration-base)",
+                            lit && "drop-shadow-[0_0_8px_var(--color-gold)]",
+                        )}
                     >
-                        <Crystal
-                            shape={DIAMOND_SHAPE}
-                            fillLevel={fillLevel}
-                            isCritical={isCritical}
-                            className="absolute inset-0 w-full h-full overflow-visible"
-                        >
-                            <Crystal.Aura />
-                            <Crystal.Glass />
-                            <Crystal.Nebula />
-                            <Crystal.Sparkles count={6} />
-                            <Crystal.Filigree />
-                            <Crystal.Wireframe />
-                            <Crystal.Pulse />
-                        </Crystal>
+                        <svg viewBox="0 0 48 96" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+                            <circle cx="24" cy="48" r="22" fill="none" strokeWidth="1" style={{ stroke: "color-mix(in oklab, var(--color-signal) 89%, transparent)" }} />
+                            <polygon
+                                points="24,2 46,48 24,94 2,48"
+                                strokeWidth="1"
+                                style={{
+                                    stroke: "color-mix(in oklab, var(--color-gold) 89%, transparent)",
+                                    fill: lit ? "color-mix(in oklab, var(--color-gold) 12%, transparent)" : "color-mix(in oklab, var(--color-void) 35%, transparent)",
+                                }}
+                            />
+                        </svg>
+                        <PressBurst />
                     </motion.div>
                 ) : (
                     <motion.div

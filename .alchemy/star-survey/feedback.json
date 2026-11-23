@@ -61,5 +61,26 @@
     "kind": "evidence",
     "text": "The thruster (boost) gauge is deleted everywhere, the SilkSandbox included; drawSlingshot keeps the slingshot wind-up pips in play and in the sandbox. The trail is the only boost indicator.",
     "why": "Owner, 2026-11-23: take off most of the dev stuff bit by bit."
+  },
+  {
+    "id": "content-top",
+    "topic": "layouts",
+    "kind": "evidence",
+    "text": "Content starts at max(14vh, 96px) (readout) / max(8vh, 96px) (menu-detail), not 72px: with rail labels at the 10px floor the rail reaches ~84px down and its lower labels touched the first frame.",
+    "why": "Type's 10px floor made the rail taller than Layouts assumed."
+  },
+  {
+    "id": "entry-eyebrows-links",
+    "topic": "content",
+    "kind": "question",
+    "text": "Entries are built without eyebrows and links, which the data doesn't have: the company for each job (only Columbia Business School and L&L Hawaiian Barbecue appear, inside the descriptions; the Software Engineer role names CiviForm but not an employer), kind · year for each project, the repo for each contribution, and every URL (repos, live sites, the CiviForm PRs #10769 and #12601). Which should they be?",
+    "why": "Never invented; step 9 needs them."
+  },
+  {
+    "id": "cori-intro-line",
+    "topic": "story",
+    "kind": "evidence",
+    "text": "Cori's current opening line in the game still says 'C.O-R.I online — Celestial Operations Research and Information. Call me Cori. I'll ride along on the butterfly.' The story now has Cosmic Operations, and she is the butterfly. Left for the owner's lines (step 9).",
+    "why": "Old copy contradicts the decided story."
   }
 ]

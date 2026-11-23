@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { Button } from "@/components/shared/ui/containers/gem/Button";
+import { Button } from "@/components/shared/ui/Button";
 import { useSurveyStore } from "@/store/surveyStore";
 import type { OrbContent } from "@/components/home/pages/types";
 import { DUR, EASE } from "@/components/shared/lib/motion";
@@ -15,7 +15,7 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
   const setGameActive = useSurveyStore((state) => state.setGameActive);
 
   return (
-    <div className="fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40">
+    <div className="projected fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40">
       <AnimatePresence mode="wait">
         <motion.div
           key={activeSection}
@@ -34,12 +34,12 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
 
           {orbContent.role == null ? (
             <div className="mt-3">
+              {/* The launch is alive: it glows at rest */}
               <Button
-                variant="primary"
+                variant="action"
                 size="lg"
-                glow
                 onClick={() => setGameActive(true)}
-                className="min-w-[120px] tablet:min-w-[200px]"
+                className="min-w-[120px] tablet:min-w-[200px] shadow-glow-active"
               >
                 LAUNCH SHIP
               </Button>

@@ -2,15 +2,12 @@
 
 import { motion } from 'framer-motion';
 import { useSurveyStore } from '@/store/surveyStore';
-import { Button } from '@/components/shared/ui/containers/gem/Button';
+import { Button } from '@/components/shared/ui/Button';
+import { Plate } from '@/components/shared/ui/containers/Frame';
 import CoriBubble from '@/components/game/cori/CoriBubble';
 import { DUR, EASE } from '@/components/shared/lib/motion';
 
-// Dev controls (dev builds only, not designed): quiet line buttons on the tokens
-const DEV_BTN =
-  'border border-line hover:border-text-faint text-text-muted hover:text-text leading-none ' +
-  'transition-colors duration-(--duration-fast) ease-(--ease-standard) ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal';
+// Dev controls (dev builds only, not designed): quiet sm Buttons on a Plate
 const DEV_LABEL = 'font-mono text-micro tracking-spaced text-text-faint uppercase w-12';
 
 export default function GameHUD() {
@@ -39,59 +36,42 @@ export default function GameHUD() {
 
         {/* Exit button */}
         <div className="pointer-events-auto">
-          <Button variant="ghost" size="sm" onClick={() => setGameActive(false)}>
+          <Button variant="quiet" size="md" onClick={() => setGameActive(false)}>
             ← Disengage
           </Button>
         </div>
       </div>
 
       {/* Dev controls */}
-      <div className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
+      <Plate className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
         {/* Zoom */}
         <div className="flex items-center gap-2">
           <span className={DEV_LABEL}>Zoom</span>
-          <button
-            className={`w-6 h-6 text-body ${DEV_BTN}`}
-            onClick={() => setDevZoom(Math.max(5, devZoom - 5))}
-          >−</button>
+          <Button size="sm" aria-label="Zoom out" onClick={() => setDevZoom(Math.max(5, devZoom - 5))}>−</Button>
           <span className="font-mono text-micro text-text-muted w-6 text-center">{devZoom}</span>
-          <button
-            className={`w-6 h-6 text-body ${DEV_BTN}`}
-            onClick={() => setDevZoom(devZoom + 5)}
-          >+</button>
+          <Button size="sm" aria-label="Zoom in" onClick={() => setDevZoom(devZoom + 5)}>+</Button>
         </div>
 
         {/* Zone lines toggle */}
         <div className="flex items-center gap-2">
           <span className={DEV_LABEL}>Lines</span>
-          <button
-            className={`px-2 h-6 font-mono text-micro tracking-wide uppercase ${DEV_BTN} ${showZoneLines ? '' : '!text-text-faint'}`}
-            onClick={toggleZoneLines}
-          >
+          <Button size="sm" aria-pressed={showZoneLines} onClick={toggleZoneLines}>
             {showZoneLines ? 'On' : 'Off'}
-          </button>
+          </Button>
         </div>
 
         {/* Unlock */}
         <div className="flex items-center gap-2">
           <span className={DEV_LABEL}>Unlock</span>
-          <button
-            className={`px-2 h-6 font-mono text-micro tracking-wide uppercase ${DEV_BTN} hover:!text-signal hover:!border-signal/40 disabled:opacity-20 disabled:cursor-not-allowed`}
-            onClick={() => nextConstellation && unlockConstellation(nextConstellation)}
-            disabled={!nextConstellation}
-          >
+          <Button size="sm" onClick={() => nextConstellation && unlockConstellation(nextConstellation)} disabled={!nextConstellation}>
             {nextConstellation ?? 'All'}
-          </button>
+          </Button>
           <span className="font-mono text-micro text-text-muted">{unlockedConstellations.length}/{ALL_CONSTELLATIONS.length}</span>
-          <button
-            className={`px-2 h-6 font-mono text-micro tracking-wide uppercase ${DEV_BTN} hover:!text-ember hover:!border-ember/40 disabled:opacity-20 disabled:cursor-not-allowed`}
-            onClick={resetProgress}
-            disabled={unlockedConstellations.length === 0}
-          >
+          <Button size="sm" onClick={resetProgress} disabled={unlockedConstellations.length === 0}>
             Reset
-          </button>
+          </Button>
         </div>
-      </div>
+      </Plate>
 
       {/* C.O-R.I, riding on the butterfly */}
       <CoriBubble />

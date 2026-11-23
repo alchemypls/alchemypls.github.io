@@ -3,6 +3,7 @@
 import { motion, MotionValue } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
 import { scrollBehavior } from "@/components/shared/lib/motion";
+import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 
 interface StarRailProps {
   activeSection: string;
@@ -22,11 +23,13 @@ const LABELS: Record<string, string> = {
 // Rail labels: mono micro caps; rest faint, hover muted, the current section gold (Controls)
 const labelClass = (active: boolean) =>
   cn(
-    "font-mono text-micro uppercase tracking-wide whitespace-nowrap cursor-pointer pointer-events-auto",
+    "relative px-1 font-mono text-micro uppercase tracking-wide whitespace-nowrap cursor-pointer pointer-events-auto",
     "transition-colors duration-(--duration-base) ease-(--ease-standard)",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal",
     // Phones show dots + only the current label (Responsive); every label from tablet
-    active ? "text-gold" : "text-text-faint hover:text-text-muted invisible tablet:visible",
+    active
+      ? "text-gold [--glow-color:var(--color-gold)]"
+      : "text-text-faint hover:text-text-muted invisible tablet:visible [--glow-color:var(--color-signal)]",
   );
 
 // Stems: gold and glowing under the current section, faint otherwise
@@ -46,7 +49,7 @@ function goTo(i: number) {
 
 export default function StarRail({ activeSection }: StarRailProps) {
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+    <div className="projected fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
       <div className="relative w-[320px] tablet:w-[420px]">
 
         {/* Grid: one column per section, all aligned */}
@@ -61,8 +64,9 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 {/* Top label + stem (only for above items) */}
                 {isAbove ? (
                   <>
-                    <button onClick={() => goTo(i)} className={cn(labelClass(isActive), "mb-1")}>
+                    <button onClick={() => goTo(i)} aria-current={isActive || undefined} className={cn(labelClass(isActive), "mb-1")}>
                       {LABELS[section]}
+                      <PressBurst />
                     </button>
                     <div className={stemClass(isActive)} />
                   </>
@@ -92,8 +96,9 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 {!isAbove ? (
                   <>
                     <div className={stemClass(isActive)} />
-                    <button onClick={() => goTo(i)} className={cn(labelClass(isActive), "mt-1")}>
+                    <button onClick={() => goTo(i)} aria-current={isActive || undefined} className={cn(labelClass(isActive), "mt-1")}>
                       {LABELS[section]}
+                      <PressBurst />
                     </button>
                   </>
                 ) : (

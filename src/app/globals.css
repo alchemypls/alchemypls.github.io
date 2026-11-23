@@ -81,6 +81,27 @@ body {
   height: 100vh;
 }
 
+/* Softer, projected (Shape & Depth): every UI component shows at 90%, so text
+   never drops below 90%. Nested components don't compound it. */
+@layer components {
+  .projected {
+    opacity: 0.9;
+  }
+  .projected .projected {
+    opacity: 1;
+  }
+}
+
+/* Button loading: a 1px signal line scans along the bottom edge */
+@keyframes loading-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 /* Calm: decorative loops stop, scrolling jumps. Game play is untouched. */
 @media (prefers-reduced-motion: reduce) {
   html {

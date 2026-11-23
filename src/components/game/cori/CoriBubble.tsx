@@ -6,6 +6,8 @@ import { TYPE_RATE } from "./director";
 import { coriAnchor, useCoriStore } from "./store";
 import type { CoriMood } from "./types";
 import { DUR, EASE } from "@/components/shared/lib/motion";
+import { Plate } from "@/components/shared/ui/containers/Frame";
+import { anchorOn, leaderPath } from "@/components/shared/ui/Leader";
 
 /**
  * C.O-R.I's speech bubble: rides beside the butterfly, types its line out,
@@ -39,6 +41,7 @@ export default function CoriBubble() {
   const boxRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLDivElement>(null);
+  const leaderRef = useRef<SVGPathElement>(null);
   // Typewriter: the count belongs to one line, so a new line starts at 0
   const [progress, setProgress] = useState<{ line: typeof line; n: number }>({ line, n: 0 });
   const typed = progress.line === line ? progress.n : 0;
@@ -79,6 +82,22 @@ export default function CoriBubble() {
         box.dataset.side = pos.side > 0 ? "right" : "left";
       }
 
+      // Leader from her plate to the butterfly while she speaks (Containers)
+      const leader = leaderRef.current;
+      if (leader && box) {
+        const speaking = a.live && box.childElementCount > 0 && !Number.isNaN(pos.x);
+        leader.style.opacity = speaking ? "1" : "0";
+        if (speaking) {
+          const bw = box.offsetWidth, bh = box.offsetHeight;
+          const plate = new DOMRect(pos.x, pos.y, bw, bh);
+          const start = anchorOn(plate, { x: a.x, y: a.y });
+          // stop just short of her wings
+          const dx = a.x - start.x, dy = a.y - start.y, len = Math.hypot(dx, dy) || 1;
+          const gap = Math.min(10, len / 2);
+          leader.setAttribute("d", leaderPath(start, { x: a.x - (dx / len) * gap, y: a.y - (dy / len) * gap }));
+        }
+      }
+
       // Pointer: a ring on the target if it's on screen, else an edge arrow toward it
       const mark = markRef.current, arrow = arrowRef.current;
       const p = a.live ? a.point : null;
@@ -110,6 +129,10 @@ export default function CoriBubble() {
 
   return (
     <div className="fixed inset-0 pointer-events-none z-50" aria-live="polite">
+      {/* Leader: plate → butterfly, in her mood color */}
+      <svg aria-hidden="true" className="projected absolute inset-0 size-full overflow-visible">
+        <path ref={leaderRef} fill="none" strokeWidth={1} className="transition-opacity duration-(--duration-base)" style={{ stroke: mix(accent, 80), opacity: 0 }} />
+      </svg>
       {/* The bubble (positioned by the loop above) */}
       <div ref={boxRef} className="absolute left-0 top-0 will-change-transform" style={{ transform: "translate3d(-999px,-999px,0)" }}>
         <AnimatePresence>
@@ -120,19 +143,25 @@ export default function CoriBubble() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: -4, transition: { duration: DUR.fast, ease: EASE.exit } }}
               transition={{ duration: DUR.base, ease: EASE.enter }}
-              // Alive while typing: the glow in her mood color (Shape & Depth)
-              className={`relative max-w-[min(300px,70vw)] border bg-surface/65 backdrop-blur-xs px-3 py-2 transition-shadow duration-(--duration-base) ${typing ? "shadow-glow-active" : ""}`}
-              style={{ borderColor: mix(accent, 35), ["--glow-color" as string]: accent }}
+              className="max-w-[min(320px,70vw)]"
             >
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: accent }} />
-                <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>C.O-R.I</span>
-              </div>
-              <p className="text-body leading-snug text-text">
-                {shown}
-                {/* Reserve the full text's space so the bubble doesn't grow while typing */}
-                <span className="invisible">{line.text.slice(typed)}</span>
-              </p>
+              {/* Her Plate (reading): alive in her mood color while typing */}
+              <Plate
+                variant="reading"
+                alive={typing}
+                className="flex flex-col gap-1"
+                style={{ borderColor: mix(accent, typing ? 80 : 35), ["--glow-color" as string]: accent }}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="size-1.5 rounded-full animate-pulse" style={{ background: accent }} />
+                  <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>C.O-R.I</span>
+                </div>
+                <p className="text-body leading-snug text-text">
+                  {shown}
+                  {/* Reserve the full text's space so the plate doesn't grow while typing */}
+                  <span className="invisible">{line.text.slice(typed)}</span>
+                </p>
+              </Plate>
             </motion.div>
           )}
         </AnimatePresence>

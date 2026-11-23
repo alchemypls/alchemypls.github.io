@@ -1,12 +1,7 @@
-import type { SectionConfig, DeckTab } from "./types";
+import type { Entry, SectionConfig } from "./types";
 
-interface ProjectData {
-  name: string;
-  description: string;
-  tech: string;
-}
-
-const PROJECTS: ProjectData[] = [
+// eyebrow (kind · year) and links (repo / live) wait on the owner: never guessed
+const PROJECTS: { name: string; description: string; tech: string }[] = [
   {
     name: "Housing Application Assistant",
     description:
@@ -27,35 +22,22 @@ const PROJECTS: ProjectData[] = [
   },
 ];
 
-const PROJECT_TABS: DeckTab[] = PROJECTS.map((project) => ({
-  label: (
-    <div className="text-center">
-      <span className="text-text font-display text-body font-bold block">{project.name}</span>
-      <span className="text-text-faint text-small font-mono mt-1 block">{project.tech}</span>
-    </div>
-  ),
-  detail: (
-    <div>
-      <span className="text-text font-display text-body font-bold block text-center mb-3">
-        {project.name}
-      </span>
-      <p className="text-text-muted text-body leading-relaxed text-center">{project.description}</p>
-      <span className="text-text-faint text-small font-mono mt-3 block text-center">{project.tech}</span>
-    </div>
-  ),
-}));
+const ENTRIES: Entry[] = PROJECTS.map((p) => {
+  const tags = p.tech.split(", ");
+  return { title: p.name, meta: tags.join(" · "), body: p.description, tags };
+});
 
 export function getProjectsSection(): SectionConfig {
   return {
     heading: "Selected Works",
     panelContent: (
-      <p className="text-center">
+      <p>
         Projects that pushed boundaries — integrating LLMs, building machine learning models,
         and designing interactive front-end experiences.
       </p>
     ),
     deckContent: null,
-    deckTabs: PROJECT_TABS,
+    entries: ENTRIES,
     orbContent: { title: "PROJECTS", date: "CASE STUDIES", role: "Selected Works" },
   };
 }

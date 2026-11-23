@@ -1,1 +1,0 @@
-export { ResponsiveSparkles } from "./HoverSparkles";

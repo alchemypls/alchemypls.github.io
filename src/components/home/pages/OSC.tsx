@@ -1,61 +1,35 @@
-import type { SectionConfig, DeckTab } from "./types";
+import type { Entry, SectionConfig } from "./types";
 
-interface ContributionData {
-  project: string;
-  description: string;
-  impact: string;
-}
-
-const CONTRIBUTIONS: ContributionData[] = [
+// eyebrow (the repo) and links (the PRs) wait on the owner: never guessed
+const CONTRIBUTIONS: Entry[] = [
   {
-    project: "CiviForm",
-    description:
-      "Contributed to an open-source civic tech platform streamlining government assistance applications. Authored major feature improvements.",
-    impact: "Merged PRs #10769, #12601",
+    title: "CiviForm",
+    meta: "Merged PRs #10769, #12601",
+    body: "Contributed to an open-source civic tech platform streamlining government assistance applications. Authored major feature improvements.",
   },
   {
-    project: "Housing App Assistant",
-    description:
-      "Collaborated on an open-source team project to successfully integrate AI and streamline complex housing applications.",
-    impact: "Reduced user drop-off",
+    title: "Housing App Assistant",
+    meta: "Reduced user drop-off",
+    body: "Collaborated on an open-source team project to successfully integrate AI and streamline complex housing applications.",
   },
   {
-    project: "IsItWalkTime",
-    description:
-      "Built an abstracted backend to process image data, serve predictions, and ensure maintainability for the ML classifier.",
-    impact: "Open Source ML Repo",
+    title: "IsItWalkTime",
+    meta: "Open Source ML Repo",
+    body: "Built an abstracted backend to process image data, serve predictions, and ensure maintainability for the ML classifier.",
   },
 ];
-
-const CONTRIBUTION_TABS: DeckTab[] = CONTRIBUTIONS.map((contrib) => ({
-  label: (
-    <div className="text-center">
-      <span className="text-text font-display text-body font-bold block">{contrib.project}</span>
-      <span className="text-text-faint text-small font-mono mt-1 block">{contrib.impact}</span>
-    </div>
-  ),
-  detail: (
-    <div>
-      <span className="text-text font-display text-body font-bold block text-center mb-3">
-        {contrib.project}
-      </span>
-      <p className="text-text-muted text-body leading-relaxed text-center">{contrib.description}</p>
-      <span className="text-text-faint text-small font-mono mt-3 block text-center">{contrib.impact}</span>
-    </div>
-  ),
-}));
 
 export function getOSCSection(): SectionConfig {
   return {
     heading: "Open Source",
     panelContent: (
-      <p className="text-center">
+      <p>
         Active contributor to the open-source ecosystem. Building tools that empower other
         developers and giving back to the communities that shaped my career.
       </p>
     ),
     deckContent: null,
-    deckTabs: CONTRIBUTION_TABS,
+    entries: CONTRIBUTIONS,
     orbContent: { title: "OSC", date: "NETWORK", role: "Open Source" },
   };
 }
