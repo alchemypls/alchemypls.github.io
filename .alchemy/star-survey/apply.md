@@ -65,3 +65,24 @@ Left on purpose:
 - Comms from 1100 wide, not tablet, and its right edge on the page edge (hypotheses sent).
 - Orb still the old dial + diamond (OrbStick is step 5); the rail isn't a tablist yet, Esc-to-disengage and skip link wait for Accessibility (step 4).
 - Site link URLs: none given; disabled until the owner sends them.
+
+## 2026-11-23 — apply: accessibility — 0 raw → tokens (wiring only; the colors were set in step 1)
+
+What changed:
+- Skip link (`shared/ui/SkipLink.tsx`): "Skip to content", first in the body, sr-only until focused (void, signal line, mono micro). It focuses `<main id="content">` directly: the hash is the section, so following `#content` would leave the section.
+- Rail: `role=tablist` (horizontal) with one `role=tab` per section, `aria-selected`, `aria-controls="content"`. Only the current tab is in the tab order; ← → ↑ ↓ / Home / End move between sections with the selection following focus. Dots and stems are aria-hidden. Touch gets a 44px hit pad.
+- `<main id="content">` exists in every section, including Play, where it holds an sr-only h1 (the section title) and the one sr-only paragraph describing the game. `tabIndex=-1`, so the skip link and focus moves can land on it. One h1 per section (the Frame title); the info readout's big title repeats it and is now aria-hidden (it was a second h2); the role line under it is a `<p>`.
+- The sky is aria-hidden (the canvases and the orb, which only repeats the rail for pointers until the OrbStick in step 5).
+- Keys: PageUp / PageDown step sections even while a list has focus; arrows stay with the rail and the lists. A focused panel that can still scroll keeps the arrows and Page keys, the same rule the wheel follows.
+- Scrolling panels: when a Frame's content overflows, its scroll box joins the tab order as a region named by the Frame's title, with the signal focus ring.
+- Focus: if focus was inside the section that left (Page keys, wheel), the new `<main>` takes it. LAUNCH SHIP moves focus to the game HUD's region ("Game"), not onto Disengage, so a stray Enter or Space mid-flight doesn't end it. Esc disengages; focus comes back to LAUNCH SHIP.
+- Cori: one polite live region reads her whole line once. The typewriter plate is aria-hidden, and the same line twice in a row isn't re-read.
+
+Checked (headless Chrome, production build, real key events): Tab order skip link → rail tab → comms → section controls → scroll regions, focus ring on each; skip link → main; rail → and End; LAUNCH → HUD focus, shell inert; Esc → shell back, focus on LAUNCH, hash kept; PageDown from a menu row → the next section's main. 1440×700 and 390×844.
+
+Left on purpose:
+- No confirm on Esc: nothing is lost on disengage (the moth resumes where it left off; art saves as it's made). Evidence sent.
+- The game's sr-only description is worded from the pitch and the controls hint; the owner may reword it (question sent).
+- Disabled comms links aren't focusable, so screen-reader users only meet them while browsing, not tabbing. Fine until the URLs land (step 9).
+- In-game controls are keyboard-ready but the game itself isn't screen-reader playable; out of scope.
+- No screen-reader pass with a real reader (NVDA / VoiceOver) yet; checked through the DOM and roles only.

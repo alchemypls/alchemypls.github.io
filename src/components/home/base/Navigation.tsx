@@ -27,10 +27,17 @@ function canScroll(el: EventTarget | null, dy: number): boolean {
   return false;
 }
 
-/** Keys that belong to whatever has focus (lists, fields), not to section stepping. */
-function ownsKeys(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  return !!el?.closest?.("input, textarea, select, [contenteditable], [role=tablist], [aria-expanded]");
+/**
+ * Keys that belong to whatever has focus, not to section stepping: fields;
+ * arrows in the rail and the lists; a focused panel that can still scroll
+ * that way (like the wheel).
+ */
+function ownsKeys(t: EventTarget | null, key: string, dy: number): boolean {
+  const el = t instanceof HTMLElement ? t : null;
+  if (!el) return false;
+  if (el.closest("input, textarea, select, [contenteditable]")) return true;
+  if (key.startsWith("Arrow") && el.closest("[role=tablist], [aria-expanded]")) return true;
+  return el.matches("[data-scroll]") && canScroll(el, dy);
 }
 
 /**
@@ -67,10 +74,10 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
   useEffect(() => {
     if (isGameActive) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || ownsKeys(e.target)) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key);
       const prev = ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key);
-      if (!next && !prev) return;
+      if ((!next && !prev) || ownsKeys(e.target, e.key, next ? 1 : -1)) return;
       e.preventDefault();
       stepSection(next ? 1 : -1);
     };

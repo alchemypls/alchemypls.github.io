@@ -53,7 +53,7 @@ export default function ContentOrb({ activeSection, scrollProgress, onScrollTo }
   return (
     <>
       {/* Orb — bottom-right, clipped at corner */}
-      <div ref={orbRef} className="fixed w-[clamp(300px,45vw,700px)] aspect-square -right-[clamp(6rem,22vw,14rem)] -bottom-[clamp(6rem,22vw,14rem)] pointer-events-none z-30 flex items-center justify-center">
+      <div ref={orbRef} aria-hidden="true" className="fixed w-[clamp(300px,45vw,700px)] aspect-square -right-[clamp(6rem,22vw,14rem)] -bottom-[clamp(6rem,22vw,14rem)] pointer-events-none z-30 flex items-center justify-center">
         <motion.div
           className="relative w-full h-full flex items-center justify-center"
           style={{ rotateZ: smoothRotation }}

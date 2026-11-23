@@ -24,7 +24,7 @@ import { sectionById, type SectionId } from "@/components/home/sections";
  */
 
 // Clear the rail: at the 10px type floor it reaches ~84px down (Layouts said 72)
-const TOP = { readout: "max(14vh, 96px)", "menu-detail": "max(8vh, 96px)" } as const;
+const TOP = { readout: "max(14vh, 96px)", "menu-detail": "max(8vh, 96px)", launch: "max(14vh, 96px)" } as const;
 // Room kept under the column for the info readout and the orb, per tier
 const COLUMN_HEIGHT = "h-[calc(100dvh-var(--top)-160px)] tablet:h-[calc(100dvh-var(--top)-200px)] desktop:h-[calc(100dvh-var(--top)-180px)]";
 
@@ -45,11 +45,14 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
   const selected = selection.section === activeSection ? selection.index : 0;
   const select = (index: number) => setSelection({ section: activeSection, index });
 
+  // Set when focus went down with the section that left
+  const refocus = useRef(false);
+
   // Leader anchors (wide Menu + Detail)
   const rowRef = useRef<HTMLButtonElement | null>(null);
   const detailRef = useRef<HTMLElement | null>(null);
 
-  if (!section || section.layout === "launch") return null;
+  if (!section) return null;
 
   const entries = config.entries ?? [];
   const entry = entries[selected];
@@ -62,14 +65,35 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
       className="pointer-events-none fixed inset-0 z-20 grid content-start justify-items-center px-4 tablet:px-6"
       style={{ paddingTop: top, ["--top" as string]: top } as CSSProperties}
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence
+        mode="wait"
+        initial={false}
+        // Focus was in the section that left (keys, wheel): the new one takes it
+        onExitComplete={() => {
+          const a = document.activeElement;
+          refocus.current = !a || a === document.body || !!document.getElementById("content")?.contains(a);
+        }}
+      >
         <motion.main
           id="content"
           key={activeSection}
+          ref={(el: HTMLElement | null) => {
+            if (el && refocus.current) {
+              refocus.current = false;
+              el.focus({ preventScroll: true });
+            }
+          }}
+          tabIndex={-1}
           {...swap}
-          className={`flex w-full flex-col items-center gap-2 tablet:gap-4 ${COLUMN_HEIGHT}`}
+          className={`flex w-full flex-col items-center gap-2 outline-none tablet:gap-4 ${COLUMN_HEIGHT}`}
         >
-          {section.layout === "readout" ? (
+          {section.layout === "launch" ? (
+            /* Launch: no frames; the info readout carries the title and LAUNCH SHIP */
+            <div className="sr-only">
+              <h1>{section.title}</h1>
+              <p>{config.panelContent}</p>
+            </div>
+          ) : section.layout === "readout" ? (
             /* Readout: one Frame, everything in it */
             <Frame
               variant="reading"

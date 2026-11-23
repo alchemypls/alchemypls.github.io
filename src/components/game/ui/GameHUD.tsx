@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useSurveyStore } from '@/store/surveyStore';
 import { Button } from '@/components/shared/ui/Button';
@@ -23,12 +24,33 @@ export default function GameHUD() {
   const showZoneLines = useSurveyStore((s) => s.showZoneLines);
   const toggleZoneLines = useSurveyStore((s) => s.toggleZoneLines);
 
+  // Focus comes here from LAUNCH SHIP (the shell goes inert), on the HUD rather
+  // than on Disengage so a stray Enter / Space doesn't end the flight
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    rootRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Esc disengages. No confirm: nothing is lost (the moth resumes where it
+  // left off and the art is saved as it's made)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setGameActive(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setGameActive]);
+
   const ALL_CONSTELLATIONS = ['And','Peg','Psc','Cet','Ari','Tri','Cas','Per','Aqr','Scl','Phe','PsA','Gru'];
   const nextConstellation = ALL_CONSTELLATIONS.find(c => !unlockedConstellations.includes(c));
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 pointer-events-none"
+      ref={rootRef}
+      tabIndex={-1}
+      role="region"
+      aria-label="Game"
+      className="fixed inset-0 z-50 pointer-events-none outline-none"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: DUR.slow, delay: DUR.scene, ease: EASE.enter } }}
       exit={{ opacity: 0, transition: { duration: DUR.base, ease: EASE.exit } }}

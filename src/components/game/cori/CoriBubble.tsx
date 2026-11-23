@@ -122,19 +122,26 @@ export default function CoriBubble() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // What the live region says: the latest line, kept when she goes quiet
+  const [said, setSaid] = useState("");
+  if (line && line.text !== said) setSaid(line.text);
+
   const mood = line?.mood ?? "neutral";
   const accent = MOOD_ACCENT[mood];
   const typing = !!line && typed < line.text.length;
   const shown = line ? line.text.slice(0, typed) : "";
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-50" aria-live="polite">
+    <div className="fixed inset-0 pointer-events-none z-50">
+      {/* The one live region (Accessibility): her whole line once, not the
+          typewriter; the same line again isn't re-read */}
+      <p className="sr-only" aria-live="polite">{said}</p>
       {/* Leader: plate → butterfly, in her mood color */}
       <svg aria-hidden="true" className="projected absolute inset-0 size-full overflow-visible">
         <path ref={leaderRef} fill="none" strokeWidth={1} className="transition-opacity duration-(--duration-base)" style={{ stroke: mix(accent, 80), opacity: 0 }} />
       </svg>
       {/* The bubble (positioned by the loop above) */}
-      <div ref={boxRef} className="absolute left-0 top-0 will-change-transform" style={{ transform: "translate3d(-999px,-999px,0)" }}>
+      <div ref={boxRef} aria-hidden="true" className="absolute left-0 top-0 will-change-transform" style={{ transform: "translate3d(-999px,-999px,0)" }}>
         <AnimatePresence>
           {line && (
             <motion.div

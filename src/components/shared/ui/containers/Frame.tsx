@@ -1,4 +1,4 @@
-import { forwardRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/components/shared/lib/utils";
 import { Ticks } from "@/components/shared/ui/Ticks";
 
@@ -34,6 +34,39 @@ export interface FrameProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   style?: CSSProperties;
 }
 
+/**
+ * The scroll box: when its content overflows it joins the tab order (so the
+ * keyboard can scroll it) as a region named by the frame's title.
+ */
+function ScrollBox({ className, labelledBy, children }: { className?: string; labelledBy?: string; children?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    check();
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-scroll=""
+      {...(overflows ? { tabIndex: 0, role: "region", "aria-labelledby": labelledBy } : {})}
+      className={cn(
+        "min-h-0 overflow-y-auto overscroll-contain",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
   {
     variant = "default",
@@ -52,6 +85,7 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
   ref,
 ) {
   const plate = pad === "plate";
+  const titleId = useId();
   return (
     <Tag
       ref={ref as never}
@@ -78,16 +112,16 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
             <span className="font-mono text-micro uppercase tracking-spaced text-signal">{eyebrow}</span>
           )}
           {title && (
-            <TitleTag className="font-display text-title font-bold uppercase tracking-wide leading-tight text-text">
+            <TitleTag id={titleId} className="font-display text-title font-bold uppercase tracking-wide leading-tight text-text">
               {title}
             </TitleTag>
           )}
         </header>
       )}
       {scrollClassName !== undefined ? (
-        <div data-scroll="" className={cn("min-h-0 overflow-y-auto overscroll-contain", scrollClassName)}>
+        <ScrollBox className={scrollClassName} labelledBy={title ? titleId : undefined}>
           {children}
-        </div>
+        </ScrollBox>
       ) : (
         children
       )}

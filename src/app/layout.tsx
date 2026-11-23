@@ -1,5 +1,6 @@
 import { Inter, JetBrains_Mono, Rajdhani } from 'next/font/google';
 import './globals.css';
+import { SkipLink } from '@/components/shared/ui/SkipLink';
 
 // Rajdhani for titles and buttons, Inter for reading, JetBrains Mono for data and
 // every piece of text the game draws. globals.css @theme points its font tokens here.
@@ -19,6 +20,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>
+        <SkipLink />
         <div className="relative">{children}</div>
       </body>
     </html>

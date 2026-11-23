@@ -17,7 +17,8 @@ export default function Home() {
       <div className="relative w-full h-screen overflow-hidden bg-void">
         {/* Game canvas — always fullscreen behind everything. In homepage mode the camera
             pulls back to a wide overview; in game mode it follows the ship up close. */}
-        <div className={`fixed inset-0 ${isGameActive ? 'z-40' : 'z-0'}`}>
+        {/* The sky is a picture: hidden from screen readers (Play's <main> describes the game) */}
+        <div aria-hidden="true" className={`fixed inset-0 ${isGameActive ? 'z-40' : 'z-0'}`}>
           <Scene />
         </div>
 

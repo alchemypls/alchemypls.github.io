@@ -110,5 +110,40 @@
     "kind": "question",
     "text": "The comms plate is built with GitHub ↗, Résumé ↗ and Contact shown disabled until there are URLs: which GitHub profile, résumé URL (or a PDF to host) and contact address?",
     "why": "Never invented; one line in home/sections.ts SITE_LINKS each."
+  },
+  {
+    "id": "esc-no-confirm",
+    "topic": "accessibility",
+    "kind": "evidence",
+    "text": "Esc in play disengages without a confirm: disengaging loses nothing (the moth resumes where it left off, the art is saved as it's made), which is the brief's condition for skipping it.",
+    "why": "The brief said confirm only if progress would be lost."
+  },
+  {
+    "id": "game-sr-description",
+    "topic": "accessibility",
+    "kind": "question",
+    "text": "The one sr-only paragraph about the game (in Play's <main>) reads: \"A game over the real night sky: steer a luna moth, latch the butterfly onto stars and tie them with silk for fireworks. Keys: W A S D to move, Shift to thrust, hold Space for silk and let go to slingshot, R to recall, C to ask C.O-R.I, Escape to disengage.\" Worded from the pitch and the old controls hint. Keep, or give the wording?",
+    "why": "Copy comes from the owner; the brief asked for the paragraph but not its words."
+  },
+  {
+    "id": "launch-focus",
+    "topic": "accessibility",
+    "kind": "hypothesis",
+    "text": "LAUNCH SHIP sends focus to the HUD region (\"Game\"), not to Disengage; Tab reaches Disengage next. Back from the game, focus returns to LAUNCH SHIP.",
+    "why": "With focus on Disengage, Enter or Space during flight (Space is the silk) could end the run by accident."
+  },
+  {
+    "id": "scroll-region-focus",
+    "topic": "accessibility",
+    "kind": "evidence",
+    "text": "A Frame whose content overflows makes its scroll box a tab stop (a region named by the Frame title) with the signal focus ring. A focused panel keeps arrows and PageUp/PageDown while it can still scroll that way, the same rule as the wheel; otherwise Page keys step sections.",
+    "why": "Keyboard users couldn't scroll a long readout (Skills at 700px tall) without a mouse."
+  },
+  {
+    "id": "infobar-title-hidden",
+    "topic": "accessibility",
+    "kind": "evidence",
+    "text": "The info readout's big title duplicates the section's h1, so it is aria-hidden and is no longer a heading; one h1 per section.",
+    "why": "Screen readers heard the section name twice, at two heading levels."
   }
 ]
