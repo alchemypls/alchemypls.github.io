@@ -119,3 +119,42 @@ Left on purpose:
 - The side button on the site is shown but disabled: Cori's site guide needs her site lines (open, Scope). In the game it works.
 - The left-handed mirror (a hypothesis, not built).
 - The orb-node → info-readout leader waits for the overlay step.
+
+## 2026-11-23 — apply: the overlay (projection, avatars) — 0 raw → tokens (signal / signal-mixes only; the canvas uses the signal rgb)
+
+What changed:
+- `shared/lib/projection.ts`, the projection's one source:
+  - The orb's centre (reported by OrbStick).
+  - The pulse: a ring from the orb at 1.4 px/ms, exposed as `--pulse-r` on `<html>` plus `data-pulsing` while it runs.
+  - A shared clock: shimmer drift at 5 fps and a timed pulse every 12 s.
+  - Pulses fire on appear (0.3 s after load), on every section change (`goToSection`, back/forward), and on the timer.
+- `shared/ui/effects/Projection.tsx`: the layers inside every Frame (Plate, Menu list, Detail, Cori's plate), every Button and the orb ring. Each measures its parent against the orb (`--ox/--oy`, `data-far` 0/1/2).
+  - Scanlines: a repeating-radial-gradient centred on the orb, 1px every 3px at signal 7%, drifting outward 1px/s in 5 steps a second.
+  - Edge: a copy of the line just inside it with an feTurbulence/feDisplacementMap shimmer, 0.5 / 1.4 / 2.5 px by distance from the orb. Each pulse re-seeds it.
+  - Pulse: a 4px signal/50 band on the surface, plus the line lit (signal/95 with an outer and inner glow), masked to a 14px band around the ring. Text is never covered by a fill.
+  - Dropouts: every 5–18 s (÷ farness 0.7–1.6) one border side or one corner tick flickers out for 0.4–1 s.
+  - The rail's line gets the far shimmer (it has no surface for rings).
+- Rewrite in place (`shared/lib/useRewrite.ts`):
+  - A section switch no longer swaps the page. `<main>` and its two windows stay put: the first Frame (readout or intro) and the Menu + Detail.
+  - Each window turns into the new section when the ring reaches its nearest point, with one soft flicker (.12 → .7 → .5 → 1 over 320 ms). Windows the new section lacks fade out on arrival; new ones fade in.
+  - The info readout bottom-left is rewritten the same way, so it updates first, being nearest the orb. The column's top moves over DUR.enter.
+  - Focus that was inside a rewritten window goes to `<main>`.
+- Avatars (`game/fx/avatarProjection.ts`): a pass per wing on the luna moth and on Cori's butterfly.
+  - The art draws at 85%.
+  - Rings from the orb's screen position (1px every 3px, signal 10%, the same drift) are clipped to the wing, drawing only the arc that crosses it.
+  - A 1px signal rim at 90%, displaced by low-frequency noise: 0.25 px in the tank, 0.5 → 2.5 px by distance from the orb when flying.
+  - The pulse lights the rim (1.5px, a glow) as the ring crosses.
+  - Every 5–18 s one wing's rim drops out for 0.4–1 s.
+  - Her flames draw over the pass (her own light).
+- The moth's tank (Orb: docked): on the site the moth lives in the orb stick's disc, sized to 60% of it, and swims to a new random spot every 1.5–4 s. He doesn't follow the stick.
+  - The ring's frost is masked off the disc so he shows clear through it.
+  - The play field's edges hold him only in play, since the tank can sit past them.
+  - Launch takes him out (the field drops). Disengage swims him back.
+
+Checked: headless Chrome, production build, 1440×900. Rings on every frame and the orb, a dropout caught on the Detail's right edge, the pulse running (`--pulse-r` 1311 px 450 ms into a switch), About → Projects rewritten in place. The moth in his tank, zoomed ×3; the moth and Cori in flight with rims, zoomed ×3. Typecheck and lint clean, build passes.
+
+Left on purpose:
+- Leaning extras not built: the dashed tracking ring, the teal ghost when fast (open: offset by one frame of velocity or fixed px?), the callsign tag (it needs a callsign: copy from the owner).
+- No visible ring travelling over the sky: the pulse shows only on surfaces, as on the mockup.
+- The Opening's transmitter state and the recall beam (step 7); Cori's landing pulse comes with her landings (step 7).
+- Performance not measured on a real device. The cost: a repaint of each projected surface 5×/s (drift and shimmer), a style update per frame during a ~1 s pulse, and a clipped arc pass per wing per frame. Worth a look on an integrated GPU.

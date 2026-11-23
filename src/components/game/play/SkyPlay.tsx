@@ -35,6 +35,9 @@ import { useSurveyStore } from "@/store/surveyStore";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
+import { orbCenter, pulseRadius } from "@/components/shared/lib/projection";
+import { prefersReducedMotion } from "@/components/shared/lib/motion";
+import { dropoutWing, newDropoutClock, type AvatarProjection } from "../fx/avatarProjection";
 import { clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
 import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAbove, stepWorld } from "../sim/world";
 import {
@@ -87,6 +90,29 @@ const SHOWCASE_MAX = 30;
 
 const ART_KEY = "star-survey-art";
 
+/**
+ * The feed's projection on the moth and the butterfly this frame (Avatars):
+ * from the orb, the rim barely shimmering in the tank and more the farther
+ * out they fly, the pulse, and each one's rim dropouts.
+ */
+function avatarProjection(
+  g: { view: { cx: number; cy: number; scale: number; w: number; h: number }; mothDrop: ReturnType<typeof newDropoutClock>; bflyDrop: ReturnType<typeof newDropoutClock> },
+  moth: { x: number; y: number }, bfly: { x: number; y: number }, playing: boolean,
+): { moth: AvatarProjection; bfly: AvatarProjection } {
+  const o = orbCenter(), v = g.view, now = performance.now();
+  const time = now / 1000, still = prefersReducedMotion(), pulseR = pulseRadius(now);
+  const span = Math.hypot(v.w, v.h) || 1;
+  const at = (p: { x: number; y: number }) => {
+    const sx = (p.x - v.cx) * v.scale + v.w / 2, sy = -(p.y - v.cy) * v.scale + v.h / 2;
+    return 0.5 + 2 * Math.min(1, Math.hypot(sx - o.x, sy - o.y) / span); // 0.5 → 2.5 px
+  };
+  const base = { ox: o.x, oy: o.y, pulseR, time, still };
+  return {
+    moth: { ...base, amp: playing ? at(moth) : 0.25, drop: dropoutWing(g.mothDrop, time, still) },
+    bfly: { ...base, amp: at(bfly), drop: dropoutWing(g.bflyDrop, time, still) },
+  };
+}
+
 export default function SkyPlay({ nodes, features, dsos = [], field, layers, onReady }: {
   nodes: GameStar[];
   features: ConstellationFeature[];
@@ -135,6 +161,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     showcase: null as { group: string; since: number } | null,
     holdPointer: -1,
     mouseHeld: false,
+    /** The moth's swim in his tank (the orb stick's disc) on the site: the current target, px from the disc's centre. */
+    tank: { dx: 0, dy: 0, next: 0 },
+    /** Rim dropouts on the moth and the butterfly (Avatars). */
+    mothDrop: newDropoutClock(0),
+    bflyDrop: newDropoutClock(0),
     /** The silk held by a tap on the orb stick (until the next tap). */
     stickHold: false,
     /** Where play resumes: the start constellation, then wherever the player left off. */
@@ -311,10 +342,19 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       boost: playing && (g.keys.has("shift") || orbInput.boost),
       hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ")),
     };
-    // Homepage: park the moth low-right of the overview frame
-    const homeHalfH = tanHalf * HOME_Z;
-    const homeHalfW = homeHalfH * (size.width / Math.max(1, size.height));
-    const park = { x: home.x + (homeHalfW * 0.6) / K, y: home.y - (homeHalfH * 0.65) / K };
+    // The site: the moth lives in his tank, the orb stick's disc (Orb: docked),
+    // swimming about at random; he doesn't follow the stick
+    const orbAt = orbCenter();
+    const discR = orbAt.r * 0.4; // the stick disc is 40% of the orb across
+    const nowS = performance.now() / 1000;
+    if (nowS > g.tank.next) {
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * discR * 0.4;
+      g.tank = { dx: Math.cos(a) * rr, dy: Math.sin(a) * rr, next: nowS + 1.5 + Math.random() * 2.5 };
+    }
+    const vw = g.view;
+    const park = vw.scale > 0
+      ? { x: vw.cx + (orbAt.x + g.tank.dx - vw.w / 2) / vw.scale, y: vw.cy - (orbAt.y + g.tank.dy - vw.h / 2) / vw.scale }
+      : { x: home.x, y: home.y };
 
     // The homepage parks the moth, so launching puts it back where play is:
     // the start constellation the first time, after that where it left off
@@ -333,7 +373,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     g.acc += Math.min(0.1, delta);
     let n = 0;
     while (g.acc >= FIXED_DT && n < MAX_SUBSTEPS) {
-      stepWorld(w, input, TUNING, FIXED_DT, bounds);
+      // The field's edges hold the moth only in play (his tank can sit past them)
+      stepWorld(w, input, TUNING, FIXED_DT, playing ? bounds : undefined);
       if (!playing) {
         const k = 1 - Math.exp(-FIXED_DT * 2.4);
         f.moth.x += (park.x - f.moth.x) * k;
@@ -423,6 +464,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       starClass, flames: g.flames, warp: g.warp,
       // Moth + butterfly: mothSpan / bflySpan px at the default zoom, scaling with it
       spriteScale: v.scale / PLAY_PX_PER_UNIT,
+      // In his tank the moth fits the disc (about 60% of it across)
+      mothScale: playing ? undefined : Math.max(0.2, (discR * 2 * 0.6) / TUNING.mothSpan),
+      proj: avatarProjection(g, f.moth, w.silk.butterfly, playing),
     };
     if (HAS_ART) {
       updateArt(g.art, scene);

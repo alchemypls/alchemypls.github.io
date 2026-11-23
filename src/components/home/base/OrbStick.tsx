@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useReducedMotion } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
+import { Projection } from "@/components/shared/ui/effects/Projection";
+import { setOrbCenter } from "@/components/shared/lib/projection";
 import { useSurveyStore } from "@/store/surveyStore";
 import { getSectionContent } from "@/components/home/pages";
 import { SECTIONS, sectionById, type SectionId } from "@/components/home/sections";
@@ -69,6 +71,24 @@ export default function OrbStick() {
   const [aimed, setAimed] = useState<SectionId | null>(null);
   const [lit, setLit] = useState<Lit>(null);
   const [steering, setSteering] = useState(false);
+
+  // The projection's source: tell it where the orb is
+  useEffect(() => {
+    const el = orbRef.current;
+    if (!el) return;
+    const report = () => {
+      const r = el.getBoundingClientRect();
+      setOrbCenter(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
+    };
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    window.addEventListener("resize", report);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", report);
+    };
+  }, []);
 
   const flash = (which: Exclude<Lit, null>) => {
     setLit(which);
@@ -198,9 +218,12 @@ export default function OrbStick() {
         "desktop:right-[calc(48px+env(safe-area-inset-right))] desktop:bottom-[calc(48px+env(safe-area-inset-bottom))] desktop:size-[200px]",
       )}
     >
-      {/* The ring: a see-through frame */}
-      <span aria-hidden="true" className="absolute inset-0 rounded-full border border-signal/35 bg-void/35 backdrop-blur-xs">
-        <span className="absolute inset-0 rounded-full bg-signal/6" />
+      {/* The ring: a see-through frame, frosted outside the tank (the disc
+          shows the moth clear) */}
+      <span aria-hidden="true" className="absolute inset-0 isolate rounded-full border border-signal/35 bg-void/35">
+        <span className="absolute inset-0 -z-20 rounded-full backdrop-blur-xs [mask-image:radial-gradient(circle,transparent_40%,#000_41%)]" />
+        <span className="absolute inset-0 -z-10 rounded-full bg-signal/6" />
+        <Projection />
       </span>
 
       {/* Site: a notch per section, the current one gold, the aimed one large */}

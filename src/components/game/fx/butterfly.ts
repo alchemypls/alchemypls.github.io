@@ -9,6 +9,7 @@
 
 import { MothPose, V2, V3, hinge, lightness, mothProjector, rotY } from "./mothAnimator";
 import { catmullRomClosed, rgbaK } from "./util";
+import { AVATAR_ART_ALPHA, projectWing, type AvatarProjection } from "./avatarProjection";
 
 // ─── Shape (left side; mirrored for the right). x forward, y outward. ────────
 
@@ -55,13 +56,14 @@ export interface FireFx {
 }
 
 export function drawFireButterfly(
-  ctx: CanvasRenderingContext2D, sx: number, sy: number, span: number, pose: MothPose, fx: FireFx,
+  ctx: CanvasRenderingContext2D, sx: number, sy: number, span: number, pose: MothPose, fx: FireFx, proj?: AvatarProjection,
 ) {
   const { S, toScreen } = mothProjector(sx, sy, span, pose, 2.0);
   // Flames stream back, away from where she's facing
   const windX = -Math.cos(pose.heading), windY = Math.sin(pose.heading);
 
   ctx.save();
+  if (proj) ctx.globalAlpha *= AVATAR_ART_ALPHA; // the art under the projection
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
@@ -85,7 +87,8 @@ export function drawFireButterfly(
   // Flames are drawn after both wings so they sit on top
   const flameBases: { x: number; y: number; nx: number; ny: number; k: number; i: number }[] = [];
 
-  const wing = (outline: V2[], hingeY: number, angle: number, side: 1 | -1, lift: number, root: V2, margin: [number, number]) => {
+  const wings: { scr: [number, number, number][]; id: number }[] = [];
+  const wing = (outline: V2[], hingeY: number, angle: number, side: 1 | -1, lift: number, root: V2, margin: [number, number], id: number) => {
     const P = (p: V2): [number, number, number] => {
       const v = hinge(p, hingeY, angle, side);
       return toScreen([v[0], v[1], v[2] + lift]);
@@ -122,6 +125,7 @@ export function drawFireButterfly(
     ctx.strokeStyle = FIRE_RIM;
     ctx.lineWidth = Math.max(0.7, S * 0.016);
     ctx.stroke();
+    wings.push({ scr, id });
 
     // Remember flame bases along the outer margin (outward = away from root)
     for (let i = margin[0] * 4; i <= margin[1] * 4; i += 2) {
@@ -133,8 +137,10 @@ export function drawFireButterfly(
     }
   };
 
-  for (const side of [1, -1] as const) wing(HIND_SMOOTH, HIND_HINGE_Y, pose.hind, side, 0, HIND_ROOT, HIND_MARGIN);
-  for (const side of [1, -1] as const) wing(FORE_SMOOTH, FORE_HINGE_Y, pose.fore, side, 0.01, FORE_ROOT, FORE_MARGIN);
+  for (const side of [1, -1] as const) wing(HIND_SMOOTH, HIND_HINGE_Y, pose.hind, side, 0, HIND_ROOT, HIND_MARGIN, side > 0 ? 0 : 1);
+  for (const side of [1, -1] as const) wing(FORE_SMOOTH, FORE_HINGE_Y, pose.fore, side, 0.01, FORE_ROOT, FORE_MARGIN, side > 0 ? 2 : 3);
+  // The feed's projection over her wings, under the flames (her own light)
+  if (proj) for (const w of wings) projectWing(ctx, w.scr, proj, w.id);
 
   // Flames: tongues off the outer margins, leaning back into the wind, flickering
   ctx.globalCompositeOperation = "lighter";

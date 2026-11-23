@@ -2,6 +2,7 @@
 
 import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/components/shared/lib/utils";
+import { Projection } from "@/components/shared/ui/effects/Projection";
 import { Ticks } from "@/components/shared/ui/Ticks";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 
@@ -52,7 +53,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   const { variant = "quiet", size = "md", loading = false, className, children, ...rest } = props;
   const disabled = !!rest.disabled || loading;
   const classes = cn(
-    "projected relative inline-flex items-center justify-center gap-2 whitespace-nowrap uppercase border leading-none select-none",
+    "projected relative isolate inline-flex items-center justify-center gap-2 whitespace-nowrap uppercase border leading-none select-none",
     "transition-[color,background-color,border-color,box-shadow] duration-(--duration-fast) ease-(--ease-standard)",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal",
     "hover:shadow-glow-hover active:shadow-glow-active",
@@ -69,6 +70,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
         className="border-gold/89"
         hidden={variant !== "action" || disabled}
       />
+      <Projection dropouts={!disabled} />
       {!disabled && <PressBurst colors={variant === "action" ? ACTION_BURST : undefined} />}
       {loading && (
         <span

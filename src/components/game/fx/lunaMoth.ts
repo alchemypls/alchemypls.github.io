@@ -11,6 +11,7 @@
 
 import { MothPose, V2, V3, hinge, lightness, mothProjector, rotY } from "./mothAnimator";
 import { catmullRomClosed, rgbaK } from "./util";
+import { AVATAR_ART_ALPHA, projectWing, type AvatarProjection } from "./avatarProjection";
 
 // ─── Shape (left side; mirrored for the right). x forward, y outward. ────────
 
@@ -68,16 +69,19 @@ function bendTail(p: V2, sway: number, side: 1 | -1): [V2, number] {
   return [[TAIL_PIVOT[0] + dx * Math.cos(a) - dy * Math.sin(a), TAIL_PIVOT[1] + dx * Math.sin(a) + dy * Math.cos(a)], t];
 }
 
-export function drawLunaMoth(ctx: CanvasRenderingContext2D, sx: number, sy: number, span: number, pose: MothPose) {
+export function drawLunaMoth(
+  ctx: CanvasRenderingContext2D, sx: number, sy: number, span: number, pose: MothPose, proj?: AvatarProjection,
+) {
   const { S, toScreen } = mothProjector(sx, sy, span, pose, 2.05);
 
   ctx.save();
+  if (proj) ctx.globalAlpha *= AVATAR_ART_ALPHA; // the art under the projection
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
   const wing = (
     outline: V2[], hingeY: number, angle: number, side: 1 | -1, lift: number,
-    eye: V2, eyeR: number, costaEnd: number, tail: boolean,
+    eye: V2, eyeR: number, costaEnd: number, tail: boolean, id: number,
   ) => {
     // 3D points for the outline (tail bends + lifts), then to screen
     const pts3: V3[] = outline.map((p) => {
@@ -158,11 +162,14 @@ export function drawLunaMoth(ctx: CanvasRenderingContext2D, sx: number, sy: numb
     ctx.strokeStyle = rgba(EYE_RIM, k * 0.8);
     ctx.lineWidth = Math.max(0.6, S * 0.01);
     ctx.beginPath(); cres.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
+
+    // The feed's projection over the wing
+    if (proj) projectWing(ctx, scr, proj, id);
   };
 
   // Hindwings under the forewings
-  for (const side of [1, -1] as const) wing(HIND_SMOOTH, HIND_HINGE_Y, pose.hind, side, 0, HIND_EYE, 0.07, 0, true);
-  for (const side of [1, -1] as const) wing(FORE_SMOOTH, FORE_HINGE_Y, pose.fore, side, 0.01, FORE_EYE, 0.05, COSTA_END, false);
+  for (const side of [1, -1] as const) wing(HIND_SMOOTH, HIND_HINGE_Y, pose.hind, side, 0, HIND_EYE, 0.07, 0, true, side > 0 ? 0 : 1);
+  for (const side of [1, -1] as const) wing(FORE_SMOOTH, FORE_HINGE_Y, pose.fore, side, 0.01, FORE_EYE, 0.05, COSTA_END, false, side > 0 ? 2 : 3);
 
   // Wine band across the shoulders joining the two leading edges
   const sh1 = toScreen([0.1, 0.06, 0.03]), sh2 = toScreen([0.1, -0.06, 0.03]);

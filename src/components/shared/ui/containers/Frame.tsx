@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/components/shared/lib/utils";
 import { Ticks } from "@/components/shared/ui/Ticks";
+import { Projection } from "@/components/shared/ui/effects/Projection";
 
 /**
  * Frame: the AR overlay's surface (Containers). See-through void with a faint
@@ -106,6 +107,7 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
       {/* the signal wash */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-signal/6" />
       <Ticks size={plate ? "plate" : "frame"} />
+      <Projection />
       {(eyebrow || title) && (
         <header className="mb-3 flex shrink-0 flex-col gap-1">
           {eyebrow && (

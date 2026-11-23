@@ -9,7 +9,6 @@ import ContentLayout from "./Layout";
 import Comms from "./Comms";
 import { useSurveyStore } from "@/store/surveyStore";
 import { DUR, EASE } from "@/components/shared/lib/motion";
-import { getSectionContent } from "@/components/home/pages";
 import { stepSection, useHashSection, useSectionStore } from "@/components/home/sectionNav";
 
 /** Can `el` (or a scroll box above it, up to the page) still scroll in direction `dy`? */
@@ -111,7 +110,6 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
     };
   }, [isGameActive, step]);
 
-  const orbContent = getSectionContent(activeSection).orbContent;
 
   return (
     <motion.div
@@ -125,7 +123,7 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
       <StarRail activeSection={activeSection} />
       <Comms />
       <ContentLayout activeSection={activeSection} />
-      <InfoBar activeSection={activeSection} orbContent={orbContent} />
+      <InfoBar activeSection={activeSection} />
     </motion.div>
   );
 }

@@ -19,6 +19,7 @@ import { FlameLayer } from "../fx/flameLayer";
 import { drawGlitter } from "../fx/glitter";
 import { hexToRgb } from "../fx/util";
 import { drawLunaMoth } from "../fx/lunaMoth";
+import type { AvatarProjection } from "../fx/avatarProjection";
 import { mothPose } from "../fx/mothAnimator";
 import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
 import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
@@ -96,6 +97,10 @@ export interface RenderScene {
    * keep their size relative to the stars when zoomed.
    */
   spriteScale?: number;
+  /** The moth's own size multiplier when it differs (in his tank on the site). */
+  mothScale?: number;
+  /** The feed's projection on the moth and the butterfly (Avatars); none in the sandboxes. */
+  proj?: { moth: AvatarProjection; bfly: AvatarProjection };
 }
 
 function frame(s: RenderScene) {
@@ -510,7 +515,7 @@ export function drawSwarm(ctx: CanvasRenderingContext2D, s: RenderScene) {
   // Butterfly (embers / smoke under her)
   drawEmbers(ctx, s.fx.embers, X, Y, R);
   const b = silk.butterfly;
-  drawFireButterfly(ctx, X(b.x), Y(b.y), s.tuning.bflySpan * (s.spriteScale ?? 1), mothPose(s.fx.bflyAnim), { time: w.time, intensity: s.fx.bflyFire });
+  drawFireButterfly(ctx, X(b.x), Y(b.y), s.tuning.bflySpan * (s.spriteScale ?? 1), mothPose(s.fx.bflyAnim), { time: w.time, intensity: s.fx.bflyFire }, s.proj?.bfly);
 }
 
 /** The moth and its glow. */
@@ -521,7 +526,7 @@ export function drawMoth(ctx: CanvasRenderingContext2D, s: RenderScene) {
   if (s.tuning.mothGlow > 0) {
     const tint = MOTH_GLOW;
     const sf = speedFactor(Math.hypot(f.vel.x, f.vel.y), s.tuning.boostMaxSpeed);
-    const gr = s.tuning.mothSpan * (s.spriteScale ?? 1) * (1.0 + 0.4 * sf);
+    const gr = s.tuning.mothSpan * (s.mothScale ?? s.spriteScale ?? 1) * (1.0 + 0.4 * sf);
     const gx = X(f.moth.x), gy = Y(f.moth.y);
     const peak = (0.22 + 0.14 * sf) * s.tuning.mothGlow;
     // Bell-curve falloff (many stops) so there's no visible rim, just a haze
@@ -540,7 +545,7 @@ export function drawMoth(ctx: CanvasRenderingContext2D, s: RenderScene) {
 
 
   // Moth
-  drawLunaMoth(ctx, X(f.moth.x), Y(f.moth.y), s.tuning.mothSpan * (s.spriteScale ?? 1), mothPose(s.fx.mothAnim));
+  drawLunaMoth(ctx, X(f.moth.x), Y(f.moth.y), s.tuning.mothSpan * (s.mothScale ?? s.spriteScale ?? 1), mothPose(s.fx.mothAnim), s.proj?.moth);
 }
 
 /**

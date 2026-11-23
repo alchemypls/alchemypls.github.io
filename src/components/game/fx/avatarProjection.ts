@@ -1,0 +1,131 @@
+/**
+ * The avatars as feed (Avatars, Projection): the moth and Cori keep their art
+ * and get the overlay's projection from the orb on top, a second pass per
+ * wing: still scanline rings centred on the orb (1px every 3px, signal 10%),
+ * clipped to the wing, so they line up with the UI's; a 1px signal rim at 90%
+ * that shimmers with low-frequency noise (more the farther from the orb); the
+ * pulse lighting the rim as it passes; now and then one wing's rim dropping
+ * out. The art itself draws at 85%.
+ */
+
+/** Per-frame projection state for one avatar, in canvas CSS px. */
+export interface AvatarProjection {
+  /** The orb's centre. */
+  ox: number;
+  oy: number;
+  /** The pulse ring's radius, or -1. */
+  pulseR: number;
+  /** Seconds (drives the shimmer and the ring drift). */
+  time: number;
+  /** Rim displacement, px (0.25 in the tank … 2.5 far out). */
+  amp: number;
+  /** The wing whose rim is dropped out now, or -1. */
+  drop: number;
+  /** Calm: rings and rim hold still. */
+  still: boolean;
+}
+
+/** The art's opacity under the projection. */
+export const AVATAR_ART_ALPHA = 0.85;
+
+const SIGNAL = "61,189,180";
+const PITCH = 3;
+
+// Low-frequency 2D noise in −1…1 (two crossed sines; smooth and cheap)
+const noise = (x: number, y: number, t: number) =>
+  0.6 * Math.sin(x * 0.11 + t * 0.9) * Math.cos(y * 0.13 - t * 0.7) + 0.4 * Math.sin((x + y) * 0.05 - t * 0.5);
+
+/** Projection pass over one wing outline `pts` (screen px). `id` 0–3 names the wing for dropouts. */
+export function projectWing(ctx: CanvasRenderingContext2D, pts: ArrayLike<ArrayLike<number>>, p: AvatarProjection, id: number) {
+  const n = pts.length;
+  if (n < 3) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0;
+  for (let i = 0; i < n; i++) {
+    const x = pts[i][0], y = pts[i][1];
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+    cx += x; cy += y;
+  }
+  cx /= n; cy /= n;
+  const trace = (amp: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      let x = pts[i][0], y = pts[i][1];
+      if (amp) {
+        x += noise(x, y, p.time) * amp;
+        y += noise(y + 37, x - 11, p.time) * amp;
+      }
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.shadowBlur = 0;
+
+  // Rings from the orb across the wing (only the arc that crosses its box)
+  const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
+  let dMin = Infinity, dMax = 0, aMin = Infinity, aMax = -Infinity;
+  const ref = Math.atan2(cy - p.oy, cx - p.ox);
+  for (const [x, y] of corners) {
+    const d = Math.hypot(x - p.ox, y - p.oy);
+    dMin = Math.min(dMin, d);
+    dMax = Math.max(dMax, d);
+    let a = Math.atan2(y - p.oy, x - p.ox) - ref;
+    a = Math.atan2(Math.sin(a), Math.cos(a)); // relative to the centre's angle, −π…π
+    aMin = Math.min(aMin, a);
+    aMax = Math.max(aMax, a);
+  }
+  const inside = p.ox >= x0 && p.ox <= x1 && p.oy >= y0 && p.oy <= y1;
+  if (inside) { dMin = 0; aMin = -Math.PI; aMax = Math.PI; }
+  trace(0);
+  ctx.clip();
+  ctx.strokeStyle = `rgba(${SIGNAL},0.1)`;
+  ctx.lineWidth = 1;
+  const off = p.still ? 0 : p.time % PITCH; // drift outward 1px a second, like the UI's
+  for (let r = Math.max(0.5, Math.floor((dMin - off) / PITCH) * PITCH + off); r <= dMax; r += PITCH) {
+    ctx.beginPath();
+    ctx.arc(p.ox, p.oy, r, ref + aMin, ref + aMax);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // The rim: shimmering, lit by the pulse, sometimes dropped out
+  if (id === p.drop) return;
+  const half = Math.max(x1 - x0, y1 - y0) / 2;
+  const lit = p.pulseR >= 0 && Math.abs(Math.hypot(cx - p.ox, cy - p.oy) - p.pulseR) < 14 + half;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.lineJoin = "round";
+  trace(p.still ? 0 : p.amp);
+  ctx.strokeStyle = lit ? `rgba(${SIGNAL},1)` : `rgba(${SIGNAL},0.9)`;
+  ctx.lineWidth = lit ? 1.5 : 1;
+  if (lit) {
+    ctx.shadowColor = `rgba(${SIGNAL},0.8)`;
+    ctx.shadowBlur = 8;
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Dropout clock per avatar: every 5–18 s one wing's rim goes for 0.4–1 s. */
+export interface DropoutClock {
+  next: number;
+  until: number;
+  wing: number;
+}
+export const newDropoutClock = (now: number): DropoutClock => ({ next: now + 5 + Math.random() * 13, until: 0, wing: -1 });
+
+/** The wing dropped out at `now` (seconds), or -1; advances the clock. */
+export function dropoutWing(c: DropoutClock, now: number, still: boolean): number {
+  if (still) return -1;
+  if (now >= c.next) {
+    c.wing = Math.floor(Math.random() * 4);
+    c.until = now + 0.4 + Math.random() * 0.6;
+    c.next = now + 5 + Math.random() * 13;
+  }
+  return now < c.until ? c.wing : -1;
+}

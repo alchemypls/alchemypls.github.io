@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { create } from "zustand";
+import { pulse } from "@/components/shared/lib/projection";
 import { DEFAULT_SECTION, SECTIONS, sectionById, sectionIndex, type SectionId } from "./sections";
 
 /**
@@ -38,6 +39,7 @@ function fromHash(): SectionId {
 export function goToSection(id: SectionId) {
   if (useSectionStore.getState().section === id && window.location.hash === `#${id}`) return;
   window.history.pushState(null, "", `#${id}`);
+  pulse(); // the update: the ring from the orb rewrites the page as it passes
   useSectionStore.getState().setSection(id);
   document.title = `${sectionById(id)?.title ?? ""} · Richard Nunez`;
 }
@@ -52,8 +54,9 @@ export function stepSection(delta: number) {
 /** Keep the store on the hash: on mount, hashchange and back / forward. */
 export function useHashSection() {
   useEffect(() => {
-    const sync = () => {
+    const sync = (e?: Event) => {
       const id = fromHash();
+      if (e && id !== useSectionStore.getState().section) pulse();
       useSectionStore.getState().setSection(id);
       document.title = `${sectionById(id)?.title ?? ""} · Richard Nunez`;
     };

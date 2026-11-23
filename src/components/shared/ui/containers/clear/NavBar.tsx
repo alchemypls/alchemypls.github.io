@@ -133,7 +133,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
         </div>
 
         {/* Horizontal line connecting all dots */}
-        <div className="absolute left-0 right-0 h-px bg-line" style={{ top: "50%" }} />
+        <div className="absolute left-0 right-0 h-px bg-line [filter:url(#proj-shimmer-2)] motion-reduce:[filter:none]" style={{ top: "50%" }} />
 
       </div>
     </nav>

@@ -180,5 +180,40 @@
     "kind": "question",
     "text": "The 250 ms tap window measures press → release; if the page is busy (a section switch on a slow phone), a quick tap can arrive late and count as a press that didn't move (neither tap nor steer). Keep 250, or count any unmoved release as a tap on the site (where steering has no use without moving)?",
     "why": "Seen in headless tests at 3 fps; untested on a real phone."
+  },
+  {
+    "id": "projection-tune",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "Built at the leaning numbers: rings 1px/3px at signal 7% (UI) and 10% (avatars), drift 1px/s, shimmer 0.5/1.4/2.5px by distance (three filters, not continuous), pulse 1.4px/ms every 12 s, lit band 14px, dropouts every 5–18 s ÷ farness. Ready to tune on the real site.",
+    "why": "The brief left these numbers to tune on screen."
+  },
+  {
+    "id": "rewrite-windows",
+    "topic": "projection",
+    "kind": "hypothesis",
+    "text": "Rewrite in place uses two windows: the first Frame (readout / intro) and the Menu + Detail block, plus the info readout. Each updates when the ring reaches its nearest point. Menu and Detail update together, not separately.",
+    "why": "Splitting the Menu from its Detail would show one section's list next to another's detail for ~100 ms."
+  },
+  {
+    "id": "moth-tank-size",
+    "topic": "avatars",
+    "kind": "hypothesis",
+    "text": "In his tank the moth is drawn at 60% of the stick disc across (≈48px at desktop) and swims to a random spot within 40% of its radius every 1.5–4 s; his tails can hang past the disc edge.",
+    "why": "The tank's size and his swim weren't specified; at the game's homepage scale he was ~15px, too small to read as living there."
+  },
+  {
+    "id": "avatar-rim-strength",
+    "topic": "avatars",
+    "kind": "question",
+    "text": "The avatars' signal rim at 90% (the leaning) reads as a strong teal outline in flight, especially on the butterfly whose fire it crosses. Keep 90%, or lower it (e.g. 50%) so the art leads?",
+    "why": "Seen zoomed in at 1440; the leaning number was set before it was on the real art."
+  },
+  {
+    "id": "orb-frost-tank",
+    "topic": "orb",
+    "kind": "evidence",
+    "text": "The orb ring's backdrop frost is masked off the stick disc (radial mask at 40%) so the moth shows clear in his tank; the ring outside it stays frosted.",
+    "why": "Under a 4px blur the moth was a smudge."
   }
 ]

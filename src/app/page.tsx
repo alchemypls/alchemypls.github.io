@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig } from 'framer-motion';
 import OrreryNavigation from '@/components/home/base/Navigation';
 import GameHUD from '@/components/game/ui/GameHUD';
 import OrbStick from '@/components/home/base/OrbStick';
+import { ProjectionDefs } from '@/components/shared/ui/effects/Projection';
 import { useSurveyStore } from '@/store/surveyStore';
 
 const Scene = dynamic(() => import('@/components/game/Scene'), { ssr: false });
@@ -25,6 +26,9 @@ export default function Home() {
 
         {/* The home shell: fades out while the game runs, back on Disengage */}
         <OrreryNavigation hidden={isGameActive} />
+
+        {/* The projection's filters and clock (the orb is its source) */}
+        <ProjectionDefs />
 
         {/* The orb stick: the controller on the site and in the game */}
         <OrbStick />

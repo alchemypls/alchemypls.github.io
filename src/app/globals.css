@@ -92,6 +92,52 @@ body {
   }
 }
 
+/* The projection (Projection): rings from the orb on surfaces, a shimmering
+   line, the pulse lighting what it passes. --ox / --oy: the orb, measured per
+   surface; --pulse-r: the pulse ring's radius (on <html> while it runs). */
+@property --scan-off {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scan-drift {
+  to {
+    --scan-off: 3px;
+  }
+}
+@layer components {
+  .projection-scan {
+    --at: circle at var(--ox, 100%) var(--oy, 100%);
+    --pr: var(--pulse-r, -100px);
+    background-image:
+      radial-gradient(var(--at), transparent calc(var(--pr) - 4px), color-mix(in srgb, var(--color-signal) 50%, transparent) var(--pr), transparent calc(var(--pr) + 4px)),
+      repeating-radial-gradient(var(--at), transparent 0 var(--scan-off), color-mix(in srgb, var(--color-signal) 7%, transparent) var(--scan-off) calc(var(--scan-off) + 1px), transparent calc(var(--scan-off) + 1px) 3px);
+    /* the rings drift outward 1px a second, in 5 steps a second */
+    animation: scan-drift 3s steps(15) infinite;
+  }
+  .projection-edge {
+    border: 1px solid;
+    border-color: inherit;
+    opacity: 0.7;
+  }
+  [data-far="0"] > .projection-edge { filter: url(#proj-shimmer-0); }
+  [data-far="1"] > .projection-edge { filter: url(#proj-shimmer-1); }
+  [data-far="2"] > .projection-edge { filter: url(#proj-shimmer-2); }
+  .projection-lit {
+    display: none;
+    border: 1px solid color-mix(in srgb, var(--color-signal) 95%, transparent);
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--color-signal) 60%, transparent),
+      inset 0 0 12px color-mix(in srgb, var(--color-signal) 30%, transparent);
+    --band: radial-gradient(circle at var(--ox, 100%) var(--oy, 100%), transparent calc(var(--pulse-r, -100px) - 14px), #000 var(--pulse-r, -100px), transparent calc(var(--pulse-r, -100px) + 14px));
+    -webkit-mask-image: var(--band);
+    mask-image: var(--band);
+  }
+  html[data-pulsing] .projection-lit {
+    display: block;
+  }
+}
+
 /* Button loading: a 1px signal line scans along the bottom edge */
 @keyframes loading-scan {
   from {
@@ -110,7 +156,11 @@ body {
   .animate-spin,
   .animate-pulse,
   .animate-ping,
-  .animate-twinkle {
+  .animate-twinkle,
+  .projection-scan {
     animation: none !important;
+  }
+  .projection-edge {
+    filter: none !important;
   }
 }

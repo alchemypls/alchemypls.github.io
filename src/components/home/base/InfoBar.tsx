@@ -1,19 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/shared/ui/Button";
 import { useSurveyStore } from "@/store/surveyStore";
-import type { OrbContent } from "@/components/home/pages/types";
-import { sectionById } from "@/components/home/sections";
-import { DUR, EASE } from "@/components/shared/lib/motion";
+import { getSectionContent } from "@/components/home/pages";
+import { sectionById, type SectionId } from "@/components/home/sections";
+import { useRewrite } from "@/components/shared/lib/useRewrite";
 
-interface InfoBarProps {
-  activeSection: string;
-  orbContent: OrbContent;
-}
-
-export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
+/** The info readout, bottom-left: rewritten in place when the pulse reaches it (Projection). */
+export default function InfoBar({ activeSection }: { activeSection: SectionId }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const shown = useRewrite(activeSection, boxRef);
+  const orbContent = getSectionContent(shown).orbContent;
   const setGameActive = useSurveyStore((state) => state.setGameActive);
   const isGameActive = useSurveyStore((state) => state.isGameActive);
 
@@ -28,21 +26,13 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
   return (
     // Wraps before the orb stick and its side button (edge + orb + 52 + a gap)
     <div className="projected fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40 max-w-[calc(100vw-224px)] tablet:max-w-[calc(100vw-288px)] desktop:max-w-[calc(100vw-372px)]">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeSection}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20, transition: { duration: DUR.base, ease: EASE.exit } }}
-          transition={{ duration: DUR.enter, ease: EASE.enter }}
-          className="flex flex-col gap-2 items-start text-left"
-        >
+        <div ref={boxRef} className="flex flex-col gap-2 items-start text-left">
           <div className="font-mono text-signal text-micro tablet:text-small tracking-spread uppercase">
             {orbContent.date}
           </div>
           {/* The section's h1 is in <main>; this big readout repeats it for the eye */}
           <p aria-hidden="true" className="font-display text-display desktop:text-hero font-bold uppercase tracking-wide leading-tight text-text">
-            {sectionById(activeSection)?.title}
+            {sectionById(shown)?.title}
           </p>
 
           {orbContent.role == null ? (
@@ -66,8 +56,7 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
               </p>
             </>
           )}
-        </motion.div>
-      </AnimatePresence>
+        </div>
     </div>
   );
 }
