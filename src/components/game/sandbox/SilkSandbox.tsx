@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GravityParams } from "../physics/gravity";
 import { SilkConfig, SilkEvent, SilkStar, Vec, silkLength } from "../silk/silkRope";
 import { fullnessPercentile, randomSeed } from "../fireworks/fireworkSpec";
@@ -17,7 +17,7 @@ import {
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { MOTH_RADIUS, gravityAt } from "../sim/flight";
 import { addPiece, clearArt, emptyArt, loadArt, restoreArt, saveArt, testChain } from "../sim/run";
-import { loadJson, saveJson } from "../io";
+import { loadJson, saveJson, useIsClient } from "../io";
 import {
   ConstellationLine, World, createWorld, holdStart, knottedStars, launch, loadSky, predictCoast, recall,
   spawnAbove, stepWorld,
@@ -164,29 +164,35 @@ const ART_KEY = "silk-sandbox-art";
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+/** Resize every star (shape presets only; sky stars are sized by magnitude). */
+function setStarRadius(stars: { r: number }[], r: number) {
+  for (const st of stars) st.r = r;
+}
+
+/** Client only: the sandbox reads saved tuning and sizes canvases from the window on its first render. */
 export default function SilkSandbox() {
+  return useIsClient() ? <SilkSandboxView /> : null;
+}
+
+function SilkSandboxView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Finished art, redrawn only when it changes (sits under the live canvas). */
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const [presetIdx, setPresetIdx] = useState(2);
-  const [tuning, setTuning] = useState<Tuning>(DEFAULT_TUNING);
+  // Keep your tuning across refreshes
+  const [tuning, setTuning] = useState<Tuning>(() => {
+    const saved = loadJson(TUNING_KEY);
+    return saved ? mergeTuning(saved as Partial<Tuning>) : DEFAULT_TUNING;
+  });
   const [showDebug, setShowDebug] = useState(true);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   /** Settings JSON shown when the clipboard isn't available. */
   const [exportText, setExportText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Keep your tuning across refreshes (loaded after mount — no SSR mismatch)
-  const tuningLoaded = useRef(false);
   useEffect(() => {
-    const saved = loadJson(TUNING_KEY);
-    if (saved) setTuning(mergeTuning(saved as Partial<Tuning>));
-    tuningLoaded.current = true;
-  }, []);
-  useEffect(() => {
-    if (!tuningLoaded.current) return;
     saveJson(TUNING_KEY, tuning);
   }, [tuning]);
 
@@ -228,11 +234,13 @@ export default function SilkSandbox() {
     showDebug: true,
   });
 
+  // Mirror the panel state into the sim (after render, before the effects below)
   const presetIdxRef = useRef(presetIdx);
-  presetIdxRef.current = presetIdx;
-
-  sim.current.tuning = tuning;
-  sim.current.showDebug = showDebug;
+  useLayoutEffect(() => {
+    presetIdxRef.current = presetIdx;
+    sim.current.tuning = tuning;
+    sim.current.showDebug = showDebug;
+  });
 
   /** Move what the world reported into the log, and save the art if it changed. */
   const drain = () => {
@@ -279,12 +287,14 @@ export default function SilkSandbox() {
   }, []);
 
   // Real sky data for the sky presets
-  const [skyReady, setSkyReady] = useState(false);
+  /** Stars per sky constellation, once the sky data is in (null until then). */
+  const [skyCounts, setSkyCounts] = useState<Record<string, number> | null>(null);
+  const skyReady = skyCounts !== null;
   useEffect(() => {
     loadSkyData().then((sky) => {
       sim.current.sky = sky;
       for (const w of sky.warnings) sim.current.log.unshift(`sky: ${w}`);
-      setSkyReady(true);
+      setSkyCounts(Object.fromEntries([...sky.groups].map(([id, stars]) => [id, stars.length])));
     }).catch((e) => sim.current.log.unshift(`sky data failed: ${e}`));
   }, []);
 
@@ -322,7 +332,7 @@ export default function SilkSandbox() {
   // for feel-testing) — sky stars are sized by magnitude
   useEffect(() => {
     if (sim.current.group) return;
-    for (const st of sim.current.world.stars) st.r = tuning.starRadius;
+    setStarRadius(sim.current.world.stars, tuning.starRadius);
   }, [tuning.starRadius]);
 
   // Poke at the live sim from the devtools console: window.__silk
@@ -435,6 +445,7 @@ export default function SilkSandbox() {
 
   // ── Loop ───────────────────────────────────────────────────────────────────
   useEffect(() => {
+    const live = sim.current; // the sim object itself never changes; the cleanup uses this
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     // Background art goes through the warp shader (null → drawn unwarped)
@@ -508,10 +519,10 @@ export default function SilkSandbox() {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      sim.current.warp?.dispose();
-      sim.current.warp = null;
-      sim.current.flames?.dispose();
-      sim.current.flames = null;
+      live.warp?.dispose();
+      live.warp = null;
+      live.flames?.dispose();
+      live.flames = null;
     };
   }, []);
 
@@ -648,7 +659,7 @@ export default function SilkSandbox() {
             <optgroup label="Real sky">
               {SKY_PRESETS.map((p, i) => (
                 <option key={p.id} value={PRESETS.length + i} disabled={!skyReady}>
-                  {p.name}{sim.current.sky ? ` (${sim.current.sky.groups.get(p.id)?.length ?? 0})` : ""}
+                  {p.name}{skyCounts ? ` (${skyCounts[p.id] ?? 0})` : ""}
                 </option>
               ))}
             </optgroup>

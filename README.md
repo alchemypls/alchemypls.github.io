@@ -1,38 +1,32 @@
-# Stellar Portfolio
+# Star-Survey Portfolio
 
-Welcome to my interactive portfolio! This website is an immersive, gamified experience built with React Three Fiber and Next.js. It merges a professional web developer portfolio with a twin-stick space shooter, allowing visitors to explore my work by navigating through a starry cosmos.
+A software engineer's portfolio you can fly: steer a luna moth under the real night sky, tie its stars with silk for fireworks, and read the work in quiet AR readouts over it.
 
-## The Concept
+## The concept
 
-The project is divided into two deeply interconnected facets:
+- **The site** is the portfolio: about, work, skills, projects and open source, each one or two moves from anywhere. Nothing about the work is locked behind the game.
+- **The game** is the dessert: fly the moth through the real autumn sky (HYG catalogue stars, real constellations), tie their stars with the butterfly's silk, and the last knot of a constellation sets off fireworks.
+- **C.O-R.I** (Cosmic Operations – Research and Information) is the butterfly, and the guide on the site and in the game.
 
-1. **The Game**: A twin-stick space shooter where you pilot a ship across an expansive star field. You can shoot and discover stars, unlocking constellations and progressing through the universe as you explore.
-2. **The Portfolio**: Professional experience, technical skills, and projects are attached to significant stars in the night sky. Unlocking these stars reveals detailed information about my work.
+The rule that holds it together: if it gives off its own light, it's the real sky; everything else is an overlay projected over it.
 
-## Documentation Navigation
+## Getting started
 
-To learn more about each specific component of the site, please refer to the dedicated documentation:
-
-- 🎮 [Game Documentation](docs/GAME.md): Details on the space shooter mechanics, ship controls, and technical implementation (Three.js, physics, procedural shaders).
-- 💼 [Portfolio Documentation](docs/PORTFOLIO.md): Information on the portfolio's content structure, the Orrery UI navigation system, and how to update projects.
-
-## Getting Started
-
-### Installation
 ```bash
-# Install dependencies
 npm install
-
-# Run development server
-npm run dev
-
-# Build for production
-npm run build
+npm run dev      # dev server
+npm run build    # static export to out/
+npm run lint
 ```
 
-## Immediate Next Steps
+Dev-only playgrounds (404 in production): `/sandbox` (silk physics) and `/sandbox/nebula` (sky viewer, `?ra=&dec=&fov=&hide=`).
 
-1. Fine-tune ship controls and physics.
-2. Polish UI animations for the Orrery system.
-3. Expand content for project cards.
-4. Add sound design.
+## Stack
+
+Next.js 16 (App Router, static export to GitHub Pages) · React 19 · React Three Fiber for the sky · Zustand · Tailwind CSS v4 · Framer Motion · TypeScript.
+
+## Where things are
+
+- Code layout, the sky layers and the data pipeline: [CLAUDE.md](CLAUDE.md).
+- The design (the UI rework in progress) comes from a separate design workspace; build notes go back through `.alchemy/star-survey/`.
+- Retired code, kept for reference: `archive/`.

@@ -33,17 +33,18 @@ export default function NebulaSandbox() {
   const [view, setView] = useState({ ra: NEBULAE[0].ra, dec: NEBULAE[0].dec, fov: 7.5 });
   /** ?hide=haze,cirrus,nebulae,stars,dso — leave layers out, to see what's what. */
   const [hide, setHide] = useState<string[]>([]);
-  // URL overrides after mount (reading it during render would differ from the server's HTML)
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const n = (k: string, d: number) => (q.get(k) != null ? Number(q.get(k)) : d);
-    setView((v) => ({ ra: n("ra", v.ra), dec: n("dec", v.dec), fov: n("fov", v.fov) }));
-    setHide((q.get("hide") ?? "").split(",").filter(Boolean));
-  }, []);
-
+  // Load the data, then apply the URL overrides with it (after mount: reading
+  // the URL during render would differ from the server's HTML; nothing draws
+  // before the data arrives, so the view is right on the first frame)
   useEffect(() => {
     Promise.all(["/data/autumn_nodes.json", "/data/sky_stars.json", "/data/autumn_dsos.json"].map((u) => fetch(u).then((r) => r.json())))
-      .then(([nodes, sky, dsos]) => setData({ nodes, sky, dsos }));
+      .then(([nodes, sky, dsos]) => {
+        const q = new URLSearchParams(window.location.search);
+        const n = (k: string, d: number) => (q.get(k) != null ? Number(q.get(k)) : d);
+        setView((v) => ({ ra: n("ra", v.ra), dec: n("dec", v.dec), fov: n("fov", v.fov) }));
+        setHide((q.get("hide") ?? "").split(",").filter(Boolean));
+        setData({ nodes, sky, dsos });
+      });
   }, []);
   const bg = useMemo(() => (data ? growField(skyField(data.nodes), FIELD_BG_MARGIN_DEG) : null), [data]);
 

@@ -33,16 +33,16 @@ export default function CoriBubble() {
   const boxRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLDivElement>(null);
-  const [typed, setTyped] = useState(0);
+  // Typewriter: the count belongs to one line, so a new line starts at 0
+  const [progress, setProgress] = useState<{ line: typeof line; n: number }>({ line, n: 0 });
+  const typed = progress.line === line ? progress.n : 0;
 
-  // Typewriter
   useEffect(() => {
-    setTyped(0);
     if (!line) return;
     const start = performance.now();
     const id = window.setInterval(() => {
       const n = Math.min(line.text.length, Math.floor(((performance.now() - start) / 1000) * TYPE_RATE));
-      setTyped(n);
+      setProgress({ line, n });
       if (n >= line.text.length) window.clearInterval(id);
     }, 1000 / 60);
     return () => window.clearInterval(id);

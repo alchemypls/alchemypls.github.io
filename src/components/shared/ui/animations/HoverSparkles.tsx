@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useId, useMemo } from "react";
+import { hashSeed, mulberry32 } from "@/components/game/fx/util";
 import { cn } from "@/components/shared/lib/utils";
 
 interface ResponsiveSparklesProps {
@@ -9,22 +10,20 @@ interface ResponsiveSparklesProps {
 }
 
 export function ResponsiveSparkles({ count = 20, className }: ResponsiveSparklesProps) {
-  const [sparkles, setSparkles] = useState<Array<{ left: string; top: string; size: number; duration: number; delay: number }>>([]);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    // Pre-generate the absolute maximum number of sparkles (40) once on mount.
-    // We never re-generate them on hover/selection to prevent destroying the ongoing animations 
-    // of the sparkles that are already visible. The `count` prop purely slices this array during render.
-    setSparkles(Array.from({ length: 40 }).map(() => ({
-      left: `${Math.random() * 100}%`,
-      top: `${Math.random() * 100}%`,
-      size: 1 + Math.random() * 2, // 1px to 3px
-      duration: 3 + Math.random() * 4,
-      delay: Math.random() * 5, 
-    })));
-  }, []);
+  // Pre-generate the maximum (40) once; `count` only slices them, so hovering
+  // never restarts the twinkles already showing. Seeded from useId, so the
+  // server and the browser draw the same sparkles (no hydration mismatch).
+  const id = useId();
+  const sparkles = useMemo(() => {
+    const rand = mulberry32(hashSeed(id));
+    return Array.from({ length: 40 }, () => ({
+      left: `${rand() * 100}%`,
+      top: `${rand() * 100}%`,
+      size: 1 + rand() * 2, // 1px to 3px
+      duration: 3 + rand() * 4,
+      delay: rand() * 5,
+    }));
+  }, [id]);
 
   return (
     <div className={cn("overflow-hidden pointer-events-none", className)}>

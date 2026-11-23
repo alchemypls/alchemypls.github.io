@@ -1,0 +1,44 @@
+[
+  {
+    "id": "baseline-commit",
+    "topic": "scope",
+    "kind": "evidence",
+    "text": "The site's baseline is commit a2804e4 (2026-11-23): the tree surveyed at 96102a3 + uncommitted changes, now committed, minus the cleanup (legacy shooter code, stale docs, demo videos, unused art in assets/, the Gemini agent setup). Survey notes describe this code.",
+    "why": "Stamps and diffs need a real commit; most of src/ had never been committed."
+  },
+  {
+    "id": "deploy-node",
+    "topic": "stack",
+    "kind": "evidence",
+    "text": "One deploy workflow now (deploy.yml, on push to main), on Node 22. The other two were removed; all three were on Node 18, which Next 16 (>= 20.9) can't build on.",
+    "why": "Pushing to main deploys the site live."
+  },
+  {
+    "id": "lint-clean",
+    "topic": "stack",
+    "kind": "evidence",
+    "text": "Lint has 0 errors (2 warnings left on purpose: Orb.tsx unused orbContent, replaced in step 5; SilkSandbox's keyboard effect deps). README and CLAUDE.md overview carry the pitch.",
+    "why": "Each apply step can be checked against a clean lint."
+  },
+  {
+    "id": "cori-dot-color",
+    "topic": "avatars",
+    "kind": "question",
+    "text": "Cori's live dot: Avatars says 'live dot gold while speaking'; Color says the dot takes her mood colour (neutral signal, happy gold, curious flame, alert ember). Which one?",
+    "why": "Two decided pages disagree; the build needs one."
+  },
+  {
+    "id": "load-length",
+    "topic": "opening",
+    "kind": "question",
+    "text": "The PDF's Story page says the load is 'about 6 s, skippable'; Opening lists load length as open. Is 6 s decided?",
+    "why": "The drawing and the brief disagree."
+  },
+  {
+    "id": "font-tokens",
+    "topic": "type",
+    "kind": "question",
+    "text": "tokens/theme.css sets --font-display/--font-sans/--font-mono to literal family names; the Type brief says load them with next/font and point the tokens at its CSS variables. The build will follow the brief; should the theme export match it?",
+    "why": "Keeps the one token set truly one."
+  }
+]

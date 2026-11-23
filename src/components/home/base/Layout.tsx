@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Children, type ReactNode } from "react";
 import Card from "@/components/shared/ui/containers/gem/Card";
@@ -89,12 +89,11 @@ export default function ContentLayout({ activeSection }: ContentLayoutProps) {
   const config = useMemo(() => resolveSection(activeSection), [activeSection]);
   const layoutMode = getLayoutMode(activeSection);
 
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(0);
-
-  // Reset selection when section changes
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [activeSection]);
+  // The selection belongs to a section: a new section starts on its first tab
+  const [selection, setSelection] = useState<{ section: string; index: number | null }>({ section: activeSection, index: 0 });
+  const selectedIndex = selection.section === activeSection ? selection.index : 0;
+  const setSelectedIndex = (update: (prev: number | null) => number | null) =>
+    setSelection({ section: activeSection, index: update(selectedIndex) });
 
   if (layoutMode === "no-panel" || !config) return null;
 

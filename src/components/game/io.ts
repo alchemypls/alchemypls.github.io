@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 /**
  * Small I/O helpers: JSON in localStorage (which can be missing, full or
  * blocked — private windows, previews), and JSON over fetch.
@@ -23,4 +25,10 @@ export async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   return res.json() as Promise<T>;
+}
+
+const noSubscribe = () => () => {};
+/** True in the browser after hydration, false during the server render — gate browser-only state on it. */
+export function useIsClient(): boolean {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
 }

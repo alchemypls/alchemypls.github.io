@@ -32,7 +32,6 @@ console.log(`Loaded ${constellations.features.length} constellation features.`);
 
 // Helper: Distance between two coordinates (RA/Dec) handling wrap around
 function getDistance(ra1, dec1, ra2, dec2) {
-    const dRa = Math.abs(ra1 - ra2);
     // Handle RA wrap around (24h circle) - Data uses hours?
     // Constellation Geometry is in Degrees (GeoJSON default). 
     // Universe.json RA is in Hours (0-24).

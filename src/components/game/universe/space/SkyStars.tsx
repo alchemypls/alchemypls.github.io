@@ -80,7 +80,8 @@ export interface SkyStarData { magLimit: number; stars: number[] }
 /** `field`: where to draw (degrees) — stars outside it are left out. */
 export default function SkyStars({ data, field }: { data: SkyStarData; field: SkyField }) {
   const gl = useThree((s) => s.gl);
-  const uniforms = useRef({ uTime: { value: 0 }, uPixelRatio: { value: 1 } });
+  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uPixelRatio: { value: 1 } }), []);
+  const material = useRef<THREE.ShaderMaterial>(null);
 
   const geometry = useMemo(() => {
     const s = data.stars;
@@ -119,16 +120,19 @@ export default function SkyStars({ data, field }: { data: SkyStarData; field: Sk
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   useFrame((_, delta) => {
-    uniforms.current.uTime.value += Math.min(0.1, delta);
-    uniforms.current.uPixelRatio.value = gl.getPixelRatio();
+    const u = material.current?.uniforms;
+    if (!u) return;
+    u.uTime.value += Math.min(0.1, delta);
+    u.uPixelRatio.value = gl.getPixelRatio();
   });
 
   return (
     <points geometry={geometry} renderOrder={-60} frustumCulled={false}>
       <shaderMaterial
+        ref={material}
         vertexShader={VERT}
         fragmentShader={FRAG}
-        uniforms={uniforms.current}
+        uniforms={uniforms}
         transparent
         depthWrite={false}
         depthTest={false}

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Interactive, gamified developer portfolio ("Star-Survey Portfolio") where users fly a moth through the real autumn night sky, tying its stars with a butterfly's silk to unlock constellations and reveal project details. Built with a Stellaris/Mass Effect-inspired aesthetic.
+"Star-Survey Portfolio": a software engineer's portfolio you can fly: steer a luna moth under the real night sky, tie its stars with silk for fireworks, and read the work in quiet AR readouts over it. All the work lives on the site; the game is dessert and unlocks nothing about it.
 
 ## Commands
 

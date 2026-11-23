@@ -201,8 +201,12 @@ export default function MilkyWay({ field, intensity = 0.75 }: { field: SkyField;
   const faint = useMemo(() => buildFaintStars(field), [field]);
   useEffect(() => () => faint.dispose(), [faint]);
 
-  const faintUniforms = useRef({ uPixelRatio: { value: 1 } });
-  useFrame(() => { faintUniforms.current.uPixelRatio.value = gl.getPixelRatio(); });
+  const faintUniforms = useMemo(() => ({ uPixelRatio: { value: 1 } }), []);
+  const faintMaterial = useRef<THREE.ShaderMaterial>(null);
+  useFrame(() => {
+    const u = faintMaterial.current?.uniforms;
+    if (u) u.uPixelRatio.value = gl.getPixelRatio();
+  });
 
   // The haze plane covers the field
   const w = (field.x1 - field.x0) * SCALE, h = (field.y1 - field.y0) * SCALE;
@@ -262,9 +266,10 @@ export default function MilkyWay({ field, intensity = 0.75 }: { field: SkyField;
       </mesh>
       <points geometry={faint} renderOrder={-70} frustumCulled={false}>
         <shaderMaterial
+          ref={faintMaterial}
           vertexShader={FAINT_VERT}
           fragmentShader={FAINT_FRAG}
-          uniforms={faintUniforms.current}
+          uniforms={faintUniforms}
           transparent
           depthWrite={false}
           depthTest={false}
