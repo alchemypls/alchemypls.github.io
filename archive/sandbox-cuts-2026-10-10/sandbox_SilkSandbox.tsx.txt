@@ -1,0 +1,1921 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { SpeedCap, stepMovement } from "../physics/movement";
+import { DEFAULT_GRAVITY, GravityParams, applyStarGravity, starGravityAccel } from "../physics/gravity";
+import {
+  DEFAULT_SILK_CONFIG,
+  SilkConfig,
+  SilkEvent,
+  SilkStar,
+  KnotRule,
+  SilkState,
+  TensionMode,
+  Vec,
+  createSilk,
+  recallButterfly,
+  releaseButterfly,
+  silkLength,
+  nearestStar,
+  slingshotTier,
+  silkPath,
+  stepSilk,
+} from "../silk/silkRope";
+import {
+  FireworkStyle, fullnessPercentile, generateFirework, hashSeed, pickBalancedSeed, randomSeed,
+} from "../fireworks/fireworkSpec";
+import {
+  ActiveFirework, STEP_FPS, drawFirework, fireworkDone, fireworkRadius, fireworkSettled, getWashiTile,
+} from "../fireworks/drawFirework";
+import {
+  WakeState, createWake, pushWake, sampleStrength, speedFactor, bendHalfWidth, tailTaper, wakeDisturbance, wakeTouches,
+} from "../fx/wake";
+import { MAX_WAKE, WarpLayer, createWarpLayer } from "../fx/warpLayer";
+import { SpectralClass, drawStarFlame, flameState } from "../fx/starFlame";
+import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
+import {
+  MOTH_PAPERS, MothAnimator, createMothAnimator, drawOrigamiMoth, mothPose, stepMothAnimator,
+} from "../fx/origamiMoth";
+import { drawLunaMoth } from "../fx/lunaMoth";
+import { drawButterfly, drawFireButterfly } from "../fx/butterfly";
+import { EmberSystem, createEmbers, drawEmbers, stepEmbers } from "../fx/embers";
+import { GlitterSystem, createGlitter, drawGlitter, stepGlitter } from "../fx/glitter";
+import { drawFateBow, drawFateString } from "../fx/fateString";
+
+/**
+ * Sandbox stand-in for real star data: cycle spectral classes so presets show
+ * a spread of flame colours. The game will use each star's actual type.
+ */
+const SPECT_CYCLE: SpectralClass[] = ["G", "B", "K", "A", "M", "F", "O"];
+
+// ─── Sandbox setup ────────────────────────────────────────────────────────────
+
+const FIXED_DT = 1 / 120;
+const MAX_SUBSTEPS = 10;
+const MOTH_RADIUS = 0.3;
+const BOUNCE = 0.4;
+const VIEW_PADDING = 8;
+
+/** `lines`: the constellation's "correct" figure (star index pairs), shown as red strings once tied. */
+type Preset = { name: string; stars: [number, number][]; lines: [number, number][] };
+
+const PRESETS: Preset[] = [
+  { name: "Single", stars: [[0, 0]], lines: [] },
+  { name: "Pair", stars: [[-8, 0], [8, 0]], lines: [[0, 1]] },
+  { name: "Triangle", stars: [[-10, -6], [10, -6], [0, 10]], lines: [[0, 1], [1, 2], [2, 0]] },
+  { name: "Chain", stars: [[-20, 2], [-10, 6], [0, 3], [9, -3], [18, 2]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  { name: "Tight cluster", stars: [[-3, 0], [3, 0], [0, 5], [0, -5]], lines: [[0, 2], [2, 1], [1, 3], [3, 0]] },
+];
+
+interface Tuning {
+  starRadius: number;
+  accel: number;
+  drag: number;
+  maxSpeed: number;
+  /** Thruster (Shift): top speed and thrust multiplier while held. */
+  boostMaxSpeed: number;
+  boostAccel: number;
+  /** After letting go of the thruster, top speed eases back at this rate (units/sec²). */
+  boostFalloff: number;
+  /** Thruster energy: seconds of boost on a full bar. */
+  boostEnergy: number;
+  /** Recharge starts this long after you stop boosting (s). */
+  boostRegenDelay: number;
+  /** Seconds of boost recharged per second. */
+  boostRegenRate: number;
+  /** Moth look (natural luna, origami, or the plain debug arrow), size, motion. */
+  mothStyle: "luna" | "origami" | "arrow";
+  mothSpan: number;
+  /** Strength of the soft glow behind the moth (0 = off). */
+  mothGlow: number;
+  /** Constellation lines (red string): faint hint before it's tied (0 = invisible), droop. */
+  lineHint: number;
+  lineSag: number;
+  /** Key into MOTH_PAPERS. */
+  mothPaper: string;
+  /** Butterfly look, wingspan (px) and wingbeat rate (× the moth's base rhythm). */
+  bflyStyle: "fire" | "panacea" | "dots";
+  bflySpan: number;
+  bflyBeat: number;
+  beatRate: number;
+  glide: number;
+  /** Slingshot launch: speed added = base + perTier × tier; top speed +3 per tier. */
+  slingBase: number;
+  slingPerTier: number;
+  /** Seconds of free (undrained) thruster after a slingshot launch. */
+  slingFreeBoost: number;
+  speedCap: SpeedCap;
+  gravityOn: boolean;
+  gravity: GravityParams;
+  timeScale: number;
+  silk: SilkConfig;
+  /** Firework outer radius (world units). */
+  fireworkSize: number;
+  washi: boolean;
+  /** Fireworks stay as a finished art piece instead of fading. */
+  persistent: boolean;
+  /** Constellations must average at least this fullness percentile. */
+  fullnessTarget: number;
+  /** How strongly a tied star keeps blazing after the chain (1 = full blast). */
+  tiedBlaze: number;
+  /** Speed warp of the background art. */
+  warp: boolean;
+  warpStrength: number;
+  /** How long the wake lasts (seconds). */
+  wakeSeconds: number;
+  /** Finished fireworks wobble + lean as the wake passes over them. */
+  wakeArt: boolean;
+  /** Glitter shed along the wake, and how much. */
+  glitter: boolean;
+  glitterDensity: number;
+  fireworkStyle: FireworkStyle;
+}
+
+const DEFAULT_TUNING: Tuning = {
+  // Defaults tuned in the sandbox (2026-10-10)
+  starRadius: 2.5,
+  accel: 25,
+  drag: 0.97,
+  maxSpeed: 8,
+  boostMaxSpeed: 16,
+  boostAccel: 1.6,
+  boostFalloff: 5,
+  boostEnergy: 3,
+  boostRegenDelay: 1.5,
+  boostRegenRate: 1,
+  mothStyle: "luna",
+  mothSpan: 40,
+  mothGlow: 0.8,
+  lineHint: 0.05,
+  lineSag: 0.08,
+  mothPaper: "raspberry",
+  bflyStyle: "fire",
+  bflySpan: 26,
+  bflyBeat: 2.2,
+  beatRate: 1,
+  glide: 1,
+  slingBase: 2,
+  slingPerTier: 6,
+  slingFreeBoost: 2,
+  speedCap: "hard",
+  gravityOn: true,
+  // Sandbox only — the live game still uses DEFAULT_GRAVITY (G 40, well 10)
+  gravity: { ...DEFAULT_GRAVITY, G: 45, wellRadius: 12, edgeFade: 0.25 },
+  timeScale: 1,
+  fireworkSize: 7,
+  washi: true,
+  persistent: false,
+  fullnessTarget: 55,
+  tiedBlaze: 0.7,
+  warp: true,
+  warpStrength: 0.8,
+  wakeSeconds: 1.8,
+  wakeArt: false,
+  glitter: true,
+  glitterDensity: 1,
+  fireworkStyle: "classic",
+  silk: { ...DEFAULT_SILK_CONFIG },
+};
+
+const TUNING_KEY = "silk-sandbox-tuning";
+
+/** Saved tuning over the defaults (nested groups merged), so new settings get defaults. */
+function mergeTuning(saved: Partial<Tuning>): Tuning {
+  return {
+    ...DEFAULT_TUNING,
+    ...saved,
+    gravity: { ...DEFAULT_TUNING.gravity, ...(saved.gravity ?? {}) },
+    silk: { ...DEFAULT_TUNING.silk, ...(saved.silk ?? {}) },
+  };
+}
+
+const PREDICT_SECONDS = 1.5;
+const ARROW_BASE = 12;  // px — arrows start outside the moth sprite
+const ARROW_SCALE = 60; // px per "full thrust" of acceleration
+
+/**
+ * One moth physics tick: thrust/drag/cap → star gravity → solid stars.
+ * Shared by the live sim and the coasting-path prediction. Returns true if
+ * the moth touched a star.
+ */
+function stepMoth(
+  moth: Vec, vel: Vec, ix: number, iy: number,
+  stars: SilkStar[], knotted: ReadonlySet<number>, t: Tuning, dt: number,
+  cap = t.maxSpeed, accelMul = 1,
+): boolean {
+  stepMovement(moth, vel, ix, iy, t.accel * accelMul, t.drag, cap, dt, t.speedCap);
+  if (t.gravityOn) {
+    applyStarGravity(vel, moth, stars, (i) => knotted.has(i), dt, undefined, t.gravity);
+  }
+
+  let hit = false;
+  for (const st of stars) {
+    const dx = moth.x - st.x, dy = moth.y - st.y;
+    const d = Math.hypot(dx, dy);
+    const min = st.r + MOTH_RADIUS;
+    if (d >= min || d < 1e-6) continue;
+    hit = true;
+    const nx = dx / d, ny = dy / d;
+    moth.x = st.x + nx * min;
+    moth.y = st.y + ny * min;
+    const vn = vel.x * nx + vel.y * ny;
+    if (vn < 0) {
+      vel.x -= (1 + BOUNCE) * vn * nx;
+      vel.y -= (1 + BOUNCE) * vn * ny;
+    }
+  }
+  return hit;
+}
+
+/** Gravity acceleration on the moth right now (for the arrow and readout). */
+function gravityAt(s: { moth: Vec; stars: SilkStar[]; silk: SilkState; tuning: Tuning }) {
+  if (!s.tuning.gravityOn) return { x: 0, y: 0, len: 0 };
+  const knotted = new Set(s.silk.knots.map((k) => k.star));
+  const a = starGravityAccel(s.moth, s.stars, (i) => knotted.has(i), undefined, s.tuning.gravity, { x: 0, y: 0 });
+  return { ...a, len: Math.hypot(a.x, a.y) };
+}
+
+/**
+ * Where the moth would coast with no input (for reading slingshot lines).
+ * Runs a throwaway copy of the silk too, so tension bends the prediction.
+ */
+function predictPath(s: { moth: Vec; vel: Vec; stars: SilkStar[]; silk: SilkState; tuning: Tuning; speedCapNow: number }): Vec[] {
+  // It's a debug guide: recompute ~12×/s at 60 Hz steps rather than every
+  // frame at 120 Hz (it clones and steps the whole silk)
+  const now = performance.now();
+  if (predCache.pts && now - predCache.at < 80) return predCache.pts;
+  const dt = 1 / 60;
+  const moth = { ...s.moth }, vel = { ...s.vel };
+  const silk = structuredClone(s.silk);
+  const out: Vec[] = [{ ...moth }];
+  const n = Math.round(PREDICT_SECONDS / dt);
+  for (let i = 1; i <= n; i++) {
+    const knotted = new Set(silk.knots.map((k) => k.star));
+    const hit = stepMoth(moth, vel, 0, 0, s.stars, knotted, s.tuning, dt, s.speedCapNow);
+    stepSilk(silk, s.stars, moth, vel, dt, s.tuning.silk, s.silk.hold);
+    if (i % 2 === 0 || hit) out.push({ ...moth });
+    if (hit) break;
+  }
+  predCache.at = now;
+  predCache.pts = out;
+  return out;
+}
+const predCache = { at: 0, pts: null as Vec[] | null };
+
+interface View {
+  scale: number;
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+}
+
+interface HudSnapshot {
+  phase: string;
+  wraps: string[];
+  knots: string[];
+  length: number;
+  speed: number;
+  cap: number;
+  boosting: boolean;
+  holding: boolean;
+  holdEnded: string;
+  warpFactor: number;
+  tie: string | null;
+  active: string;
+  releasedFor: number;
+  swingRadius: number;
+  dist: number;
+  stretch: number;
+  pull: number;
+  grav: number;
+  playerSeed: string;
+  runs: number;
+  pieces: number;
+  paused: boolean;
+  log: string[];
+}
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function makeStars(preset: Preset, r: number): SilkStar[] {
+  return preset.stars.map(([x, y], i) => ({ id: LETTERS[i], x, y, r }));
+}
+
+function mothStart(stars: SilkStar[]): Vec {
+  const minY = Math.min(...stars.map((s) => s.y));
+  const cx = stars.reduce((a, s) => a + s.x, 0) / stars.length;
+  return { x: cx, y: minY - 5 };
+}
+
+function describe(e: SilkEvent, stars: SilkStar[]): string {
+  const id = "star" in e ? stars[e.star]?.id : "";
+  switch (e.type) {
+    case "wrap": return `wrap ${id} ${e.dir > 0 ? "ccw" : "cw"}`;
+    case "unwrap": return `unwrap ${id}`;
+    case "knot": return `KNOT ${id}`;
+    case "release": return `release → ${id}`;
+    case "miss": return `missed ${id} (out of reach)`;
+    case "land": return `land on ${id}`;
+    case "pop": return `pop ${id}`;
+    case "complete": return "CONSTELLATION COMPLETE";
+    case "recall": return "recall";
+    case "drop": return "dropped the silk (let go too early)";
+  }
+}
+
+// ─── Art piece (persistent fireworks) ─────────────────────────────────────────
+
+/** Everything needed to rebuild a firework exactly — the spec is regenerated. */
+interface ArtPiece {
+  seed: number;
+  x: number;
+  y: number;
+  size: number;
+  rotation: number;
+  twistDir: 1 | -1;
+  /** Missing on pieces saved before styles existed — those were "wild". */
+  style?: FireworkStyle;
+}
+
+interface Art {
+  /** This player's seed — random per person, so no two players' art match. */
+  playerSeed: number;
+  /** Constellations finished so far; mixed into seeds so every run differs. */
+  runs: number;
+  pieces: ArtPiece[];
+}
+
+const ART_KEY = "silk-sandbox-art";
+
+function loadArt(): Art {
+  try {
+    const raw = localStorage.getItem(ART_KEY);
+    if (raw) {
+      const a = JSON.parse(raw) as Art;
+      if (typeof a.playerSeed === "number" && Array.isArray(a.pieces)) return a;
+    }
+  } catch { /* storage unavailable — start fresh */ }
+  return { playerSeed: randomSeed(), runs: 0, pieces: [] };
+}
+
+function saveArt(a: Art) {
+  try { localStorage.setItem(ART_KEY, JSON.stringify(a)); } catch { /* ignore */ }
+}
+
+let fireworkIds = 0;
+
+/** A star is finished when its firework is kept in the art. */
+function isFinished(art: Art, st: SilkStar): boolean {
+  return art.pieces.some((p) => Math.abs(p.x - st.x) < 1e-3 && Math.abs(p.y - st.y) < 1e-3);
+}
+
+/** Where a fullness value sits in its style's distribution (0–100). */
+function percentileOf(style: FireworkStyle, x: number): number {
+  let lo = 0, hi = 100;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (fullnessPercentile(style, mid) < x) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
+function pieceToFirework(p: ArtPiece, age: number): ActiveFirework {
+  return {
+    id: ++fireworkIds,
+    spec: generateFirework(p.seed, {
+      style: p.style ?? "wild", size: p.size, rotation: p.rotation, twistDir: p.twistDir,
+    }),
+    x: p.x, y: p.y, age, persistent: true,
+  };
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export default function SilkSandbox() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Finished art, redrawn only when it changes (sits under the live canvas). */
+  const bgCanvasRef = useRef<HTMLCanvasElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const [presetIdx, setPresetIdx] = useState(2);
+  const [tuning, setTuning] = useState<Tuning>(DEFAULT_TUNING);
+  const [showDebug, setShowDebug] = useState(true);
+  const [hud, setHud] = useState<HudSnapshot | null>(null);
+  /** Settings JSON shown when the clipboard isn't available. */
+  const [exportText, setExportText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Keep your tuning across refreshes (loaded after mount — no SSR mismatch)
+  const tuningLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(TUNING_KEY);
+      if (raw) setTuning(mergeTuning(JSON.parse(raw)));
+    } catch { /* ignore */ }
+    tuningLoaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!tuningLoaded.current) return;
+    try { localStorage.setItem(TUNING_KEY, JSON.stringify(tuning)); } catch { /* ignore */ }
+  }, [tuning]);
+
+  const copySettings = async () => {
+    const text = JSON.stringify(tuning, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setExportText(text);
+    }
+  };
+
+  // Simulation state lives in refs — React only renders the panels
+  const sim = useRef({
+    stars: [] as SilkStar[],
+    moth: { x: 0, y: 0 } as Vec,
+    vel: { x: 0, y: 0 } as Vec,
+    silk: createSilk({ x: 0, y: 0 }) as SilkState,
+    mouse: { x: 0, y: 0 } as Vec,
+    keys: new Set<string>(),
+    mouseHeld: false,
+    /** Pointer that's holding (captured on the canvas), and why the last hold ended. */
+    holdPointer: -1,
+    holdEnded: "",
+    /** Thruster held this step, and the top speed in force (eases down after boosting). */
+    boosting: false,
+    /** Seconds of boost left, time since last boosting, and the dry lockout. */
+    energy: DEFAULT_TUNING.boostEnergy,
+    sinceBoost: 0,
+    boostLocked: false,
+    mothAnim: createMothAnimator() as MothAnimator,
+    /** The butterfly's own animator, and where she was last step (for her velocity). */
+    bflyAnim: createMothAnimator() as MothAnimator,
+    bflyPrev: { x: 0, y: 0 } as Vec,
+    /** Fire butterfly: how hard she's burning (0 calm … 2 firing run) + her embers. */
+    bflyFire: 1,
+    embers: createEmbers() as EmberSystem,
+    glitter: createGlitter() as GlitterSystem,
+    /** Sim time until which the thruster is free (after a slingshot). */
+    freeBoostUntil: 0,
+    speedCapNow: DEFAULT_TUNING.maxSpeed,
+    paused: false,
+    stepRequests: 0,
+    time: 0,
+    log: [] as string[],
+    fireworks: [] as ActiveFirework[],
+    /** Fullness of this run's pops so far, for constellation balancing. */
+    balance: { run: -1, previous: [] as number[] },
+    art: { playerSeed: 0, runs: 0, pieces: [] } as Art,
+    /** Scheduled test pops: sim time → star index. */
+    chain: [] as { at: number; star: number }[],
+    /** Flame colour per star (index-aligned with `stars`). */
+    starClass: [] as SpectralClass[],
+    /** When the constellation's red strings fade in (after its fireworks fade); null = not yet. */
+    linesRevealAt: null as number | null,
+    preset: 2,
+    /** Sim time each star was popped, for the flame's swell. */
+    popAt: new Map<number, number>(),
+    /** Sim time each star's knot tied, for the flame filling its circle. */
+    knotAt: new Map<number, number>(),
+    /** Per-star flame clocks (advance at each flame's own speed) + last sim time seen. */
+    flameClock: [] as number[],
+    flameLastT: 0,
+    view: { scale: 20, cx: 0, cy: 0, w: 0, h: 0 } as View,
+    warp: null as WarpLayer | null,
+    flames: null as FlameLayer | null,
+    wake: createWake() as WakeState,
+    tuning: DEFAULT_TUNING,
+    showDebug: true,
+  });
+
+  const presetIdxRef = useRef(presetIdx);
+  presetIdxRef.current = presetIdx;
+
+  sim.current.tuning = tuning;
+  sim.current.showDebug = showDebug;
+
+  const drain = () => {
+    const s = sim.current;
+    for (const e of s.silk.events) {
+      s.log.unshift(`${s.time.toFixed(2).padStart(6)}  ${describe(e, s.stars)}`);
+      if (e.type === "pop") popStar(e.star, e.knot);
+      if (e.type === "knot") s.knotAt.set(e.star, s.time);
+      if (e.type === "complete") finishConstellation();
+    }
+    s.silk.events = [];
+    if (s.log.length > 14) s.log.length = 14;
+  };
+
+  /**
+   * Burst a star. Its design comes from this player's seed + which run this is
+   * + the star, and how it was played steers it: the firework turns to face
+   * where the knot was tied, and spins the way the silk was wrapped.
+   */
+  const popStar = (i: number, knot?: { x: number; y: number; dir: 1 | -1 }) => {
+    const s = sim.current;
+    const st = s.stars[i];
+    if (!st) return;
+    s.popAt.set(i, s.time);
+    // Balance fullness across this constellation's pops (see pickBalancedSeed)
+    if (s.balance.run !== s.art.runs) s.balance = { run: s.art.runs, previous: [] };
+    const style = s.tuning.fireworkStyle;
+    const picked = pickBalancedSeed(
+      hashSeed(`${s.art.playerSeed}:${s.art.runs}:${st.id}`),
+      { index: s.balance.previous.length, count: s.stars.length, previous: s.balance.previous },
+      { style }, s.tuning.fullnessTarget,
+    );
+    s.balance.previous.push(picked.fullness);
+    const pct = Math.round(percentileOf(style, picked.fullness));
+    s.log.unshift(`        ${st.id} fullness p${pct}${picked.attempts > 1 ? ` (rebalanced, try ${picked.attempts})` : ""}`);
+
+    const piece: ArtPiece = {
+      seed: picked.seed,
+      x: st.x, y: st.y,
+      size: s.tuning.fireworkSize,
+      rotation: knot ? Math.atan2(knot.y - st.y, knot.x - st.x) : Math.random() * Math.PI * 2,
+      twistDir: knot ? knot.dir : Math.random() < 0.5 ? 1 : -1,
+      style: s.tuning.fireworkStyle,
+    };
+    addPiece(piece);
+  };
+
+  const addPiece = (piece: ArtPiece) => {
+    const s = sim.current;
+    const fw = pieceToFirework(piece, 0);
+    fw.persistent = s.tuning.persistent;
+    s.fireworks.push(fw);
+    // Last star of the chain: the red strings fade in once the fireworks fade
+    if (s.popAt.size >= s.stars.length && s.linesRevealAt === null) {
+      s.linesRevealAt = s.time + (fw.persistent ? fw.spec.fadeAt : fw.spec.endAt);
+    }
+    if (fw.persistent) {
+      s.art.pieces.push(piece);
+      saveArt(s.art);
+    }
+  };
+
+  /** Constellation done: keep the silk path as a thread, and start a new run. */
+  const finishConstellation = () => {
+    const s = sim.current;
+    // (The silk burns up on the firing run — the red strings replace it,
+    // so it's no longer kept as a thread in the art.)
+    s.art.runs++;
+    saveArt(s.art);
+  };
+
+  /** Pop every star in order, pop → pop → pop, as a fresh run. */
+  const testChain = () => {
+    const s = sim.current;
+    s.art.runs++;
+    s.chain = s.stars.map((_, i) => ({ at: s.time + i * 0.35, star: i }));
+  };
+
+  const clearArt = () => {
+    const s = sim.current;
+    s.popAt.clear();
+    s.linesRevealAt = null;
+    s.art = { ...s.art, pieces: [] };
+    s.fireworks = [];
+    saveArt(s.art);
+  };
+
+  /** Pretend to be someone else: new player seed. */
+  const newPlayer = () => {
+    const s = sim.current;
+    s.art = { playerSeed: randomSeed(), runs: 0, pieces: [] };
+    s.fireworks = [];
+    saveArt(s.art);
+    testChain();
+  };
+
+  // Load this player's art (and seed) on mount — already-finished pieces
+  // appear on their settled frame.
+  useEffect(() => {
+    const s = sim.current;
+    s.art = loadArt();
+    saveArt(s.art);
+    s.fireworks = s.art.pieces.map((p) => pieceToFirework(p, 1e6));
+    // Score the design catalogue in the background so the first pop doesn't hitch
+    const id = setTimeout(() => fullnessPercentile(s.tuning.fireworkStyle, 50), 300);
+    return () => clearTimeout(id);
+  }, []);
+
+  const resetWorld = (idx: number, r: number) => {
+    const s = sim.current;
+    s.stars = makeStars(PRESETS[idx], r);
+    s.starClass = s.stars.map((_, i) => SPECT_CYCLE[(i * 3 + idx) % SPECT_CYCLE.length]);
+    s.popAt.clear();
+    s.knotAt.clear();
+    s.energy = s.tuning.boostEnergy;
+    s.boostLocked = false;
+    s.linesRevealAt = null;
+    s.preset = idx;
+    s.moth = mothStart(s.stars);
+    s.vel = { x: 0, y: 0 };
+    s.silk = createSilk(s.moth);
+    s.time = 0;
+    s.log = [];
+    s.fireworks = s.fireworks.filter((fw) => fw.persistent);
+    s.chain = [];
+  };
+
+  // Rebuild the world when the preset changes
+  useEffect(() => {
+    resetWorld(presetIdx, sim.current.tuning.starRadius);
+  }, [presetIdx]);
+
+  // Star radius changes apply live (keeps the silk; useful for feel-testing)
+  useEffect(() => {
+    for (const st of sim.current.stars) st.r = tuning.starRadius;
+  }, [tuning.starRadius]);
+
+  // Poke at the live sim from the devtools console: window.__silk
+  useEffect(() => {
+    (window as unknown as { __silk: typeof sim.current }).__silk = sim.current;
+  }, []);
+
+  // ── Input ──────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const s = sim.current;
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Let focused panel controls keep their own keys; checkboxes/buttons don't
+      // swallow flight keys (arrows still belong to a focused slider)
+      const el = e.target;
+      if (el instanceof HTMLSelectElement) return;
+      if (el instanceof HTMLInputElement) {
+        if (el.type === "text" || el.type === "number") return;
+        if (el.type === "range" && e.key.startsWith("Arrow")) return;
+      }
+      const k = e.key.toLowerCase();
+      s.keys.add(k);
+      if (k === "p") s.paused = !s.paused;
+      if (k === ".") { s.paused = true; s.stepRequests++; }
+      if (k === "r") { recallButterfly(s.silk, s.moth); drain(); }
+      if (k === "t") resetWorld(presetIdxRef.current, s.tuning.starRadius);
+      if (k === "f" && !e.repeat) {
+        // Random firework at the cursor
+        addPiece({
+          seed: randomSeed(), x: s.mouse.x, y: s.mouse.y, size: s.tuning.fireworkSize,
+          rotation: Math.random() * Math.PI * 2, twistDir: Math.random() < 0.5 ? 1 : -1,
+          style: s.tuning.fireworkStyle,
+        });
+      }
+      if (k === " ") {
+        e.preventDefault();
+        if (!e.repeat && !launchSlingshot()) { releaseButterfly(s.silk, s.stars, s.moth); drain(); }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      s.keys.delete(k);
+      if (k === " ") launchSlingshot(); // letting go of the hold launches when wound up
+    };
+    // The hold ends only when the same pointer that started it lifts (or the
+    // browser cancels it) — pointer events with capture, so mice, pens and
+    // trackpads all behave; the reason is kept for the readout
+    const endHold = (why: string) => {
+      const wasHeld = s.mouseHeld;
+      s.mouseHeld = false;
+      s.holdPointer = -1;
+      if (wasHeld) {
+        s.holdEnded = why;
+        if (!launchSlingshot()) {
+          const ph = s.silk.phase;
+          if (ph === "fetch" || ph === "flying") s.log.unshift(`${s.time.toFixed(2).padStart(6)}  hold ended: ${why}`);
+        }
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => { if (e.pointerId === s.holdPointer) endHold(`${e.pointerType} released`); };
+    const onPointerCancel = (e: PointerEvent) => { if (e.pointerId === s.holdPointer) endHold(`${e.pointerType} cancelled`); };
+    const onBlur = () => { s.keys.clear(); if (s.mouseHeld) endHold("window lost focus"); };
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  const toWorld = (px: number, py: number): Vec => {
+    const v = sim.current.view;
+    return { x: (px - v.w / 2) / v.scale + v.cx, y: -(py - v.h / 2) / v.scale + v.cy };
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    sim.current.mouse = toWorld(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+  };
+
+  /**
+   * Slingshot off a finished star: with at least tier 1 wound up, the
+   * butterfly lets go and the moth is flung along its direction of travel —
+   * a speed burst, a raised top speed (eases back like the thruster), and a
+   * couple of seconds of free thruster. Returns false if nothing to launch.
+   */
+  const launchSlingshot = (): boolean => {
+    const s = sim.current;
+    const t = s.tuning;
+    const { tier } = slingshotTier(s.silk);
+    if (tier < 1) return false;
+    const sp = Math.hypot(s.vel.x, s.vel.y);
+    const dx = sp > 0.1 ? s.vel.x / sp : 0, dy = sp > 0.1 ? s.vel.y / sp : 1;
+    const add = t.slingBase + t.slingPerTier * tier;
+    s.speedCapNow = Math.max(s.speedCapNow, t.boostMaxSpeed + 3 * tier);
+    s.vel.x += dx * add;
+    s.vel.y += dy * add;
+    s.freeBoostUntil = s.time + t.slingFreeBoost;
+    s.boostLocked = false;
+    recallButterfly(s.silk, s.moth);
+    s.silk.events = [];
+    s.log.unshift(`${s.time.toFixed(2).padStart(6)}  SLINGSHOT ×${tier}  +${add.toFixed(0)} speed, ${t.slingFreeBoost}s free thrust`);
+    return true;
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    const s = sim.current;
+    s.mouse = toWorld(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+    if (e.button === 0) {
+      // Click again while wound up on a finished star → launch
+      if (launchSlingshot()) return;
+      // Capture this pointer so only its own release ends the hold
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+      s.mouseHeld = true;
+      s.holdPointer = e.pointerId;
+      s.holdEnded = "";
+      releaseButterfly(s.silk, s.stars, s.moth);
+    }
+    if (e.button === 2) recallButterfly(s.silk, s.moth);
+    drain();
+  };
+
+  // ── Loop ───────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d")!;
+    // Background art goes through the warp shader (null → drawn unwarped)
+    sim.current.warp = bgCanvasRef.current ? createWarpLayer(bgCanvasRef.current) : null;
+    // Plasma star flames (null → 2D paper flame fallback)
+    sim.current.flames = createFlameLayer();
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sim.current.view.w = w;
+      sim.current.view.h = h;
+      sim.current.warp?.resize(w, h, dpr);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const physicsStep = (dt: number) => {
+      const s = sim.current;
+      const t = s.tuning;
+      let ix = 0, iy = 0;
+      if (s.keys.has("w") || s.keys.has("arrowup")) iy += 1;
+      if (s.keys.has("s") || s.keys.has("arrowdown")) iy -= 1;
+      if (s.keys.has("a") || s.keys.has("arrowleft")) ix -= 1;
+      if (s.keys.has("d") || s.keys.has("arrowright")) ix += 1;
+      const il = Math.hypot(ix, iy);
+      if (il > 0) { ix /= il; iy /= il; }
+
+      // Thruster: Shift raises top speed and thrust; on release the cap eases
+      // back down instead of snapping, so the extra speed tapers off
+      // Energy: drains only while actually thrusting with Shift held; once
+      // dry, locked until Shift is let go (no sputtering on the trickle back).
+      // Recharge starts after a short pause.
+      // After a slingshot the thruster is free for a moment: no drain, no lockout.
+      const wantBoost = s.keys.has("shift");
+      const free = s.time < s.freeBoostUntil;
+      if (!wantBoost || free) s.boostLocked = false;
+      s.energy = Math.min(s.energy, t.boostEnergy);
+      s.boosting = wantBoost && il > 0 && !s.boostLocked && (free || s.energy > 0);
+      if (s.boosting && !free) {
+        s.energy = Math.max(0, s.energy - dt);
+        s.sinceBoost = 0;
+        if (s.energy === 0) s.boostLocked = true;
+      } else {
+        s.sinceBoost += dt;
+        if (s.sinceBoost >= t.boostRegenDelay) s.energy = Math.min(t.boostEnergy, s.energy + t.boostRegenRate * dt);
+      }
+      // Top speed eases down toward its target (a slingshot can lift it above
+      // the thruster's for a moment)
+      s.speedCapNow = Math.max(s.boosting ? t.boostMaxSpeed : t.maxSpeed, s.speedCapNow - t.boostFalloff * dt);
+
+      const knotted = new Set(s.silk.knots.map((k) => k.star));
+      stepMoth(s.moth, s.vel, ix, iy, s.stars, knotted, t, dt, s.speedCapNow, s.boosting ? t.boostAccel : 1);
+
+      // Moth flight animation (wingbeat, glide, heading, bank, tail lag)
+      stepMothAnimator(s.mothAnim, dt, {
+        vx: s.vel.x, vy: s.vel.y,
+        thrusting: il > 0, boosting: s.boosting,
+        speed01: Math.min(1, Math.hypot(s.vel.x, s.vel.y) / t.boostMaxSpeed),
+      }, { beatRate: t.beatRate, glide: t.glide });
+
+      // Keep the moth on screen
+      const v = s.view;
+      const hw = v.w / 2 / v.scale - MOTH_RADIUS, hh = v.h / 2 / v.scale - MOTH_RADIUS;
+      if (Math.abs(s.moth.x - v.cx) > hw) { s.moth.x = v.cx + Math.sign(s.moth.x - v.cx) * hw; s.vel.x *= -BOUNCE; }
+      if (Math.abs(s.moth.y - v.cy) > hh) { s.moth.y = v.cy + Math.sign(s.moth.y - v.cy) * hh; s.vel.y *= -BOUNCE; }
+
+      // Hold = left mouse or space (drives mixed tension)
+      const hold = s.mouseHeld || s.keys.has(" ");
+      // Stars whose firework is in the art are finished: slingshots, not knots
+      s.silk.finished = s.stars
+        .map((st, i) => (isFinished(s.art, st) ? i : -1))
+        .filter((i) => i >= 0);
+      stepSilk(s.silk, s.stars, s.moth, s.vel, dt, t.silk, hold);
+
+      // Butterfly animation: flutter while following / flying, bask with
+      // slow open-and-close while perched on her anchor star (facing out),
+      // strong beats on the firing run
+      {
+        const b = s.silk.butterfly;
+        const bvx = (b.x - s.bflyPrev.x) / dt, bvy = (b.y - s.bflyPrev.y) / dt;
+        s.bflyPrev = { x: b.x, y: b.y };
+        const bsp = Math.hypot(bvx, bvy);
+        const perched = s.silk.phase === "anchored";
+        const perchStar = perched ? s.stars[s.silk.pinStar] ?? null : null;
+        stepMothAnimator(s.bflyAnim, dt, {
+          vx: bvx, vy: bvy,
+          thrusting: bsp > 0.5,
+          boosting: s.silk.phase === "firing" || s.silk.phase === "flying" || s.silk.phase === "fetch",
+          speed01: Math.min(1, bsp / 25),
+          perched,
+          face: perchStar ? Math.atan2(s.silk.anchor.y - perchStar.y, s.silk.anchor.x - perchStar.x) : undefined,
+        }, { beatRate: t.bflyBeat, glide: 0.4 });
+
+        // Fire: calm while perched, bright on the firing run; embers + smoke
+        const firing = s.silk.phase === "firing";
+        const fire = t.bflyStyle === "fire";
+        s.bflyFire += ((firing ? 2 : perched ? 0.45 : 1) - s.bflyFire) * (1 - Math.exp(-dt / 0.3));
+        stepEmbers(s.embers, dt,
+          { x: b.x, y: b.y, vx: bvx, vy: bvy, radius: (t.bflySpan / s.view.scale) * 0.35 },
+          fire ? 3 + bsp * 0.5 + (firing ? 45 : 0) + (perched ? 0 : 2) : 0,
+          fire ? 1 + (firing ? 6 : 0) : 0);
+      }
+      s.time += dt;
+
+      // Wake: 0.01 at rest → 1 at thruster top speed
+      const sp = Math.hypot(s.vel.x, s.vel.y);
+      pushWake(s.wake, s.moth.x, s.moth.y, s.vel.x, s.vel.y, speedFactor(sp, t.boostMaxSpeed), s.time, t.wakeSeconds);
+      stepGlitter(s.glitter, dt,
+        { x: s.moth.x, y: s.moth.y, vx: s.vel.x, vy: s.vel.y, speed01: speedFactor(sp, t.boostMaxSpeed) },
+        t.glitter ? t.glitterDensity : 0, t.wakeSeconds,
+        // The trail is also the fuel gauge (free boost after a slingshot counts as full)
+        s.time < s.freeBoostUntil
+          ? { frac: 1, dry: false }
+          : { frac: s.energy / t.boostEnergy, dry: s.boostLocked || s.energy <= 0 });
+
+      // Fireworks run on sim time, so pause / slow-mo / step apply to them too
+      for (const fw of s.fireworks) fw.age += dt;
+      s.fireworks = s.fireworks.filter((fw) => !fireworkDone(fw));
+      while (s.chain.length && s.chain[0].at <= s.time) popStar(s.chain.shift()!.star);
+      drain();
+    };
+
+    const frame = (now: number) => {
+      const s = sim.current;
+      const real = Math.min(0.1, (now - last) / 1000);
+      last = now;
+
+      if (!s.paused) {
+        acc += real * s.tuning.timeScale;
+        let n = 0;
+        while (acc >= FIXED_DT && n < MAX_SUBSTEPS) { physicsStep(FIXED_DT); acc -= FIXED_DT; n++; }
+        if (n === MAX_SUBSTEPS) acc = 0;
+      } else {
+        acc = 0;
+        while (s.stepRequests > 0) { physicsStep(FIXED_DT); s.stepRequests--; }
+      }
+
+      fitView(s.view, s.stars);
+      draw(ctx, s);
+      renderWarp(s);
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      sim.current.warp?.dispose();
+      sim.current.warp = null;
+      sim.current.flames?.dispose();
+      sim.current.flames = null;
+    };
+  }, []);
+
+  // ── HUD snapshot (10 Hz) ───────────────────────────────────────────────────
+  useEffect(() => {
+    const id = setInterval(() => {
+      const s = sim.current;
+      setHud({
+        phase: s.silk.phase,
+        wraps: s.silk.wraps.map((w) =>
+          `${s.stars[w.star]?.id} ${w.dir > 0 ? "ccw" : "cw "} ${((w.arc * 180) / Math.PI).toFixed(0).padStart(4)}°`),
+        knots: s.silk.knots.map((k) => s.stars[k.star]?.id ?? "?"),
+        length: silkLength(s.silk, s.stars, s.moth),
+        speed: Math.hypot(s.vel.x, s.vel.y),
+        cap: s.speedCapNow,
+        holding: s.mouseHeld || s.keys.has(" "),
+        holdEnded: s.holdEnded,
+        warpFactor: speedFactor(Math.hypot(s.vel.x, s.vel.y), s.tuning.boostMaxSpeed),
+        boosting: s.boosting,
+        tie: s.silk.tie ? s.stars[s.silk.tie.star]?.id ?? "?" : null,
+        dist: s.silk.tension.dist,
+        active: s.silk.activeTension,
+        releasedFor: s.silk.releasedFor,
+        swingRadius: s.silk.swingRadius,
+        stretch: s.silk.tension.stretch,
+        pull: Math.hypot(s.silk.tension.ax, s.silk.tension.ay),
+        grav: gravityAt(s).len,
+        playerSeed: s.art.playerSeed.toString(16).padStart(8, "0"),
+        runs: s.art.runs,
+        pieces: s.art.pieces.length,
+        paused: s.paused,
+        log: [...s.log],
+      });
+    }, 100);
+    return () => clearInterval(id);
+  }, []);
+
+  const setSilk = (patch: Partial<SilkConfig>) =>
+    setTuning((t) => ({ ...t, silk: { ...t.silk, ...patch } }));
+  const setGravity = (patch: Partial<GravityParams>) =>
+    setTuning((t) => ({ ...t, gravity: { ...t.gravity, ...patch } }));
+
+  return (
+    <div ref={rootRef} className="fixed inset-0 bg-[#05060a] text-neutral-200 select-none">
+      <canvas ref={bgCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 w-full h-full block cursor-crosshair touch-none select-none"
+        onPointerMove={onPointerMove}
+        onPointerDown={onPointerDown}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+
+      {exportText && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60" onClick={() => setExportText(null)}>
+          <div className="w-[min(560px,90vw)] rounded bg-neutral-900 p-3 text-xs" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 text-neutral-300">Clipboard blocked — select all and copy:</div>
+            <textarea
+              readOnly
+              className="h-80 w-full rounded bg-black p-2 font-mono text-[11px] text-neutral-200"
+              value={exportText}
+              onFocus={(e) => e.currentTarget.select()}
+              autoFocus
+            />
+            <div className="mt-2 text-right"><Button onClick={() => setExportText(null)}>Close</Button></div>
+          </div>
+        </div>
+      )}
+
+      {/* State readout */}
+      <div className="absolute top-3 left-3 w-80 rounded bg-black/70 p-3 font-mono text-xs leading-5 pointer-events-none">
+        <div className="text-neutral-400">SILK SANDBOX</div>
+        {hud && (
+          <>
+            <div>
+              hold {hud.holding ? <span className="text-emerald-300">● held</span> : <span className="text-neutral-500">○ up</span>}
+              {!hud.holding && hud.holdEnded && <span className="text-neutral-500"> (last: {hud.holdEnded})</span>}
+            </div>
+            <div>phase <span className="text-amber-300">{hud.phase}</span>{hud.paused && <span className="text-red-400"> · PAUSED</span>}</div>
+            <div>silk length {hud.length.toFixed(1)}</div>
+            <div>
+              moth speed {hud.speed.toFixed(1)} / {hud.cap.toFixed(1)}
+              {hud.boosting && <span className="text-orange-300"> · THRUST</span>}
+              <span className="text-neutral-500"> · warp {hud.warpFactor.toFixed(2)}</span>
+              {hud.speed > tuning.maxSpeed + 0.05 && <span className="text-cyan-300"> · slingshot +{(hud.speed - tuning.maxSpeed).toFixed(1)}</span>}
+            </div>
+            {hud.phase === "anchored" && (hud.tie ? (
+              <div>
+                tying <span className="text-amber-300">{hud.tie}</span> ·{" "}
+                <span className={hud.active === "elastic" ? "text-pink-300" : hud.active === "reel" ? "text-orange-300" : hud.active === "swing" ? "text-sky-300" : ""}>
+                  {hud.active}
+                </span>
+                {tuning.silk.tensionMode === "mixed" && hud.active === "reel" &&
+                  <span className="text-neutral-500"> (swing in {Math.max(0, tuning.silk.swingDelay - hud.releasedFor).toFixed(1)}s)</span>}
+                {" "}· dist {hud.dist.toFixed(1)}
+                {hud.active === "elastic" && ` / ${tuning.silk.restLength}`}
+                {hud.active === "swing" && ` from centre / rail ${hud.swingRadius.toFixed(1)}`}
+                {tuning.silk.maxLength > 0 && ` (max ${tuning.silk.maxLength})`}
+                {hud.stretch > 0 && <span className="text-orange-300"> +{hud.stretch.toFixed(1)}</span>}
+                {hud.pull > 0 && <span className="text-orange-300"> · pull {hud.pull.toFixed(0)}</span>}
+              </div>
+            ) : (
+              <div className="text-cyan-300">searching · silk free</div>
+            ))}
+            {tuning.gravityOn && (
+              <div>
+                gravity pull <span className="text-violet-300">{hud.grav.toFixed(1)}</span>
+                <span className="text-neutral-500"> ({((hud.grav / tuning.accel) * 100).toFixed(0)}% of thrust)</span>
+              </div>
+            )}
+            <div>knots [{hud.knots.join(" ")}]</div>
+            <div className="mt-1 text-neutral-400">wraps (pin → moth)</div>
+            {hud.wraps.length === 0 ? <div className="text-neutral-600">—</div> :
+              hud.wraps.map((w, i) => <div key={i} className="whitespace-pre">{w}</div>)}
+            <div className="mt-1 text-neutral-400">events</div>
+            {hud.log.map((l, i) => (
+              <div key={i} className={`whitespace-pre ${l.includes("KNOT") || l.includes("COMPLETE") ? "text-amber-300" : ""}`}>{l}</div>
+            ))}
+          </>
+        )}
+      </div>
+
+      {/* Controls */}
+      <div className="absolute top-3 right-3 w-64 max-h-[calc(100vh-1.5rem)] overflow-y-auto rounded bg-black/70 p-3 text-xs space-y-2">
+        <label className="flex items-center justify-between gap-2">
+          <span>Preset</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={presetIdx}
+            onChange={(e) => setPresetIdx(Number(e.target.value))}
+          >
+            {PRESETS.map((p, i) => <option key={p.name} value={i}>{p.name}</option>)}
+          </select>
+        </label>
+
+        <Slider label="Time scale" value={tuning.timeScale} min={0.05} max={1} step={0.05}
+          onChange={(v) => setTuning((t) => ({ ...t, timeScale: v }))} />
+        <Slider label="Star radius" value={tuning.starRadius} min={0.3} max={3} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, starRadius: v }))} />
+        <label className="flex items-center justify-between gap-2">
+          <span>Moth style</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.mothStyle}
+            onChange={(e) => setTuning((t) => ({ ...t, mothStyle: e.target.value as Tuning["mothStyle"] }))}
+          >
+            <option value="luna">luna moth</option>
+            <option value="origami">origami</option>
+            <option value="arrow">arrow (debug)</option>
+          </select>
+        </label>
+        <label className="flex items-center justify-between gap-2">
+          <span>Origami paper</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.mothPaper}
+            onChange={(e) => setTuning((t) => ({ ...t, mothPaper: e.target.value }))}
+          >
+            {Object.entries(MOTH_PAPERS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
+          </select>
+        </label>
+        <Slider label="Moth glow" value={tuning.mothGlow} min={0} max={3} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, mothGlow: v }))} />
+        <Slider label="Moth size (px)" value={tuning.mothSpan} min={20} max={120} step={2}
+          onChange={(v) => setTuning((t) => ({ ...t, mothSpan: v }))} />
+        <Slider label="Wingbeat rate ×" value={tuning.beatRate} min={0.25} max={3} step={0.05}
+          onChange={(v) => setTuning((t) => ({ ...t, beatRate: v }))} />
+        <Slider label="Glide when coasting" value={tuning.glide} min={0} max={1} step={0.05}
+          onChange={(v) => setTuning((t) => ({ ...t, glide: v }))} />
+        <label className="flex items-center justify-between gap-2">
+          <span>Butterfly</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.bflyStyle}
+            onChange={(e) => setTuning((t) => ({ ...t, bflyStyle: e.target.value as Tuning["bflyStyle"] }))}
+          >
+            <option value="fire">fire butterfly</option>
+            <option value="panacea">Panacea regina</option>
+            <option value="dots">dots (debug)</option>
+          </select>
+        </label>
+        <Slider label="Butterfly size (px)" value={tuning.bflySpan} min={12} max={100} step={2}
+          onChange={(v) => setTuning((t) => ({ ...t, bflySpan: v }))} />
+        <Slider label="Butterfly wingbeat ×" value={tuning.bflyBeat} min={0.5} max={5} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, bflyBeat: v }))} />
+        <Slider label="Moth max speed" value={tuning.maxSpeed} min={2} max={30} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, maxSpeed: v }))} />
+        <Slider label="Thruster max speed (Shift)" value={tuning.boostMaxSpeed} min={2} max={40} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, boostMaxSpeed: v }))} />
+        <Slider label="Thruster push ×" value={tuning.boostAccel} min={1} max={4} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, boostAccel: v }))} />
+        <Slider label="Thruster ease-off" value={tuning.boostFalloff} min={1} max={30} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, boostFalloff: v }))} />
+        <Slider label="Thruster energy (s)" value={tuning.boostEnergy} min={1} max={20} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, boostEnergy: v }))} />
+        <Slider label="Recharge delay (s)" value={tuning.boostRegenDelay} min={0} max={5} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, boostRegenDelay: v }))} />
+        <Slider label="Recharge rate (s per s)" value={tuning.boostRegenRate} min={0.25} max={10} step={0.25}
+          onChange={(v) => setTuning((t) => ({ ...t, boostRegenRate: v }))} />
+        <Slider label="Slingshot base boost" value={tuning.slingBase} min={0} max={10} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, slingBase: v }))} />
+        <Slider label="Slingshot boost per tier" value={tuning.slingPerTier} min={0} max={10} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, slingPerTier: v }))} />
+        <Slider label="Slingshot free thrust (s)" value={tuning.slingFreeBoost} min={0} max={6} step={0.25}
+          onChange={(v) => setTuning((t) => ({ ...t, slingFreeBoost: v }))} />
+        <Slider label="Moth accel" value={tuning.accel} min={5} max={80} step={1}
+          onChange={(v) => setTuning((t) => ({ ...t, accel: v }))} />
+        <Slider label="Moth drag" value={tuning.drag} min={0.85} max={0.995} step={0.005}
+          onChange={(v) => setTuning((t) => ({ ...t, drag: v }))} />
+        <label className="flex items-center justify-between gap-2">
+          <span>Speed cap</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.speedCap}
+            onChange={(e) => setTuning((t) => ({ ...t, speedCap: e.target.value as SpeedCap }))}
+          >
+            <option value="hard">hard (game today)</option>
+            <option value="thrust">thrust only (keeps slingshot)</option>
+          </select>
+        </label>
+
+        <div className="border-t border-neutral-800 pt-2">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={tuning.gravityOn}
+              onChange={(e) => setTuning((t) => ({ ...t, gravityOn: e.target.checked }))} />
+            Star gravity
+          </label>
+        </div>
+        <Slider label="Gravity strength (G)" value={tuning.gravity.G} min={0} max={400} step={5}
+          onChange={(v) => setGravity({ G: v })} />
+        <Slider label="Well radius" value={tuning.gravity.wellRadius} min={2} max={30} step={0.5}
+          onChange={(v) => setGravity({ wellRadius: v })} />
+        <Slider label="Min distance (softening)" value={tuning.gravity.minDist} min={0.3} max={5} step={0.1}
+          onChange={(v) => setGravity({ minDist: v })} />
+        <Slider label="Falloff (2 = 1/d², 1 = 1/d, 0 = flat)" value={tuning.gravity.falloff} min={0} max={2} step={0.1}
+          onChange={(v) => setGravity({ falloff: v })} />
+        <Slider label="Edge fade" value={tuning.gravity.edgeFade} min={0} max={1} step={0.05}
+          onChange={(v) => setGravity({ edgeFade: v })} />
+        <Slider label="Knotted star pull ×" value={tuning.gravity.scannedFactor} min={0} max={1} step={0.05}
+          onChange={(v) => setGravity({ scannedFactor: v })} />
+
+        <div className="border-t border-neutral-800 pt-2" />
+        <label className="flex items-center justify-between gap-2">
+          <span>Knot ties</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.silk.knotRule}
+            onChange={(e) => setSilk({ knotRule: e.target.value as KnotRule })}
+          >
+            <option value="anchor">at anchor point (360°)</option>
+            <option value="cross">where silk crosses</option>
+          </select>
+        </label>
+        <label className="flex items-center justify-between gap-2">
+          <span>Silk tension</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.silk.tensionMode}
+            onChange={(e) => setSilk({ tensionMode: e.target.value as TensionMode })}
+          >
+            <option value="mixed">mixed (hold / reel / swing)</option>
+            <option value="elastic">elastic (bungee)</option>
+            <option value="reel">reel (constant pull)</option>
+            <option value="swing">swing (rigid, keeps speed)</option>
+            <option value="none">none</option>
+          </select>
+        </label>
+        {["elastic", "swing", "mixed"].includes(tuning.silk.tensionMode) && (
+          <Slider label="Rest length" value={tuning.silk.restLength} min={1} max={40} step={0.5}
+            onChange={(v) => setSilk({ restLength: v })} />
+        )}
+        {["elastic", "mixed"].includes(tuning.silk.tensionMode) && (
+          <>
+            <Slider label="Stiffness" value={tuning.silk.stiffness} min={0} max={30} step={0.5}
+              onChange={(v) => setSilk({ stiffness: v })} />
+            <Slider label="Damping" value={tuning.silk.damping} min={0} max={8} step={0.25}
+              onChange={(v) => setSilk({ damping: v })} />
+          </>
+        )}
+        {["reel", "mixed"].includes(tuning.silk.tensionMode) && (
+          <>
+            <Slider label="Reel force" value={tuning.silk.reelForce} min={0} max={60} step={1}
+              onChange={(v) => setSilk({ reelForce: v })} />
+            <Slider label="Reel stops within" value={tuning.silk.reelMinDist} min={0} max={10} step={0.25}
+              onChange={(v) => setSilk({ reelMinDist: v })} />
+          </>
+        )}
+        {tuning.silk.tensionMode === "mixed" && (
+          <Slider label="Swing after release (s)" value={tuning.silk.swingDelay} min={0} max={3} step={0.05}
+            onChange={(v) => setSilk({ swingDelay: v })} />
+        )}
+        <Slider label="Star buffer" value={tuning.silk.starBuffer} min={0} max={4} step={0.1}
+          onChange={(v) => setSilk({ starBuffer: v })} />
+        <Slider label="Max length while tying (0 = ∞)" value={tuning.silk.maxLength} min={0} max={40} step={0.5}
+          onChange={(v) => setSilk({ maxLength: v })} />
+
+        <div className="border-t border-neutral-800 pt-2" />
+        <Slider label="Butterfly speed" value={tuning.silk.butterflySpeed} min={5} max={80} step={1}
+          onChange={(v) => setSilk({ butterflySpeed: v })} />
+        <Slider label="Latch range (0 = ∞)" value={tuning.silk.latchRange} min={0} max={20} step={0.5}
+          onChange={(v) => setSilk({ latchRange: v })} />
+        <Slider label="Fire speed" value={tuning.silk.fireSpeed} min={5} max={120} step={1}
+          onChange={(v) => setSilk({ fireSpeed: v })} />
+
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={showDebug} onChange={(e) => setShowDebug(e.target.checked)} />
+          Debug geometry
+        </label>
+
+        <div className="flex gap-1 pt-1">
+          <Button onClick={() => { sim.current.paused = !sim.current.paused; }}>Pause</Button>
+          <Button onClick={() => { sim.current.paused = true; sim.current.stepRequests++; }}>Step</Button>
+          <Button onClick={() => { recallButterfly(sim.current.silk, sim.current.moth); drain(); }}>Recall</Button>
+          <Button onClick={() => resetWorld(presetIdx, tuning.starRadius)}>Reset</Button>
+        </div>
+        <div className="flex gap-1">
+          <Button onClick={() => setTuning(DEFAULT_TUNING)}>Default tuning</Button>
+          <Button onClick={copySettings}>{copied ? "Copied!" : "Copy settings"}</Button>
+        </div>
+
+        <div className="border-t border-neutral-800 pt-2 text-neutral-400">Fireworks</div>
+        <Slider label="Firework size" value={tuning.fireworkSize} min={3} max={16} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, fireworkSize: v }))} />
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.washi}
+            onChange={(e) => setTuning((t) => ({ ...t, washi: e.target.checked }))} />
+          Washi paper background
+        </label>
+        <label className="flex items-center justify-between gap-2">
+          <span>Style</span>
+          <select
+            className="bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5"
+            value={tuning.fireworkStyle}
+            onChange={(e) => setTuning((t) => ({ ...t, fireworkStyle: e.target.value as FireworkStyle }))}
+          >
+            <option value="classic">classic (7.5k designs)</option>
+            <option value="wild">wild (unlimited)</option>
+          </select>
+        </label>
+        <div className="border-t border-neutral-800 pt-2 text-neutral-400">Moth wake</div>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.warp}
+            onChange={(e) => setTuning((t) => ({ ...t, warp: e.target.checked }))} />
+          Speed warp (background art)
+        </label>
+        <Slider label="Warp strength" value={tuning.warpStrength} min={0} max={3} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, warpStrength: v }))} />
+        <Slider label="Wake length (s)" value={tuning.wakeSeconds} min={0.2} max={5} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, wakeSeconds: v }))} />
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.wakeArt}
+            onChange={(e) => setTuning((t) => ({ ...t, wakeArt: e.target.checked }))} />
+          Wake stirs finished fireworks
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.glitter}
+            onChange={(e) => setTuning((t) => ({ ...t, glitter: e.target.checked }))} />
+          Glitter along the wake
+        </label>
+        <Slider label="Glitter density" value={tuning.glitterDensity} min={0} max={4} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, glitterDensity: v }))} />
+        <Slider label="Constellation line hint" value={tuning.lineHint} min={0} max={0.4} step={0.01}
+          onChange={(v) => setTuning((t) => ({ ...t, lineHint: v }))} />
+        <Slider label="Red string droop" value={tuning.lineSag} min={0} max={0.25} step={0.01}
+          onChange={(v) => setTuning((t) => ({ ...t, lineSag: v }))} />
+        <Slider label="Tied star blaze" value={tuning.tiedBlaze} min={0} max={1} step={0.05}
+          onChange={(v) => setTuning((t) => ({ ...t, tiedBlaze: v }))} />
+        <Slider label="Constellation fullness (percentile)" value={tuning.fullnessTarget} min={0} max={85} step={5}
+          onChange={(v) => setTuning((t) => ({ ...t, fullnessTarget: v }))} />
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.persistent}
+            onChange={(e) => setTuning((t) => ({ ...t, persistent: e.target.checked }))} />
+          Persistent (keep as art)
+        </label>
+        {hud && (
+          <div className="font-mono text-neutral-500">
+            player {hud.playerSeed} · run {hud.runs} · {hud.pieces} pieces
+          </div>
+        )}
+        <div className="flex gap-1">
+          <Button onClick={testChain}>Test chain</Button>
+          <Button onClick={clearArt}>Clear art</Button>
+        </div>
+        <Button onClick={newPlayer}>New player seed</Button>
+      </div>
+
+      {/* Help */}
+      <div className="absolute bottom-3 left-3 rounded bg-black/70 px-3 py-2 font-mono text-xs text-neutral-400 pointer-events-none">
+        WASD move · Shift thruster · hold click / space: butterfly takes the silk to the nearest star (let go before she latches = she drops it) (once latched: hold = elastic, let go = reel → swing; on a finished star wrap 1–3× and let go / click to slingshot) · right-click / R: recall ·
+        P pause · . step · T reset · F firework at cursor
+      </div>
+    </div>
+  );
+}
+
+// ─── Panel bits ───────────────────────────────────────────────────────────────
+
+function Slider({ label, value, min, max, step, onChange }: {
+  label: string; value: number; min: number; max: number; step: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="block">
+      <div className="flex justify-between"><span>{label}</span><span className="font-mono">{value}</span></div>
+      <input type="range" className="w-full" min={min} max={max} step={step} value={value}
+        onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
+function Button({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      className="flex-1 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:bg-neutral-800"
+      onClick={(e) => { onClick(); e.currentTarget.blur(); }}
+    >
+      {children}
+    </button>
+  );
+}
+
+// ─── Rendering ────────────────────────────────────────────────────────────────
+
+type Sim = {
+  linesRevealAt: number | null;
+  preset: number;
+  glitter: GlitterSystem;
+  mothAnim: MothAnimator;
+  bflyAnim: MothAnimator;
+  bflyFire: number;
+  embers: EmberSystem;
+  flames: FlameLayer | null;
+  knotAt: Map<number, number>;
+  flameClock: number[];
+  flameLastT: number;
+  starClass: SpectralClass[];
+  popAt: Map<number, number>;
+  warp: WarpLayer | null;
+  wake: WakeState;
+  time: number;
+  boosting: boolean;
+  speedCapNow: number;
+  energy: number;
+  sinceBoost: number;
+  boostLocked: boolean;
+  freeBoostUntil: number;
+  tuning: Tuning;
+  fireworks: ActiveFirework[];
+  art: Art;
+  stars: SilkStar[];
+  moth: Vec;
+  vel: Vec;
+  silk: SilkState;
+  mouse: Vec;
+  view: View;
+  showDebug: boolean;
+};
+
+type ToScreen = { X: (x: number) => number; Y: (y: number) => number; R: (r: number) => number };
+
+/**
+ * The background image: washi + settled persistent fireworks.
+ * Built offscreen and only rebuilt when it changes — a piece settles, art is
+ * cleared, the view changes — or, while the wake is stirring some fireworks,
+ * once per stop-motion beat. It's then drawn through the warp shader.
+ */
+const bg = { canvas: null as HTMLCanvasElement | null, key: "", fresh: false };
+
+function updateBackground(s: Sim, v: ToScreen) {
+  const dpr = window.devicePixelRatio || 1;
+  const view = s.view;
+  const t = s.tuning;
+  const settled = s.fireworks.filter(fireworkSettled);
+
+  // Stop-motion: the wake is read at the last beat, so reactions step at STEP_FPS
+  const beat = Math.floor(s.time * STEP_FPS);
+  const now = beat / STEP_FPS;
+  const stirred = t.wakeArt
+    ? settled.filter((fw) => wakeTouches(s.wake, fw.x, fw.y, fireworkRadius(fw.spec), now, t.wakeSeconds))
+    : [];
+
+  const key = [
+    settled.map((f) => f.id).join(","), t.washi,
+    view.w, view.h, view.scale, view.cx, view.cy, dpr,
+    stirred.length ? `${beat}:${stirred.map((f) => f.id).join(",")}` : "",
+  ].join("|");
+  if (bg.key === key && bg.canvas) return;
+  bg.key = key;
+  bg.fresh = true;
+
+  const c = bg.canvas ?? document.createElement("canvas");
+  bg.canvas = c;
+  c.width = Math.round(view.w * dpr);
+  c.height = Math.round(view.h * dpr);
+  const g = c.getContext("2d")!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = t.washi ? g.createPattern(getWashiTile(), "repeat")! : "#05060a";
+  g.fillRect(0, 0, view.w, view.h);
+
+  const disturb = (x: number, y: number) => wakeDisturbance(s.wake, x, y, now, t.wakeSeconds);
+  for (const fw of settled) {
+    drawFirework(g, fw, v, stirred.includes(fw) ? { disturb, beat } : {});
+  }
+}
+
+const wakeBuf = new Float32Array(MAX_WAKE * 4);
+
+/** Background through the warp shader (or straight onto the canvas without WebGL). */
+function renderWarp(s: Sim) {
+  const v = s.view;
+  if (!bg.canvas || !s.warp) return;
+  if (bg.fresh) { s.warp.setSource(bg.canvas); bg.fresh = false; }
+
+  const X = (x: number) => (x - v.cx) * v.scale + v.w / 2;
+  const Y = (y: number) => -(y - v.cy) * v.scale + v.h / 2;
+  const t = s.tuning;
+  const sp = Math.hypot(s.vel.x, s.vel.y);
+  const on = t.warp;
+
+  // Newest samples last; keep the most recent MAX_WAKE
+  const samples = s.wake.samples.slice(-MAX_WAKE);
+  samples.forEach((sm, i) => {
+    wakeBuf[i * 4] = X(sm.x);
+    wakeBuf[i * 4 + 1] = Y(sm.y);
+    wakeBuf[i * 4 + 2] = on ? sampleStrength(sm, s.time, t.wakeSeconds) : 0;
+    wakeBuf[i * 4 + 3] = bendHalfWidth(sm, tailTaper(sm, s.time, t.wakeSeconds));
+  });
+
+  s.warp.render({
+    width: v.w, height: v.h, dpr: window.devicePixelRatio || 1,
+    mothX: X(s.moth.x), mothY: Y(s.moth.y),
+    dirX: sp > 1e-6 ? s.vel.x / sp : 0, dirY: sp > 1e-6 ? -s.vel.y / sp : -1,
+    speed: on ? speedFactor(sp, t.boostMaxSpeed) : 1,
+    strength: on ? t.warpStrength : 0,
+    time: s.time,
+    wake: wakeBuf,
+    wakeCount: samples.length,
+  });
+}
+
+/** Thruster energy, bottom-centre: cool when full, warm when low, red when dry. */
+function drawEnergyBar(ctx: CanvasRenderingContext2D, s: Sim) {
+  const v = s.view;
+  const cap = s.tuning.boostEnergy;
+  const k = Math.max(0, Math.min(1, s.energy / cap));
+  const w = 220, h = 7;
+  const x = (v.w - w) / 2, y = v.h - 52;
+
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.fillRect(x, y, w, h);
+
+  const free = s.time < s.freeBoostUntil;
+  const dry = !free && (s.boostLocked || s.energy <= 0);
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 120);
+  ctx.fillStyle = free ? "rgba(255,205,90,0.95)"
+    : dry ? `rgba(230,70,60,${pulse})`
+    : k < 0.25 ? "rgba(255,150,70,0.95)" : "rgba(127,255,216,0.9)";
+  ctx.fillRect(x, y, free ? w : w * k, h);
+
+  // Slingshot wind-up: three pips, the next one filling as a ring
+  const sl = slingshotTier(s.silk);
+  if (sl.star >= 0) {
+    for (let i = 0; i < 3; i++) {
+      const px = x + w + 18 + i * 16, py = y + h / 2;
+      ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fillStyle = i < sl.tier ? "rgba(255,205,90,0.95)" : "rgba(255,255,255,0.12)";
+      ctx.fill();
+      if (i === sl.tier && sl.tier < 3) {
+        ctx.beginPath(); ctx.arc(px, py, 7, -Math.PI / 2, -Math.PI / 2 + sl.progress * Math.PI * 2);
+        ctx.strokeStyle = "rgba(255,205,90,0.8)"; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    ctx.font = "10px monospace";
+    ctx.fillStyle = sl.tier > 0 ? "rgba(255,205,90,0.95)" : "rgba(255,255,255,0.5)";
+    ctx.fillText(sl.tier > 0 ? "SLINGSHOT — let go to launch" : "SLINGSHOT — wrap to wind up", x + w + 10, y - 6);
+  }
+
+  // Second ticks
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  for (let i = 1; i < cap; i++) ctx.fillRect(x + (w * i) / cap - 0.5, y, 1, h);
+
+  ctx.font = "10px monospace";
+  ctx.fillStyle = s.boosting ? "rgba(255,170,90,0.95)" : "rgba(255,255,255,0.5)";
+  const status = free ? `FREE ${(s.freeBoostUntil - s.time).toFixed(1)}s` : dry ? "EMPTY — release Shift" : s.boosting ? "THRUST" : s.energy < cap && s.sinceBoost < s.tuning.boostRegenDelay ? "…" : s.energy < cap ? "recharging" : "";
+  ctx.fillText(`SHIFT  ${s.energy.toFixed(1)}s  ${status}`, x, y - 6);
+}
+
+function fitView(v: View, stars: SilkStar[]) {
+  if (stars.length === 0 || v.w === 0) return;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const s of stars) {
+    minX = Math.min(minX, s.x); maxX = Math.max(maxX, s.x);
+    minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y);
+  }
+  minX -= VIEW_PADDING; maxX += VIEW_PADDING; minY -= VIEW_PADDING; maxY += VIEW_PADDING;
+  v.cx = (minX + maxX) / 2;
+  v.cy = (minY + maxY) / 2;
+  v.scale = Math.min(v.w / (maxX - minX), v.h / (maxY - minY));
+}
+
+function draw(ctx: CanvasRenderingContext2D, s: Sim) {
+  const v = s.view;
+  const X = (x: number) => (x - v.cx) * v.scale + v.w / 2;
+  const Y = (y: number) => -(y - v.cy) * v.scale + v.h / 2;
+  const R = (r: number) => r * v.scale;
+
+  // Background art is drawn by the warp layer underneath; without WebGL,
+  // draw it straight here
+  ctx.clearRect(0, 0, v.w, v.h);
+  updateBackground(s, { X, Y, R });
+  if (!s.warp && bg.canvas) ctx.drawImage(bg.canvas, 0, 0, v.w, v.h);
+
+  // Grid (5 world units)
+  ctx.strokeStyle = "rgba(255,255,255,0.04)";
+  ctx.lineWidth = 1;
+  const gx0 = Math.floor((v.cx - v.w / 2 / v.scale) / 5) * 5;
+  const gy0 = Math.floor((v.cy - v.h / 2 / v.scale) / 5) * 5;
+  ctx.beginPath();
+  for (let x = gx0; x < v.cx + v.w / 2 / v.scale; x += 5) { ctx.moveTo(X(x), 0); ctx.lineTo(X(x), v.h); }
+  for (let y = gy0; y < v.cy + v.h / 2 / v.scale; y += 5) { ctx.moveTo(0, Y(y)); ctx.lineTo(v.w, Y(y)); }
+  ctx.stroke();
+
+  const silk = s.silk;
+  const knotted = new Set(silk.knots.map((k) => k.star));
+
+  // Release target preview: the star nearest the moth, and whether she can reach it
+  let target = -1;
+  let inReach = true;
+  const latchRange = s.tuning.silk.latchRange;
+  if (silk.phase === "follow") {
+    const n = nearestStar(silk, s.stars, s.moth);
+    target = n.star;
+    inReach = latchRange <= 0 || n.gap <= latchRange;
+  } else if (silk.phase === "flying" || silk.phase === "fetch") {
+    target = silk.targetStar;
+  }
+
+  // Latch reach around the moth
+  if (silk.phase === "follow" && latchRange > 0) {
+    ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = inReach ? "rgba(255,170,80,0.35)" : "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(X(s.moth.x), Y(s.moth.y), R(latchRange), 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Gravity wells
+  if (s.showDebug && s.tuning.gravityOn && s.tuning.gravity.G > 0) {
+    ctx.strokeStyle = "rgba(140,120,255,0.12)";
+    ctx.setLineDash([2, 6]);
+    for (const st of s.stars) {
+      ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), R(s.tuning.gravity.wellRadius), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  // Stars
+  // The circle itself is clear — the flame (drawn later, above fireworks)
+  // is the star. Only the release target gets a faint ring.
+  s.stars.forEach((st, i) => {
+    if (i === target) {
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = inReach ? "rgba(255,170,80,0.75)" : "rgba(255,170,80,0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), R(st.r), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (s.showDebug) {
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = "rgba(120,220,255,0.15)";
+      ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), R(st.r + MOTH_RADIUS), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "11px monospace";
+    ctx.fillText(`${st.id}·${s.starClass[i] ?? ""}`, X(st.x) + R(st.r) + 4, Y(st.y) - R(st.r) - 2);
+  });
+
+  // Tie anchor: rest (orange) and max (red) distance rings
+  if (silk.phase === "anchored" && silk.tie) {
+    const { x, y } = silk.tie;
+    const st = s.tuning.silk;
+    ctx.setLineDash([5, 6]);
+    ctx.lineWidth = 1;
+    if (silk.activeTension === "elastic") {
+      ctx.strokeStyle = "rgba(255,170,80,0.3)";
+      ctx.beginPath(); ctx.arc(X(x), Y(y), R(st.restLength), 0, Math.PI * 2); ctx.stroke();
+    }
+    if (silk.activeTension === "reel" && st.reelMinDist > 0) {
+      ctx.strokeStyle = "rgba(255,170,80,0.2)";
+      ctx.beginPath(); ctx.arc(X(x), Y(y), R(st.reelMinDist), 0, Math.PI * 2); ctx.stroke();
+    }
+    const tied = s.stars[silk.tie.star];
+    if (silk.activeTension === "swing") {
+      // The rail the moth is locked to (around the star's centre)
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(120,200,255,0.45)";
+      ctx.beginPath(); ctx.arc(X(tied.x), Y(tied.y), R(silk.swingRadius), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([5, 6]);
+    }
+    if (s.showDebug && st.starBuffer > 0) {
+      // Buffer: rails can't lock inside this, pulls stop pushing inward here
+      ctx.strokeStyle = "rgba(120,200,255,0.18)";
+      ctx.beginPath(); ctx.arc(X(tied.x), Y(tied.y), R(tied.r + st.starBuffer), 0, Math.PI * 2); ctx.stroke();
+    }
+    if (st.maxLength > 0) {
+      ctx.strokeStyle = "rgba(255,80,90,0.35)";
+      ctx.beginPath(); ctx.arc(X(x), Y(y), R(st.maxLength), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "rgba(255,200,90,0.95)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(X(x), Y(y), 5, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Constellation lines — red string of fate. A faint hint until the
+  // constellation is tied; once its fireworks fade they fade in with bows.
+  {
+    const lines = PRESETS[s.preset]?.lines ?? [];
+    const reveal = s.linesRevealAt === null ? 0 : Math.max(0, Math.min(1, (s.time - s.linesRevealAt) / 1.2));
+    const ease = reveal * reveal * (3 - 2 * reveal);
+    const alpha = s.tuning.lineHint + (1 - s.tuning.lineHint) * ease;
+    // Strings run to each star's centre — the flame sits on top of the tie —
+    // with a bow hanging at the middle of each
+    const width = Math.max(1.2, R(0.07));
+    lines.forEach(([i, j], k) => {
+      const a = s.stars[i], b = s.stars[j];
+      if (!a || !b) return;
+      // End just inside each flame's bright core so the star sits on top
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const ea = a.r * 0.25, eb = b.r * 0.25;
+      const mid = drawFateString(ctx,
+        X(a.x + (dx / d) * ea), Y(a.y + (dy / d) * ea), X(b.x - (dx / d) * eb), Y(b.y - (dy / d) * eb),
+        alpha, s.time, k, s.tuning.lineSag, width);
+      if (ease > 0) drawFateBow(ctx, mid.mx, mid.my, Math.PI / 2, Math.max(7, R(0.5)), ease, s.time, k);
+    });
+  }
+
+  // Silk
+  const path = silkPath(silk, s.stars, s.moth);
+  const frozenN = silk.phase === "anchored" ? silk.frozen.length : silk.phase === "firing" ? path.length : 0;
+  const stroke = (from: number, to: number, color: string, width: number) => {
+    if (to - from < 2) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(X(path[from].x), Y(path[from].y));
+    for (let i = from + 1; i < to; i++) ctx.lineTo(X(path[i].x), Y(path[i].y));
+    ctx.stroke();
+  };
+  if (silk.phase === "firing") {
+    // The silk burns up behind the butterfly as she runs it: gold ahead of
+    // her, a short glowing burn front right behind, nothing after that
+    const pts = silk.frozen;
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const at = silk.fireDist;
+    let k = cum.findIndex((c) => c >= at);
+    if (k < 0) k = pts.length - 1;
+    const b = silk.butterfly;
+    // Unburnt silk ahead
+    ctx.strokeStyle = "rgba(255,200,90,0.9)";
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(X(b.x), Y(b.y));
+    for (let i = k; i < pts.length; i++) ctx.lineTo(X(pts[i].x), Y(pts[i].y));
+    ctx.stroke();
+    // Burn front: the last stretch behind her glows and fades out
+    const BURN = 2.2;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    let prev = { x: b.x, y: b.y }, travelled = 0;
+    for (let i = k - 1; i >= 0 && travelled < BURN; i--) {
+      const p = pts[i];
+      const seg = Math.hypot(prev.x - p.x, prev.y - p.y);
+      const f0 = travelled / BURN, f1 = Math.min(1, (travelled + seg) / BURN);
+      const heat = 1 - (f0 + f1) / 2;
+      ctx.strokeStyle = `rgba(255,${(120 + 110 * heat) | 0},${(40 + 120 * heat * heat) | 0},${(0.85 * heat).toFixed(3)})`;
+      ctx.lineWidth = 1 + 2.2 * heat;
+      ctx.beginPath(); ctx.moveTo(X(prev.x), Y(prev.y)); ctx.lineTo(X(p.x), Y(p.y)); ctx.stroke();
+      travelled += seg;
+      prev = p;
+    }
+    ctx.restore();
+  } else if (silk.phase === "follow") {
+    stroke(0, path.length, "rgba(255,120,140,0.25)", 1);
+  } else {
+    stroke(0, frozenN, "rgba(255,200,90,0.9)", 2);
+    const taut = Math.min(1, silk.tension.stretch / Math.max(1, s.tuning.silk.restLength * 0.5));
+    const g = Math.round(80 + 140 * taut), b = Math.round(110 + 110 * taut);
+    stroke(Math.max(0, frozenN - 1), path.length, `rgba(255,${g},${b},0.95)`, 2 - taut);
+  }
+
+  // Knots
+  for (const k of silk.knots) {
+    ctx.strokeStyle = "rgba(255,220,120,1)";
+    ctx.lineWidth = 1.5;
+    for (const o of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(X(k.x) + o * 5, Y(k.y), 4.5, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // Debug: tangent points, pin, arc labels, free span
+  if (s.showDebug && silk.phase === "anchored") {
+    const dot = (p: Vec, color: string, r = 3) => {
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, Math.PI * 2); ctx.fill();
+    };
+    dot(silk.pin, "rgba(255,255,255,0.9)", 3.5);
+    for (const w of silk.wraps) {
+      const st = s.stars[w.star];
+      dot(w.entry, "#5dffa0");
+      dot(w.exit, "#5db8ff");
+      ctx.fillStyle = "#ffd08a";
+      ctx.font = "11px monospace";
+      const deg = ((w.arc * 180) / Math.PI).toFixed(0);
+      ctx.fillText(`${deg}° ${w.dir > 0 ? "↺" : "↻"}`, X(st.x) - R(st.r) - 8, Y(st.y) + R(st.r) + 14);
+    }
+  }
+
+  // Coasting prediction
+  if (s.showDebug) {
+    const pts = predictPath(s);
+    ctx.strokeStyle = "rgba(127,255,216,0.35)";
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(X(pts[0].x), Y(pts[0].y));
+    for (const p of pts) ctx.lineTo(X(p.x), Y(p.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Fireworks still playing (settled persistent ones live in the art layer)
+  for (const fw of s.fireworks) if (!fireworkSettled(fw)) drawFirework(ctx, fw, { X, Y, R });
+
+  // Star flames — the grounded look: continuous plasma (no stop-motion).
+  // Dim swirling ember → full as the tie completes; swell + flare on the chain
+  // pop; finished stars (a firework in the art) stay full. Drawn above the
+  // fireworks so the swell shows over the burst, under the butterfly / moth.
+  {
+    const progress = s.stars.map(() => 0);
+    for (const w of silk.wraps) progress[w.star] = Math.max(progress[w.star], w.arc / (Math.PI * 2));
+    const flames = s.flames;
+    if (flames) flames.begin(v.w, v.h, window.devicePixelRatio || 1);
+    // Sim time since last frame (0 while paused); each flame's clock advances
+    // at its own speed — slow churn at rest, quick during the pop
+    const dtFlame = Math.max(0, s.time - s.flameLastT);
+    s.flameLastT = s.time;
+    s.stars.forEach((st, i) => {
+      // Finished = its firework is in the art; knotted = tied, not yet popped
+      const finished = isFinished(s.art, st);
+      const popped = s.popAt.get(i);
+      const knotAt = s.knotAt.get(i);
+      const state = flameState({
+        progress: progress[i],
+        // Knotted this run: hold as plasma filling the circle until the chain
+        sinceKnot: knotted.has(i) ? (knotAt === undefined ? 1e6 : s.time - knotAt) : undefined,
+        sincePop: popped === undefined ? undefined : s.time - popped,
+        // Tied = popped by the chain this run, or kept in the art
+        finished: finished || s.popAt.has(i),
+        blaze: s.tuning.tiedBlaze,
+      });
+      const cls = s.starClass[i] ?? "G";
+      const seed = hashSeed(st.id);
+      if (flames) {
+        s.flameClock[i] = (s.flameClock[i] ?? 0) + dtFlame * state.speed;
+        flames.draw({ x: X(st.x), y: Y(st.y), radius: R(st.r), cls, state, seed: (seed % 1000) / 10, time: s.flameClock[i] });
+      } else {
+        drawStarFlame(ctx, X(st.x), Y(st.y), R(st.r), cls, state, Math.floor(s.time * STEP_FPS), seed);
+      }
+    });
+    if (flames) ctx.drawImage(flames.canvas, 0, 0, v.w, v.h);
+  }
+
+  // Glitter along the wake (crisp, above the warped background)
+  drawGlitter(ctx, s.glitter, X, Y, s.time);
+
+  // Butterfly (embers / smoke under her)
+  drawEmbers(ctx, s.embers, X, Y, R);
+  if (s.tuning.bflyStyle === "fire") {
+    const b = silk.butterfly;
+    drawFireButterfly(ctx, X(b.x), Y(b.y), s.tuning.bflySpan, mothPose(s.bflyAnim), { time: s.time, intensity: s.bflyFire });
+  } else if (s.tuning.bflyStyle === "panacea") {
+    const b = silk.butterfly;
+    if (silk.phase === "firing") {
+      // A soft glow while she runs the silk
+      const g = ctx.createRadialGradient(X(b.x), Y(b.y), 0, X(b.x), Y(b.y), s.tuning.bflySpan * 0.9);
+      g.addColorStop(0, "rgba(140,220,230,0.35)");
+      g.addColorStop(1, "rgba(140,220,230,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(X(b.x), Y(b.y), s.tuning.bflySpan * 0.9, 0, Math.PI * 2); ctx.fill();
+    }
+    drawButterfly(ctx, X(b.x), Y(b.y), s.tuning.bflySpan, mothPose(s.bflyAnim));
+  } else {
+    const b = silk.butterfly;
+    ctx.fillStyle = silk.phase === "firing" ? "#fff2c0" : "#ff9a5c";
+    for (const o of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(X(b.x) + o * 4, Y(b.y), 4, 6, o * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawEnergyBar(ctx, s);
+
+  // Moth glow: a soft cool halo behind the moth (tinted to its style), a
+  // little brighter with speed so it swells on the thruster
+  if (s.tuning.mothStyle !== "arrow" && s.tuning.mothGlow > 0) {
+    const tint = s.tuning.mothStyle === "origami"
+      ? (MOTH_PAPERS[s.tuning.mothPaper] ?? MOTH_PAPERS.raspberry).front.map((c) => Math.round(c * 0.5 + 128))
+      : [186, 236, 214];
+    const sf = speedFactor(Math.hypot(s.vel.x, s.vel.y), s.tuning.boostMaxSpeed);
+    const gr = s.tuning.mothSpan * (1.0 + 0.4 * sf);
+    const gx = X(s.moth.x), gy = Y(s.moth.y);
+    const peak = (0.22 + 0.14 * sf) * s.tuning.mothGlow;
+    // Bell-curve falloff (many stops) so there's no visible rim, just a haze
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    for (let i = 0; i <= 10; i++) {
+      const f = i / 10;
+      const a = peak * Math.exp(-f * f * 4.5) * (1 - f * f * f); // gaussian, pinned to 0 at the edge
+      glow.addColorStop(f, `rgba(${tint[0]},${tint[1]},${tint[2]},${a.toFixed(4)})`);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Moth
+  if (s.tuning.mothStyle === "luna") {
+    drawLunaMoth(ctx, X(s.moth.x), Y(s.moth.y), s.tuning.mothSpan, mothPose(s.mothAnim));
+  } else if (s.tuning.mothStyle === "origami") {
+    drawOrigamiMoth(ctx, X(s.moth.x), Y(s.moth.y), s.tuning.mothSpan, mothPose(s.mothAnim),
+      MOTH_PAPERS[s.tuning.mothPaper] ?? MOTH_PAPERS.raspberry);
+  } else {
+    const m = s.moth;
+    const sp = Math.hypot(s.vel.x, s.vel.y);
+    const a = sp > 0.05 ? Math.atan2(s.vel.y, s.vel.x) : Math.PI / 2;
+    const r = Math.max(7, R(MOTH_RADIUS) * 1.3);
+    ctx.save();
+    ctx.translate(X(m.x), Y(m.y));
+    ctx.rotate(-a);
+    if (s.boosting) {
+      // Thruster flame, flickering on the stop-motion beat
+      const f = 0.75 + 0.5 * ((Math.floor(performance.now() / 83) * 7919) % 10) / 10;
+      ctx.fillStyle = "rgba(255,150,60,0.9)";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.4, r * 0.32);
+      ctx.lineTo(-r * (0.9 + 0.9 * f), 0);
+      ctx.lineTo(-r * 0.4, -r * 0.32);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "#7fffd8";
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(-r * 0.7, r * 0.7);
+    ctx.lineTo(-r * 0.35, 0);
+    ctx.lineTo(-r * 0.7, -r * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Force arrows on the moth: silk pull (orange), gravity (violet).
+  // Arrows start at the sprite's edge; the faint ring marks full thrust, so an
+  // arrow reaching the ring pulls as hard as the moth can thrust.
+  if (s.showDebug) {
+    const arrow = (ax: number, ay: number, color: string) => {
+      const a = Math.hypot(ax, ay);
+      if (a < 0.01) return;
+      const len = ARROW_BASE + Math.min(1.5, a / s.tuning.accel) * ARROW_SCALE;
+      const ux = ax / a, uy = -ay / a;
+      const x0 = X(s.moth.x) + ux * ARROW_BASE, y0 = Y(s.moth.y) + uy * ARROW_BASE;
+      const x1 = X(s.moth.x) + ux * len, y1 = Y(s.moth.y) + uy * len;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - 7 * Math.cos(ang - 0.4), y1 - 7 * Math.sin(ang - 0.4));
+      ctx.lineTo(x1 - 7 * Math.cos(ang + 0.4), y1 - 7 * Math.sin(ang + 0.4));
+      ctx.closePath();
+      ctx.fill();
+    };
+    ctx.strokeStyle = "rgba(127,255,216,0.12)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(X(s.moth.x), Y(s.moth.y), ARROW_BASE + ARROW_SCALE, 0, Math.PI * 2); ctx.stroke();
+    const g = gravityAt(s);
+    arrow(g.x, g.y, "rgba(180,140,255,0.95)");
+    arrow(silk.tension.ax, silk.tension.ay, "rgba(255,170,80,0.9)");
+  }
+}

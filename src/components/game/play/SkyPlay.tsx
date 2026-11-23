@@ -1,0 +1,443 @@
+"use client";
+
+/**
+ * The game on the real sky, inside the R3F scene.
+ *
+ * Runs the pure sim (`stepWorld`) on a fixed timestep from `useFrame`, drives
+ * the camera, and draws the game with the shared renderer onto canvases
+ * stacked over the 3D scene (the camera looks straight down at z = 0, so
+ * world → screen is a scale + offset):
+ * - `art`: settled fireworks through the warp shader (transparent) — only
+ *   used when fireworks are kept (`persistent`) or there's washi;
+ * - `overlay`: guides, strings, silk, live fireworks (under the stars);
+ * - `flames`: the stars' plasma suns (WebGL, drawn straight onto it);
+ * - `top`: butterfly, moth, energy bar, tie progress.
+ * The 3D scene keeps the background sky (stars, deep-sky objects, zones).
+ *
+ * The sim works at `DEFAULT_SKY.unitsPerDegree`; the 3D scene at
+ * `GAME_UNITS_PER_DEGREE`, so camera positions are scaled by `K`.
+ *
+ * When a constellation's chain triggers, the camera pulls back to frame all
+ * of it, holds through the fireworks and the red strings, then returns.
+ *
+ * Homepage mode (game not active): the camera sits over the start
+ * constellation, the moth is parked in a corner with the butterfly patrolling
+ * it, no input.
+ *
+ * The moth stays inside the play field (the constellations plus a little
+ * room) and the camera never looks past it.
+ */
+
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { useSurveyStore } from "@/store/surveyStore";
+import { GameStar } from "../types";
+import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
+import { clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
+import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAbove, stepWorld } from "../sim/world";
+import {
+  CONSTELLATION_NAMES, ConstellationFeature, DEFAULT_SKY, GAME_UNITS_PER_DEGREE, Sky, SkyField, buildSky, groupBounds,
+} from "../sim/sky";
+import { nearestStar } from "../silk/silkRope";
+import { FxState, createFx, resetFxAt, stepFx } from "../render/fx";
+import {
+  View, createArtLayer, drawEnergyBar, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines, drawSilk,
+  drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
+} from "../render/skyRender";
+import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
+import { gameDpr } from "../render/pixelRatio";
+import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
+import { DSOData } from "../universe/space/DSOLayer";
+import { CoriWatch, askCori, createCoriWatch, stepCori } from "../cori/watch";
+import { buildSights } from "../cori/sights";
+
+/** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
+export interface PlayLayers {
+  root: HTMLElement | null;
+  art: HTMLCanvasElement | null;
+  overlay: HTMLCanvasElement | null;
+  flames: HTMLCanvasElement | null;
+  top: HTMLCanvasElement | null;
+}
+
+/** Sim units → 3D scene units. */
+const K = GAME_UNITS_PER_DEGREE / DEFAULT_SKY.unitsPerDegree;
+
+const FIXED_DT = 1 / 120;
+const MAX_SUBSTEPS = 10;
+/** Zoom while playing: px per sim unit (what the sandbox plays at), × devZoom / 25. */
+const PLAY_PX_PER_UNIT = 24;
+/** Homepage camera height (scene units), over the start constellation. */
+const HOME_Z = 15;
+/** The constellation the moth starts at. */
+const START_GROUP = "Tri"; // smallest constellation (3 stars) — an easy first tie
+
+/**
+ * The live game: no washi — the sky is the background. Fireworks aren't kept
+ * as art for now (`persistent` off); stars popped this session are still
+ * finished, so they work as slingshots.
+ */
+const TUNING: GameTuning = { ...DEFAULT_GAME_TUNING, washi: false };
+/** Is there ever background art to draw (and warp)? Not in the live game for now. */
+const HAS_ART = TUNING.persistent || TUNING.washi;
+/** Chain zoom-out: hold this long after the red strings start to show, at most this long overall. */
+const SHOWCASE_HOLD = 3;
+const SHOWCASE_MAX = 30;
+
+const ART_KEY = "star-survey-art";
+
+export default function SkyPlay({ nodes, features, dsos = [], field, layers, onReady }: {
+  nodes: GameStar[];
+  features: ConstellationFeature[];
+  /** Deep-sky objects, for C.O-R.I to remark on. */
+  dsos?: DSOData[];
+  /** The play field (degrees, see `skyField`). */
+  field: SkyField;
+  layers: PlayLayers;
+  /** Called once the game is loaded and has drawn its first frames. */
+  onReady?: () => void;
+}) {
+  const { camera, size, scene } = useThree();
+  const sky = useMemo(() => (nodes.length ? buildSky(nodes, features) : null), [nodes, features]);
+  const starClass = useMemo(() => sky?.stars.map((s) => s.cls) ?? [], [sky]);
+  /** Middle of the start constellation (sim units) — the homepage looks here. */
+  const home = useMemo(() => {
+    if (!sky) return { x: 0, y: 0 };
+    const ss = (sky.groups.get(START_GROUP) ?? [...sky.groups.values()][0]).map((i) => sky.stars[i]);
+    return { x: ss.reduce((a, s) => a + s.x, 0) / ss.length, y: ss.reduce((a, s) => a + s.y, 0) / ss.length };
+  }, [sky]);
+  /** The play field in sim units: the moth bounces off its edges. */
+  const bounds = useMemo<Bounds>(() => {
+    const u = DEFAULT_SKY.unitsPerDegree;
+    return {
+      cx: (field.x0 + field.x1) / 2 * u, cy: (field.y0 + field.y1) / 2 * u,
+      hw: (field.x1 - field.x0) / 2 * u, hh: (field.y1 - field.y0) / 2 * u,
+    };
+  }, [field]);
+  const readyFrames = useRef(0);
+  /** Nebulae, galaxies and clusters C.O-R.I can point out. */
+  const sights = useMemo(() => buildSights(dsos), [dsos]);
+
+  const game = useRef({
+    world: createWorld(TUNING) as World,
+    fx: createFx() as FxState,
+    view: { scale: PLAY_PX_PER_UNIT, cx: 0, cy: 0, w: 0, h: 0 } as View,
+    art: createArtLayer(),
+    flames: null as FlameLayer | null,
+    warp: null as WarpLayer | null,
+    ready: false,
+    /** The sky currently loaded into the world. */
+    sky: null as Sky | null,
+    acc: 0,
+    keys: new Set<string>(),
+    /** Constellation the camera is framing after its chain triggered (and since when). */
+    showcase: null as { group: string; since: number } | null,
+    holdPointer: -1,
+    mouseHeld: false,
+    /** Where play resumes: the start constellation, then wherever the player left off. */
+    resumeAt: null as { x: number; y: number } | null,
+    wasPlaying: false,
+    /** C.O-R.I, the buddy on the butterfly. */
+    cori: null as CoriWatch | null,
+  });
+
+  // Dev: poke at the live game from the console (window.__sky, window.__survey)
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene });
+  }, [scene]);
+
+  // Load the sky + this player's art
+  useEffect(() => {
+    // Once per sky: effects can re-run without the sky changing (e.g. when
+    // something in the scene suspends and React reconnects them)
+    const g = game.current;
+    if (!sky || g.sky === sky) return;
+    g.sky = sky;
+    const start = sky.groups.get(START_GROUP) ?? [...sky.groups.values()][0];
+    // Start in the middle of the start constellation (all of a small one on
+    // screen), unless a star sits there — then just below it
+    const ss = start.map((i) => sky.stars[i]);
+    const clear = sky.stars.every((s) => Math.hypot(s.x - home.x, s.y - home.y) > s.r + 3);
+    const spawn = clear ? { ...home } : spawnAbove(ss);
+    loadSky(g.world, sky.stars, sky.lines, TUNING, spawn);
+    g.resumeAt = spawn;
+    // Keep the player's seed; their kept pieces only while art is on
+    const art = loadArt(ART_KEY);
+    restoreArt(g.world.run, TUNING.persistent ? art : { ...art, pieces: [] });
+    resetFxAt(g.fx, g.world.flight.moth);
+    // Straight to the homepage view, so nothing swings into place on load
+    camera.position.set(home.x * K, home.y * K, HOME_Z);
+    camera.lookAt(home.x * K, home.y * K, 0);
+    g.ready = true;
+  }, [sky, home, camera]);
+
+  // WebGL helpers on their own canvases (no warp context unless there's art to bend)
+  useEffect(() => {
+    const g = game.current;
+    g.flames = layers.flames ? createFlameLayer(layers.flames) : null;
+    g.warp = HAS_ART && layers.art ? createWarpLayer(layers.art, { transparent: true }) : null;
+    return () => {
+      g.flames?.dispose(); g.flames = null;
+      g.warp?.dispose(); g.warp = null;
+    };
+  }, [layers]);
+
+  // Overlay canvases follow the R3F canvas size
+  useEffect(() => {
+    const g = game.current;
+    const dpr = gameDpr();
+    g.view.w = size.width;
+    g.view.h = size.height;
+    for (const c of [layers.overlay, layers.top]) {
+      if (!c) continue;
+      c.width = Math.round(size.width * dpr);
+      c.height = Math.round(size.height * dpr);
+    }
+    g.warp?.resize(size.width, size.height, dpr);
+  }, [size, layers]);
+
+  // Input (game mode only): WASD / arrows, Shift thruster, hold click or
+  // space for the silk (let go / click again to slingshot), right-click / R recall
+  useEffect(() => {
+    const g = game.current;
+    const active = () => useSurveyStore.getState().isGameActive;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!active() || !g.ready) return;
+      const k = e.key.toLowerCase();
+      g.keys.add(k);
+      if (k === " ") {
+        e.preventDefault();
+        if (!e.repeat) holdStart(g.world, TUNING);
+      }
+      if (k === "r") recall(g.world, TUNING);
+      if (k === "c" && !e.repeat && g.cori) askCori(g.cori);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      g.keys.delete(k);
+      if (k === " " && g.ready) launch(g.world, TUNING); // letting go launches when wound up
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (!active() || !g.ready) return;
+      if (e.button === 0) {
+        if (holdStart(g.world, TUNING) === "release") {
+          // Capture so only this pointer's release ends the hold
+          try { (e.target as Element).setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+          g.mouseHeld = true;
+          g.holdPointer = e.pointerId;
+        }
+      }
+      if (e.button === 2) recall(g.world, TUNING);
+    };
+    const endHold = (e: PointerEvent) => {
+      if (e.pointerId !== g.holdPointer) return;
+      const was = g.mouseHeld;
+      g.mouseHeld = false;
+      g.holdPointer = -1;
+      if (was && g.ready) launch(g.world, TUNING);
+    };
+    const onContextMenu = (e: Event) => { if (active()) e.preventDefault(); };
+    const onBlur = () => { g.keys.clear(); g.mouseHeld = false; g.holdPointer = -1; };
+    const root = layers.root;
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("pointerup", endHold);
+    window.addEventListener("pointercancel", endHold);
+    window.addEventListener("blur", onBlur);
+    root?.addEventListener("pointerdown", onPointerDown);
+    root?.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("pointerup", endHold);
+      window.removeEventListener("pointercancel", endHold);
+      window.removeEventListener("blur", onBlur);
+      root?.removeEventListener("pointerdown", onPointerDown);
+      root?.removeEventListener("contextmenu", onContextMenu);
+    };
+  }, [layers]);
+
+  // Progress reset from the HUD clears the player's art too
+  useEffect(() => useSurveyStore.subscribe((state, prev) => {
+    const g = game.current;
+    if (state.scannedNodeIds.length === 0 && prev.scannedNodeIds.length > 0) {
+      clearArt(g.world.run);
+      g.world.run.knotAt.clear();
+      recall(g.world, TUNING);
+    }
+  }), []);
+
+  useFrame((_, delta) => {
+    const g = game.current;
+    if (!g.ready || !sky) return;
+    const store = useSurveyStore.getState();
+    const playing = store.isGameActive;
+    const w = g.world, f = w.flight;
+    const cam = camera as THREE.PerspectiveCamera;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+
+    // ── Sim, fixed steps ──────────────────────────────────────────────────
+    let ix = 0, iy = 0;
+    if (playing) {
+      if (g.keys.has("w") || g.keys.has("arrowup")) iy += 1;
+      if (g.keys.has("s") || g.keys.has("arrowdown")) iy -= 1;
+      if (g.keys.has("a") || g.keys.has("arrowleft")) ix -= 1;
+      if (g.keys.has("d") || g.keys.has("arrowright")) ix += 1;
+      const il = Math.hypot(ix, iy);
+      if (il > 0) { ix /= il; iy /= il; }
+    }
+    const input = {
+      ix, iy,
+      boost: playing && g.keys.has("shift"),
+      hold: playing && (g.mouseHeld || g.keys.has(" ")),
+    };
+    // Homepage: park the moth low-right of the overview frame
+    const homeHalfH = tanHalf * HOME_Z;
+    const homeHalfW = homeHalfH * (size.width / Math.max(1, size.height));
+    const park = { x: home.x + (homeHalfW * 0.6) / K, y: home.y - (homeHalfH * 0.65) / K };
+
+    // The homepage parks the moth, so launching puts it back where play is:
+    // the start constellation the first time, after that where it left off
+    if (playing !== g.wasPlaying) {
+      if (playing && g.resumeAt) {
+        f.moth = { ...g.resumeAt };
+        f.vel = { x: 0, y: 0 };
+        w.silk.butterfly = { ...g.resumeAt };
+        resetFxAt(g.fx, g.resumeAt);
+      } else if (!playing) {
+        g.resumeAt = { ...f.moth };
+      }
+      g.wasPlaying = playing;
+    }
+
+    g.acc += Math.min(0.1, delta);
+    let n = 0;
+    while (g.acc >= FIXED_DT && n < MAX_SUBSTEPS) {
+      stepWorld(w, input, TUNING, FIXED_DT, bounds);
+      if (!playing) {
+        const k = 1 - Math.exp(-FIXED_DT * 2.4);
+        f.moth.x += (park.x - f.moth.x) * k;
+        f.moth.y += (park.y - f.moth.y) * k;
+        f.vel.x = 0; f.vel.y = 0;
+      }
+      stepFx(g.fx, w, input.ix !== 0 || input.iy !== 0, TUNING, FIXED_DT, PLAY_PX_PER_UNIT); // sprites are sized at the default zoom
+      g.acc -= FIXED_DT;
+      n++;
+    }
+    if (n === MAX_SUBSTEPS) g.acc = 0;
+
+    // ── What happened → C.O-R.I, and the survey store ─────────────────────
+    g.cori ??= createCoriWatch();
+    stepCori(g.cori, w, sky, w.out, Math.min(0.1, delta), {
+      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange,
+      inputActive: input.ix !== 0 || input.iy !== 0 || input.boost || input.hold,
+    });
+    if (w.out.length) {
+      for (const note of w.out) {
+        if (typeof note === "string") continue;
+        if (note.type === "complete" && note.group) g.showcase = { group: note.group, since: w.time };
+        if (note.type === "pop") {
+          const st = sky.stars[note.star];
+          if (st) store.addScannedNode(st.gameId);
+        }
+      }
+      w.out = [];
+    }
+    if (w.run.artDirty) { saveArt(ART_KEY, w.run.art); w.run.artDirty = false; }
+
+    // Scanner readout: can the butterfly reach a star from here?
+    let scanner: "far" | "close" | "scannable" | "complete" = "far";
+    if (w.silk.phase === "firing") scanner = "complete";
+    else if (w.silk.phase !== "follow") scanner = "scannable";
+    else {
+      const near = nearestStar(w.silk, w.stars, f.moth);
+      const range = TUNING.silk.latchRange;
+      if (near.star >= 0) scanner = near.gap <= range ? "scannable" : near.gap <= range * 2 ? "close" : "far";
+    }
+    if (store.scannerState !== scanner) store.setScannerState(scanner);
+
+    // Boundary of the constellation being tied (only while she's latched)
+    const active = w.silk.phase === "anchored" || w.silk.phase === "firing" ? w.silk.group : null;
+    if (store.activeConstellation !== active) store.setActiveConstellation(active);
+
+    // ── Camera ────────────────────────────────────────────────────────────
+    const ease = (rate: number) => 1 - Math.exp(-Math.min(0.1, delta) * rate);
+    // Chain triggered: frame the whole constellation until its strings have shown
+    const show = g.showcase;
+    if (show) {
+      const at = revealTime(w.run, show.group);
+      if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
+    }
+    if (playing && g.showcase) {
+      const b = groupBounds(sky, g.showcase.group);
+      const aspect = size.width / Math.max(1, size.height);
+      const halfH = Math.max((b.maxY - b.minY) / 2, (b.maxX - b.minX) / 2 / aspect) * K * 1.25 + 2;
+      cam.position.x += ((b.minX + b.maxX) / 2 * K - cam.position.x) * ease(2);
+      cam.position.y += ((b.minY + b.maxY) / 2 * K - cam.position.y) * ease(2);
+      cam.position.z += (halfH / tanHalf - cam.position.z) * ease(2);
+    } else if (playing) {
+      // Height that gives PLAY_PX_PER_UNIT on screen (scaled by the HUD zoom)
+      const z = (size.height / 2) / (PLAY_PX_PER_UNIT / K * tanHalf) * (store.devZoom / 25);
+      cam.position.x += ((f.moth.x + f.vel.x * 0.3) * K - cam.position.x) * ease(3);
+      cam.position.y += ((f.moth.y + f.vel.y * 0.3) * K - cam.position.y) * ease(3);
+      cam.position.z += (z - cam.position.z) * ease(6);
+    } else {
+      cam.position.x += (home.x * K - cam.position.x) * ease(1.8);
+      cam.position.y += (home.y * K - cam.position.y) * ease(1.8);
+      cam.position.z += (HOME_Z - cam.position.z) * ease(3);
+    }
+    // Never look past the play field (centred on it once it's all in view)
+    {
+      const halfH = tanHalf * cam.position.z / K, halfW = halfH * (size.width / Math.max(1, size.height));
+      const clampAxis = (c: number, mid: number, half: number, view: number) =>
+        half <= view ? mid : Math.max(mid - half + view, Math.min(mid + half - view, c));
+      cam.position.x = clampAxis(cam.position.x / K, bounds.cx, bounds.hw, halfW) * K;
+      cam.position.y = clampAxis(cam.position.y / K, bounds.cy, bounds.hh, halfH) * K;
+    }
+    cam.lookAt(cam.position.x, cam.position.y, 0);
+
+    // ── Draw ──────────────────────────────────────────────────────────────
+    const v = g.view;
+    v.scale = (size.height / 2) / (tanHalf * cam.position.z) * K; // px per sim unit
+    v.cx = cam.position.x / K;
+    v.cy = cam.position.y / K;
+    const ctx = layers.overlay?.getContext("2d");
+    const top = layers.top?.getContext("2d");
+    if (!ctx || !top) return;
+    const dpr = gameDpr();
+    for (const c of [ctx, top]) {
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, v.w, v.h);
+    }
+    const scene = {
+      world: w, fx: g.fx, tuning: TUNING, view: v,
+      starClass, flames: g.flames, warp: g.warp,
+      // Moth + butterfly: mothSpan / bflySpan px at the default zoom, scaling with it
+      spriteScale: v.scale / PLAY_PX_PER_UNIT,
+    };
+    if (HAS_ART) {
+      updateArt(g.art, scene);
+      renderWarp(g.art, scene);
+      if (!g.warp && g.art.canvas) ctx.drawImage(g.art.canvas, 0, 0, v.w, v.h);
+    }
+    if (playing) drawGuides(ctx, scene);
+    drawStrings(ctx, scene);
+    drawSilk(ctx, scene);
+    drawLiveFireworks(ctx, scene);
+    drawOutlines(ctx, scene);
+    drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers
+    drawSwarm(top, scene);
+    if (playing) {
+      drawEnergyBar(top, scene);
+      drawTieProgress(top, scene, CONSTELLATION_NAMES);
+    }
+    drawMoth(top, scene);
+
+    // A few frames in (shaders compiled, everything drawn once): show the sky
+    if (readyFrames.current < 3 && ++readyFrames.current === 3) onReady?.();
+  });
+
+  return null;
+}

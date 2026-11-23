@@ -1,0 +1,35 @@
+/**
+ * Something worth knowing about the notable named stars of the autumn field,
+ * by proper name — the last line of C.O-R.I's readout when one is inspected.
+ */
+
+export const STAR_FACTS: Record<string, string> = {
+  Alpheratz: "Alpheratz is shared — Andromeda's head and a corner of Pegasus's Great Square. Its atmosphere is oddly rich in mercury and manganese.",
+  Mirach: "Seven arcminutes from Mirach sits a faint galaxy, NGC 404 — nicknamed Mirach's Ghost.",
+  Almach: "Almach is a gorgeous double — gold and blue — and the blue one is itself a triple. Four stars in all.",
+  Scheat: "Scheat is big enough to have been measured directly, and it pulses irregularly in brightness.",
+  Markab: "Markab marks the Great Square's south-west corner.",
+  Algenib: "Algenib pulses — a Beta Cephei variable, brightening and dimming every 3.6 hours.",
+  Enif: "Enif, the horse's nose. In 1972 it was seen flaring to several times its brightness for a few minutes.",
+  Matar: "Matar has a smaller companion, orbiting it every 2.2 years.",
+  Alrescha: "Alrescha means 'the cord' — it's the knot tying Pisces's two fish together. Fitting, for us.",
+  Hamal: "Hamal has a planet — a gas giant at least 1.8 times Jupiter's mass, found in 2011.",
+  Sheratan: "Sheratan is a close pair, two stars orbiting each other every 107 days.",
+  Mesarthim: "Mesarthim was one of the first double stars found by telescope — by accident, in 1664.",
+  Mothallah: "Mothallah is two stars too close for any telescope to split, orbiting every 1.7 days.",
+  Schedar: "Schedar has used up the hydrogen in its core and swollen into a giant.",
+  Caph: "Caph flickers — a Delta Scuti variable, brightening and dimming every 2.5 hours.",
+  Cih: "Gamma Cassiopeiae spins so fast it flings off a disc of gas, and it brightens and fades unpredictably.",
+  Ruchbah: "Ruchbah is an eclipsing pair — it dips a little every 759 days.",
+  Mirfak: "Mirfak leads the Alpha Persei Cluster — a young family of stars drifting through space together.",
+  Algol: "Algol, the Demon Star. Every 2.87 days its dim companion passes in front and it fades to a third of its light for about ten hours.",
+  Menkar: "Menkar is an ageing red giant, marking the sea monster's jaw.",
+  Mira: "Mira swells and shrinks over 332 days, from easy to see to invisible to the eye. It trails a 13-light-year tail of gas, found in 2007.",
+  Diphda: "Diphda outshines Menkar, Cetus's official 'alpha' star.",
+  Sadalsuud: "Sadalsuud — 'luckiest of the lucky' in Arabic — is a rare yellow supergiant.",
+  Sadalmelik: "Sadalmelik, 'luck of the king', is a yellow supergiant like its neighbour Sadalsuud.",
+  Fomalhaut: "Fomalhaut is ringed with dust. A 'planet' spotted in the ring in 2008 turned out to be a fading dust cloud — likely the wreck of a collision.",
+  Ankaa: "Ankaa has a companion, the two orbiting each other every 10.5 years.",
+  Alnair: "Alnair spins fast — over 230 kilometres a second at its equator.",
+  Tiaki: "Tiaki's name comes from the Tuamotu people of Polynesia, navigators who steered by these stars.",
+};

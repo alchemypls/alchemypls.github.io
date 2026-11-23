@@ -1,0 +1,186 @@
+/**
+ * Star flame (Canvas 2D).
+ *
+ * Each un-popped star is an empty circle with a flame inside. The flame is dim
+ * and small at first and grows/brightens as the star's tie progresses; a tied
+ * or finished star burns full inside its circle. When the chain pops a star,
+ * the flame swells past the circle and flares, then settles back to full.
+ *
+ * Colour comes from the star's spectral class (the real game has this per
+ * star). Flicker steps on the same stop-motion beat as the fireworks.
+ */
+
+import { hash01, hexAlpha } from "./util";
+
+export type SpectralClass = "O" | "B" | "A" | "F" | "G" | "K" | "M";
+
+/** [outer, mid, core] flame colours per spectral class. */
+export const FLAME_COLORS: Record<SpectralClass, [string, string, string]> = {
+  O: ["#4f6fff", "#9db4ff", "#eef3ff"],
+  B: ["#5f86ff", "#aac4ff", "#f2f6ff"],
+  A: ["#8fb0ff", "#d8e4ff", "#ffffff"],
+  F: ["#f2d27a", "#fff1c4", "#ffffff"],
+  G: ["#ffad42", "#ffdc8a", "#fff8e2"],
+  K: ["#ff7f36", "#ffbd78", "#fff0d6"],
+  M: ["#e2483a", "#ff9658", "#ffe0c4"],
+};
+
+/** First letter of a spectral type string ("K3III" → "K"); G if unknown. */
+export function spectralClass(spect: string | undefined): SpectralClass {
+  const c = (spect ?? "").trim().charAt(0).toUpperCase();
+  return (c in FLAME_COLORS ? c : "G") as SpectralClass;
+}
+
+export interface FlameState {
+  /** ~0.4 = dim ember … 1 = full flame filling the circle (… ~2 at the pop peak). */
+  size: number;
+  /** Heat / glow, 0–1+ (above 1 during the pop flare). */
+  bright: number;
+  /** Shape: 0 = teardrop flame, 1 = plasma filling the circle. */
+  fill: number;
+  /** Overall opacity multiplier. */
+  opacity: number;
+  /** How fast the flame churns (× its clock): slow at rest, quick on the pop. */
+  speed: number;
+}
+
+/** Churn rate at rest (ember, tying, holding, finished) and at the pop flare. */
+export const REST_SPEED = 0.4;
+export const POP_SPEED = 2.5;
+
+const POP_RISE = 0.15;
+const POP_SETTLE = 1.4;
+const POP_PEAK_SIZE = 2.1;
+const POP_PEAK_BRIGHT = 1.6;
+
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+function lerpState(a: FlameState, b: FlameState, k: number): FlameState {
+  return {
+    size: lerp(a.size, b.size, k), bright: lerp(a.bright, b.bright, k),
+    fill: lerp(a.fill, b.fill, k), opacity: lerp(a.opacity, b.opacity, k),
+    speed: lerp(a.speed, b.speed, k),
+  };
+}
+
+const KNOT_FILL = 0.5;
+
+export interface FlameInput {
+  /** How far its tie has got, 0–1 (while still being tied). */
+  progress: number;
+  /** Seconds since its knot tied (undefined if not knotted this run). */
+  sinceKnot?: number;
+  /** Seconds since the chain popped it (undefined if not). */
+  sincePop?: number;
+  /** Its constellation is tied (popped by the chain): it keeps a full blaze. */
+  finished?: boolean;
+  /** How strong that blaze is, 0–1 (1 = full blast, ~0.7 = full but softer). */
+  blaze?: number;
+}
+
+export const DEFAULT_BLAZE = 0.7;
+
+/**
+ * Flame for a star, through its life:
+ * - tying: a dim ember growing into a full teardrop flame with `progress`;
+ * - knotted (holding for the chain): plasma filling the whole circle at full
+ *   strength, morphing in over KNOT_FILL seconds;
+ * - popped: the circle of plasma swells past the star and flares, then settles;
+ * - finished (tied by the chain): plasma filling the circle at `blaze` strength.
+ */
+export function flameState(f: FlameInput): FlameState {
+  const p = Math.max(0, Math.min(1, f.progress));
+  const tying: FlameState = { size: 0.4 + 0.6 * p, bright: 0.5 + 0.4 * p, fill: 0, opacity: 1, speed: REST_SPEED };
+  const flame: FlameState = { size: 1, bright: 0.9, fill: 0, opacity: 1, speed: REST_SPEED };
+  const holding: FlameState = { size: 1, bright: 0.9, fill: 1, opacity: 1, speed: REST_SPEED };
+  // Tied: plasma filling the circle, just not full blast
+  const k0 = Math.max(0, Math.min(1, f.blaze ?? DEFAULT_BLAZE));
+  const done: FlameState = { size: 1, bright: 0.45 + 0.45 * k0, fill: 1, opacity: Math.min(1, 0.45 + 0.6 * k0), speed: REST_SPEED };
+
+  const popping = f.sincePop !== undefined && f.sincePop >= 0 && f.sincePop < POP_SETTLE;
+  if (!popping) {
+    if (f.finished) return done;
+    if (f.sinceKnot !== undefined && f.sinceKnot >= 0) {
+      const k = Math.min(1, f.sinceKnot / KNOT_FILL);
+      return lerpState(flame, holding, 1 - (1 - k) * (1 - k));
+    }
+    return tying;
+  }
+
+  // The circle of plasma swells past the star and flares, then settles back
+  const t = f.sincePop!;
+  const peak: FlameState = { size: POP_PEAK_SIZE, bright: POP_PEAK_BRIGHT, fill: 1, opacity: 1, speed: POP_SPEED };
+  const settled = f.finished ? done : holding;
+  if (t < POP_RISE) return lerpState(holding, peak, t / POP_RISE);
+  const k = (t - POP_RISE) / (POP_SETTLE - POP_RISE);
+  return lerpState(peak, settled, 1 - (1 - k) * (1 - k));
+}
+
+
+/** One teardrop flame layer: round base, pointed tip that can sway. */
+function flamePath(g: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, sway: number) {
+  const tipX = cx + sway * w, tipY = cy - 0.62 * h;
+  const baseY = cy + 0.12 * h;
+  const half = w / 2;
+  g.moveTo(tipX, tipY);
+  g.bezierCurveTo(cx + half * 0.35 + sway * w * 0.4, cy - 0.3 * h, cx + half, cy - 0.12 * h, cx + half, baseY);
+  g.arc(cx, baseY, half, 0, Math.PI);
+  g.bezierCurveTo(cx - half, cy - 0.12 * h, cx - half * 0.35 + sway * w * 0.4, cy - 0.3 * h, tipX, tipY);
+  g.closePath();
+}
+
+/**
+ * Draw a star's flame centred in its circle (screen px). `beat` is the
+ * stop-motion beat index; `seed` keeps each star's flicker its own.
+ */
+export function drawStarFlame(
+  g: CanvasRenderingContext2D,
+  cx: number, cy: number, radiusPx: number,
+  cls: SpectralClass, state: FlameState, beat: number, seed: number,
+) {
+  const [outer, mid, core] = FLAME_COLORS[cls];
+  const flick = (k: number) => hash01(seed + beat * 7919, k) - 0.5;
+  g.save();
+  g.globalAlpha = Math.max(0, Math.min(1, state.opacity));
+  if (state.fill > 0.5) {
+    // Finished: a soft disc of the star's colour filling the circle
+    const rr = radiusPx * Math.max(0.3, state.size);
+    const grd = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+    grd.addColorStop(0, hexAlpha(core, 0.9));
+    grd.addColorStop(0.5, hexAlpha(mid, 0.7));
+    grd.addColorStop(1, hexAlpha(outer, 0));
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill();
+    g.restore();
+    return;
+  }
+  const H = radiusPx * 1.75 * state.size * (1 + flick(1) * 0.12);
+  const W = radiusPx * 0.95 * state.size * (1 + flick(2) * 0.08);
+  const sway = flick(3) * 0.28;
+  const a = Math.min(1, state.bright);
+
+  // Soft glow (additive), bigger and stronger during the pop flare
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  const glowR = radiusPx * (0.9 + 0.9 * state.size) * (0.8 + 0.4 * state.bright);
+  const grd = g.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+  grd.addColorStop(0, hexAlpha(outer, 0.32 * state.bright));
+  grd.addColorStop(1, hexAlpha(outer, 0));
+  g.fillStyle = grd;
+  g.beginPath(); g.arc(cx, cy, glowR, 0, Math.PI * 2); g.fill();
+  g.restore();
+
+  // Outer → mid → core, each smaller and sitting lower
+  const layers: [string, number, number, number][] = [
+    [outer, 1, 1, 0],
+    [mid, 0.68, 0.72, 0.08],
+    [core, 0.38, 0.44, 0.17],
+  ];
+  layers.forEach(([color, ws, hs, drop], i) => {
+    g.beginPath();
+    flamePath(g, cx, cy + drop * H, W * ws, H * hs, sway * (1 - i * 0.25) + flick(10 + i) * 0.06);
+    g.fillStyle = hexAlpha(color, a * (0.75 + 0.25 * i / 2));
+    g.fill();
+  });
+  g.restore();
+}

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   output: 'export',
   basePath: '',
   images: {
@@ -10,14 +11,6 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   // Disable the distDir option if it's set
   distDir: 'out',
-  // Configure ESLint to run but not fail the build
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  // Ignore TypeScript errors during build
-  typescript: {
-    ignoreBuildErrors: true,
-  },
 };
 
 export default nextConfig;

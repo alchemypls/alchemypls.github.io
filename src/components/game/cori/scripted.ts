@@ -1,0 +1,314 @@
+/**
+ * C.O-R.I's scripted voice: hand-written lines for every event, with
+ * variants, one-time tutorial lines (remembered across visits), cooldowns so
+ * routine events aren't narrated every time, and directions toward the next
+ * constellation.
+ *
+ * Personality: a field research AI — warm, curious, precise about the
+ * science, a little dry. Talks to the player as a partner on the survey.
+ */
+
+import { SIGHT_FACTS } from "./sights";
+import { CONSTELLATION_FACTS } from "./constellations";
+import { StarInfo, describeStar } from "./starInfo";
+import { CoriAnswer, CoriContext, CoriEvent, CoriEventType, CoriLine, CoriProvider } from "./types";
+import { loadJson, saveJson } from "../io";
+
+// ─── Memory (across visits) ──────────────────────────────────────────────────
+
+const MEMORY_KEY = "cori-memory";
+
+export interface CoriMemory {
+  /** Sessions started. */
+  sessions: number;
+  /** One-time lines already said. */
+  once: string[];
+  /** Times each sight has been remarked on. */
+  sights: Record<string, number>;
+  /** Game ids of stars inspected, in order. */
+  stars: (string | number)[];
+}
+
+export function loadMemory(): CoriMemory {
+  const m = (loadJson(MEMORY_KEY) ?? {}) as Partial<CoriMemory>;
+  return { sessions: m.sessions ?? 0, once: m.once ?? [], sights: m.sights ?? {}, stars: m.stars ?? [] };
+}
+
+export function saveMemory(m: CoriMemory) {
+  saveJson(MEMORY_KEY, m);
+}
+
+// ─── Lines ───────────────────────────────────────────────────────────────────
+
+type Variant = (e: CoriEvent, c: CoriContext) => string;
+
+const pick = <T,>(xs: T[], avoid: (x: T, i: number) => boolean): [T, number] => {
+  const ok = xs.map((x, i) => [x, i] as [T, number]).filter(([x, i]) => !avoid(x, i));
+  const pool = ok.length ? ok : xs.map((x, i) => [x, i] as [T, number]);
+  return pool[Math.floor(Math.random() * pool.length)];
+};
+
+const starName = (e: { star: { name?: string; constellationName: string } }) =>
+  e.star.name ?? `this star in ${e.star.constellationName}`;
+
+const TUTORIAL = {
+  hello: "C.O-R.I online — Celestial Operations Research and Information. Call me Cori. I'll ride along on the butterfly.",
+  controls: "Fly with WASD. When a star's in reach, hold click or Space and I'll carry the silk to it.",
+  near: "That one's in reach. Hold click or Space — I'll take the silk over.",
+  latched: "Anchored. Now loop the silk round the other stars of {const}. Each loop ties a knot.",
+  knot: "Knot tied! Tie every star in {const} and the whole figure lights up.",
+  miss: "Too far — I can only latch when we're close. Get nearer and try again.",
+  complete: "{const} complete! Finished stars stay lit — swing round them and let go to slingshot.",
+  ask: "Press C any time and I'll point you toward the next constellation.",
+};
+
+const LINES: Partial<Record<CoriEventType, Variant[]>> = {
+  session_start: [
+    () => "Back on survey. Systems nominal.",
+    () => "Good to be flying again.",
+    (_, c) => c.done.length ? `Picking up where we left off — ${c.done.length} of ${c.total} constellations charted.` : "Ready when you are.",
+  ],
+  near_star: [
+    (e) => e.type === "near_star" && e.star.name ? `${e.star.name}, in reach.` : "Star in reach.",
+    () => "In range.",
+    () => "We can latch on from here.",
+  ],
+  latched: [
+    (e) => e.type === "latched" ? `Anchored on ${starName(e)}.` : "Anchored.",
+    (e) => e.type === "latched" ? `${e.star.constellationName}. Let's tie it.` : "Let's tie it.",
+    () => "Silk's fast. Loop the others.",
+  ],
+  missed: [
+    () => "Missed — further than it looked.",
+    () => "Couldn't reach it. Closer next time.",
+    () => "Not quite.",
+  ],
+  dropped: [
+    () => "Lost the thread. We'll pick it up again.",
+    () => "Silk's back. No harm done.",
+  ],
+  knot: [
+    (e) => e.type === "knot" ? `${e.tied} of ${e.total}.` : "Knot.",
+    (e) => e.type === "knot" ? `Knot on ${starName(e)} — ${e.total - e.tied} to go.` : "Knot tied.",
+    (e) => e.type === "knot" && e.total - e.tied === 1 ? "One more!" : "Tied.",
+  ],
+  constellation_complete: [
+    (e) => e.type === "constellation_complete" ? `${e.name} charted. ${e.done} of ${e.total}.` : "Charted.",
+    (e) => e.type === "constellation_complete" ? `Beautiful. ${e.name}'s on the map.` : "Beautiful.",
+    (e) => e.type === "constellation_complete" ? `That's ${e.name}. ${e.total - e.done} left in the autumn sky.` : "Done.",
+  ],
+  chain_fired: [
+    () => "Here we go!",
+    () => "Yahoooo!",
+    () => "Hold on to something!",
+    () => "Light it up!",
+    () => "Here it goes — watch this!",
+    () => "Wheeeee!",
+  ],
+  all_complete: [
+    () => "That's every constellation in the autumn sky. Survey complete — it's been a pleasure, partner.",
+  ],
+  slingshot: [
+    () => "Wheee— ahem. Slingshot logged.",
+    () => "Nice throw.",
+    () => "Gravity assist, butterfly-style.",
+  ],
+  chatter: [
+    () => "Every star out here is a sun. Some of these have planets we'll never name.",
+    () => "Light from the faintest stars here set out before the pyramids were built.",
+    () => "Autumn's the season to look away from the Milky Way — out into deep space.",
+    () => "I log everything we pass. Survey habits.",
+    () => "Fun fact: the moth thinks it's leading. I let it.",
+    () => "Quiet out here. I like it.",
+    () => "The colour of a star tells you its temperature. Blue's hottest, red's coolest.",
+    () => "Most of the stars you can see are within a thousand light-years. The sky's a neighbourhood.",
+  ],
+};
+
+/** Minimum seconds between two lines for the same event type (0 = always). */
+const COOLDOWN: Partial<Record<CoriEventType, number>> = {
+  near_star: 40, latched: 12, missed: 15, dropped: 20, knot: 6, slingshot: 25, chatter: 60, idle: 25,
+};
+/** Chance a routine event gets a line at all, once its tutorial line is done. */
+const CHANCE: Partial<Record<CoriEventType, number>> = {
+  near_star: 0.35, latched: 0.6, missed: 0.6, dropped: 0.5, knot: 0.55, slingshot: 0.5,
+};
+const PRIORITY: Record<CoriEventType, number> = {
+  chain_fired: 4, session_start: 3, inspect: 3, near_star: 1, latched: 2, missed: 2, dropped: 1, knot: 1,
+  constellation_complete: 3, all_complete: 3, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0,
+};
+
+function fill(text: string, c: CoriContext, e: CoriEvent): string {
+  const constName =
+    (e.type === "latched" || e.type === "knot" || e.type === "near_star") ? e.star.constellationName
+    : e.type === "constellation_complete" ? e.name
+    : c.tying?.name ?? "";
+  return text.replace(/\{const\}/g, constName);
+}
+
+/** The hand-written C.O-R.I. */
+export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvider & { memory: CoriMemory } {
+  const lastAt = new Map<CoriEventType, number>();
+  const lastVariant = new Map<CoriEventType, number>();
+
+  const once = (key: string) => {
+    if (memory.once.includes(key)) return false;
+    memory.once.push(key);
+    saveMemory(memory);
+    return true;
+  };
+  const cooled = (t: CoriEventType, now: number) => now - (lastAt.get(t) ?? -Infinity) >= (COOLDOWN[t] ?? 0);
+
+  function line(id: string, text: string, priority: number, extra: Partial<CoriLine> = {}): CoriLine {
+    return { id, text, priority, ...extra };
+  }
+
+  /** Directions to the next constellation, pointing the way. */
+  function heading(c: CoriContext, id: string): CoriLine | null {
+    const n = c.next;
+    if (!n) return null;
+    const close = n.distance < 40;
+    const text = close
+      ? `${n.name} is right here — ${n.direction}.`
+      : pick([
+        `${n.name} is ${n.direction} of us. I've marked it.`,
+        `Try ${n.name} — ${n.direction}. Follow my arrow.`,
+        `Next up: ${n.name}, ${n.direction}.`,
+      ], () => false)[0];
+    return line(id, text, PRIORITY.ask, { point: n.at, mood: "curious", hold: 3.5 });
+  }
+
+  /** Asked while tying: how it's going, where the next star is, and something about the constellation. */
+  const factIndex = new Map<string, number>();
+  function aboutTying(c: CoriContext): CoriLine[] {
+    const t = c.tying!;
+    if (t.firing) return [line("ask:firing", "Hang on — it's going off!", 3, { hold: 1.5, mood: "happy" })];
+    const left = t.total - t.tied;
+    const status = t.next?.home
+      ? `${t.name}: ${t.tied} of ${t.total} tied. Last one's the star we started on — loop the silk back round it.`
+      : t.next
+      ? `${t.name}: ${t.tied} of ${t.total} tied. ` + (t.next.name
+        ? `${left === 1 ? "Last one is" : "Next is"} ${t.next.name}, ${t.next.direction}.`
+        : `${left === 1 ? "Last star is" : "Next star is"} ${t.next.direction}.`)
+      : `${t.name}: all ${t.total} tied. Bring the silk back round to set it off!`;
+    const out = [line(`ask:tying:${t.constellation}:${t.tied}`, status, 3, { point: t.next?.at, mood: "curious", hold: 3 })];
+    const facts = CONSTELLATION_FACTS[t.constellation];
+    if (facts?.length) {
+      const k = factIndex.get(t.constellation) ?? 0;
+      factIndex.set(t.constellation, k + 1);
+      out.push(line(`fact:${t.constellation}:${k % facts.length}`, facts[k % facts.length], 3,
+        { point: t.next?.at, mood: "curious" }));
+    }
+    return out;
+  }
+
+  /** The star readout: what it is, how far and how big, and something worth knowing. */
+  function readout(info: StarInfo, key: string | number, scanning: boolean): CoriLine[] {
+    const d = describeStar(info);
+    const out = [line(`star:${key}:id`, `${scanning ? "Scan complete — " : ""}${d.identity}`, 3, { mood: "curious", hold: 3 })];
+    if (d.scale) out.push(line(`star:${key}:scale`, d.scale, 3, { mood: "curious", hold: 3.2 }));
+    if (d.fact) out.push(line(`star:${key}:fact`, d.fact, 3, { mood: "curious" }));
+    return out;
+  }
+
+  function variant(e: CoriEvent, c: CoriContext): CoriLine | null {
+    const vs = LINES[e.type];
+    if (!vs?.length) return null;
+    const [v, i] = pick(vs, (_, k) => k === lastVariant.get(e.type) || c.recent.includes(`${e.type}:${k}`));
+    lastVariant.set(e.type, i);
+    return line(`${e.type}:${i}`, fill(v(e, c), c, e), PRIORITY[e.type],
+      { mood: e.type === "constellation_complete" || e.type === "all_complete" ? "happy" : "neutral" });
+  }
+
+  const provider = {
+    memory,
+    respond(e: CoriEvent, c: CoriContext): CoriAnswer {
+      const now = c.time;
+      const result = <T extends CoriAnswer>(l: T): T => { if (l) lastAt.set(e.type, now); return l; };
+
+      switch (e.type) {
+        case "session_start": {
+          if (once("tut:hello")) {
+            return result([
+              line("tut:hello", TUTORIAL.hello, 3, { hold: 3.5, mood: "happy" }),
+              line("tut:controls", TUTORIAL.controls, 3, { hold: 4 }),
+            ]);
+          }
+          return result(variant(e, c));
+        }
+        case "near_star":
+          if (once("tut:near")) return result(line("tut:near", TUTORIAL.near, 3, { point: undefined }));
+          break;
+        case "latched":
+          if (e.finished) {
+            if (once("tut:sling")) return result(line("tut:sling", "This one's already charted — wrap round it and let go to slingshot.", 3));
+            if (!cooled("latched", now) || Math.random() > 0.4) return null;
+            return result(line(`sling:${Math.floor(Math.random() * 3)}`,
+              pick(["Wind it up…", "Slingshot ready when you are.", "Round and round — then let go."], () => false)[0], 1));
+          }
+          if (once("tut:latched")) return result(line("tut:latched", fill(TUTORIAL.latched, c, e), 3));
+          break;
+        case "knot":
+          if (once("tut:knot")) return result(line("tut:knot", fill(TUTORIAL.knot, c, e), 3));
+          // The last knot before a chain always gets a word
+          if (e.total - e.tied === 1) return result(line("knot:last", "One more and it fires!", 2, { mood: "happy" }));
+          break;
+        case "missed":
+          if (once("tut:miss")) return result(line("tut:miss", TUTORIAL.miss, 3));
+          break;
+        case "constellation_complete": {
+          if (e.done === e.total) return null; // all_complete says it
+          if (once("tut:complete")) return result(line("tut:complete", fill(TUTORIAL.complete, c, e), 3, { hold: 4, mood: "happy" }));
+          return result(variant(e, c));
+        }
+        case "all_complete":
+          return result(variant(e, c));
+        case "chain_fired": {
+          const v = variant(e, c);
+          return result(v && { ...v, hold: 1.2, mood: "happy" });
+        }
+        case "idle": {
+          if (!cooled("idle", now)) return null;
+          if (once("tut:ask")) return result(line("tut:ask", TUTORIAL.ask, 2));
+          return result(heading(c, "idle:heading"));
+        }
+        case "inspect": {
+          const out = readout(e.info, e.star.gameId, true);
+          if (once("tut:sling")) out.push(line("tut:sling", "Wrap round it and let go to slingshot — or ask me again with C.", 3));
+          return result(out);
+        }
+        case "ask": {
+          if (c.slinging) {
+            // On a charted star: read it out again, then where to go next
+            const out: CoriLine[] = c.slinging.info
+              ? readout(c.slinging.info, c.slinging.star.gameId, false)
+              : [line(`ask:sling:${c.slinging.constellation}`, `${c.slinging.name}'s already charted. Wrap round this star and let go to slingshot.`, 3, { hold: 3 })];
+            const h = heading(c, "ask:heading");
+            if (h) out.push(h);
+            return result(out);
+          }
+          if (c.tying) return result(aboutTying(c));
+          const h = heading(c, "ask:heading");
+          return result(h ?? line("ask:done", "Nothing left to chart — the autumn sky's all ours.", 3, { mood: "happy" }));
+        }
+        case "sight": {
+          const facts = SIGHT_FACTS[e.sight.id];
+          if (!facts?.length) return null;
+          const k = e.visits % facts.length;
+          memory.sights[e.sight.id] = e.visits + 1;
+          saveMemory(memory);
+          return result(line(`sight:${e.sight.id}:${k}`, facts[k], PRIORITY.sight,
+            { point: e.sight.at, mood: "curious", hold: Math.min(8, 3 + facts[k].length * 0.03) }));
+        }
+        case "chatter":
+          if (!cooled("chatter", now)) return null;
+          return result(variant(e, c));
+      }
+
+      // Routine events: after their tutorial, sometimes — and not too often
+      if (!cooled(e.type, now) || Math.random() > (CHANCE[e.type] ?? 1)) return null;
+      return result(variant(e, c));
+    },
+  };
+  return provider;
+}

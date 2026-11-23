@@ -1,0 +1,398 @@
+/**
+ * Origami luna moth — geometry, flight animation, and a Canvas 2D renderer.
+ *
+ * The moth is a handful of flat paper facets in 3D (x = forward, y = left,
+ * z = up, in units of ~half a wingspan). Wings hinge at the body; each facet
+ * is flat-shaded against a fixed light, so as the wings beat their facets
+ * brighten and darken like folded paper catching the light. Seen top-down, a
+ * wingbeat reads as the wings narrowing/widening plus that shading shift.
+ *
+ * Motion is smooth and dreamlike: slow beats (downstroke a touch quicker than
+ * the upstroke), hindwings trailing the forewings, glides with wings held in
+ * a shallow V when coasting, a gentle bob, banking into turns, and tails /
+ * antennae that lag behind. The same geometry + pose can drive a Three.js
+ * mesh in the game.
+ */
+
+import { rgbaK } from "./util";
+
+export type V3 = [number, number, number];
+export type V2 = [number, number];
+
+// ─── Geometry (left side; the right side mirrors y) ───────────────────────────
+//
+// Modelled on a folded-paper luna moth: two-tone paper (a strong front colour,
+// the pale reverse showing wherever the paper folds back), broad forewings
+// with a straight leading edge and a folded-back tip flap, hindwings sweeping
+// down into long S-curved tails with pale tips, a narrow ridged thorax over a
+// pale segmented abdomen, and small leaf-shaped antennae.
+
+type Side = "front" | "back"; // which face of the paper shows
+
+/** Forewing in its own plane (x, y), hinged along y = FORE_HINGE_Y. */
+const FORE_HINGE_Y = 0.05;
+const FORE: Record<string, V2> = {
+  rootF: [0.12, 0.05],
+  lead: [0.17, 0.48],     // straight leading edge…
+  apex: [0.31, 1.05],     // …out to a sharp tip, swept forward
+  flapIn: [0.07, 0.84],   // tip flap folded back (reverse shows)
+  flapOut: [-0.01, 1.0],
+  outer: [-0.11, 0.9],
+  trail: [-0.19, 0.48],
+  rootB: [-0.05, 0.05],
+  fold: [0.0, 0.42],      // the big diagonal crease meets here
+};
+const FORE_FACETS: [string[], Side][] = [
+  [["rootF", "lead", "fold"], "front"],
+  [["lead", "apex", "flapIn", "fold"], "front"],
+  [["apex", "flapOut", "flapIn"], "back"],
+  [["flapIn", "flapOut", "outer"], "front"],
+  [["fold", "flapIn", "outer", "trail"], "front"],
+  [["trail", "rootB", "fold"], "front"],
+  [["rootB", "rootF", "fold"], "front"],
+];
+
+/** Hindwing, hinged along y = HIND_HINGE_Y; its tail is built in `buildFacets`. */
+const HIND_HINGE_Y = 0.05;
+const HIND: Record<string, V2> = {
+  rootF: [-0.04, 0.05],
+  out1: [-0.1, 0.52],
+  out2: [-0.31, 0.63],
+  tailA: [-0.47, 0.56],
+  tailIn: [-0.45, 0.3],
+  rootB: [-0.2, 0.06],
+  fold: [-0.22, 0.33],
+};
+const HIND_FACETS: [string[], Side][] = [
+  [["rootF", "out1", "fold"], "front"],
+  [["out1", "out2", "fold"], "front"],
+  [["out2", "tailA", "tailIn", "fold"], "front"],
+  [["tailIn", "rootB", "fold"], "front"],
+  [["rootB", "rootF", "fold"], "front"],
+];
+
+/** Thorax: a narrow folded ridge (front colour). */
+const THORAX: Record<string, V3> = {
+  head: [0.27, 0, 0.03],
+  ridgeF: [0.13, 0, 0.1],
+  ridgeB: [-0.08, 0, 0.08],
+  side1: [0.1, 0.05, 0],
+  side2: [-0.08, 0.05, 0],
+};
+const THORAX_FACETS: string[][] = [["head", "ridgeF", "side1"], ["ridgeF", "ridgeB", "side2", "side1"]];
+
+/** Hindwing inner edge: a slim strip where the pale reverse folds over. */
+const HIND_STRIP: V2[] = [[-0.45, 0.3], [-0.47, 0.24], [-0.23, 0.02], [-0.2, 0.06]];
+
+/** Abdomen: one long pale tapered fold, creased down the middle (left half). */
+const ABDOMEN_HALF: V3[] = [[-0.05, 0, 0.07], [-0.17, 0.055, 0.03], [-0.45, 0, 0.05]];
+
+// ─── Paper ────────────────────────────────────────────────────────────────────
+
+export interface MothPaper {
+  name: string;
+  front: V3;
+  back: V3;
+  crease: string;
+}
+
+export const MOTH_PAPERS: Record<string, MothPaper> = {
+  raspberry: { name: "raspberry", front: [158, 52, 82], back: [242, 214, 206], crease: "rgba(70,18,34,0.45)" },
+  luna: { name: "luna green", front: [118, 182, 142], back: [234, 242, 222], crease: "rgba(36,70,50,0.45)" },
+  indigo: { name: "indigo", front: [56, 76, 138], back: [226, 228, 240], crease: "rgba(20,26,60,0.45)" },
+  gold: { name: "gold", front: [204, 150, 58], back: [248, 236, 206], crease: "rgba(90,60,16,0.45)" },
+};
+
+const LIGHT: V3 = norm([-0.35, 0.45, 0.82]); // from upper-left, high
+/** How much height (z) lifts a point up the screen — a gentle oblique view. */
+const VIEW_TILT = 0.55;
+
+function norm(v: V3): V3 {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+}
+
+// ─── Animation ────────────────────────────────────────────────────────────────
+
+export interface MothAnimator {
+  /** Wingbeat phase (cycles). */
+  phase: number;
+  /** 0 = gliding … 0.5 = cruising … 1 = thruster; eased for a dreamy response. */
+  effort: number;
+  /** Facing (world radians), eased toward the direction of travel. */
+  heading: number;
+  /** Smoothed turn rate (rad/s) and bank angle. */
+  turnRate: number;
+  bank: number;
+  /** Tail / antenna lag behind turns. */
+  sway: number;
+  /** 0 = flying … 1 = perched, slowly opening and closing its wings. */
+  perch: number;
+  time: number;
+}
+
+export function createMothAnimator(heading = Math.PI / 2): MothAnimator {
+  return { phase: 0, effort: 0, heading, turnRate: 0, bank: 0, sway: 0, perch: 0, time: 0 };
+}
+
+export interface MothFlightInput {
+  vx: number;
+  vy: number;
+  /** Pressing a direction. */
+  thrusting: boolean;
+  /** Thruster (Shift) active. */
+  boosting: boolean;
+  /** 0–1 how fast relative to top speed. */
+  speed01: number;
+  /** Resting on something: wings slowly open and close instead of beating. */
+  perched?: boolean;
+  /** Face this way (world radians) instead of the direction of travel. */
+  face?: number;
+}
+
+export interface MothTuning {
+  /** Multiplies wingbeat frequency. */
+  beatRate: number;
+  /** 0 = always beating … 1 = glides fully when coasting. */
+  glide: number;
+}
+
+export const DEFAULT_MOTH_TUNING: MothTuning = { beatRate: 1, glide: 1 };
+
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const ease = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
+
+export function stepMothAnimator(
+  m: MothAnimator, dt: number, input: MothFlightInput, tune: MothTuning = DEFAULT_MOTH_TUNING,
+) {
+  m.time += dt;
+
+  // Effort: glide when coasting, cruise when thrusting, strong on the thruster
+  const target = input.boosting ? 1 : input.thrusting ? 0.5 : 0.5 * (1 - tune.glide) + 0.12 * input.speed01;
+  m.effort += (target - m.effort) * ease(dt, 0.6);
+
+  // Perched: ease into a slow open-and-close (basking) instead of beating
+  m.perch += ((input.perched ? 1 : 0) - m.perch) * ease(dt, 0.35);
+
+  // Wingbeat: slow and graceful — about 0.45 Hz gliding, 0.8 cruising, 1.3 boosting
+  const hz = (0.45 + 0.85 * m.effort) * tune.beatRate * (1 - m.perch) + 0.3 * m.perch;
+  m.phase += hz * dt;
+
+  // Heading eases toward travel (no snapping), or toward `face` if given
+  const sp = Math.hypot(input.vx, input.vy);
+  if (input.face !== undefined || sp > 0.3) {
+    const want = input.face ?? Math.atan2(input.vy, input.vx);
+    const d = wrapPi(want - m.heading);
+    const turn = d * ease(dt, 0.28);
+    m.heading = wrapPi(m.heading + turn);
+    m.turnRate += (turn / Math.max(dt, 1e-4) - m.turnRate) * ease(dt, 0.15);
+  } else {
+    m.turnRate += (0 - m.turnRate) * ease(dt, 0.3);
+  }
+
+  // Bank into turns (left turn → left wing down), tails / antennae lag
+  const bankTarget = Math.max(-0.65, Math.min(0.65, -m.turnRate * 0.22));
+  m.bank += (bankTarget - m.bank) * ease(dt, 0.25);
+  m.sway += (-m.turnRate * 0.35 - m.sway) * ease(dt, 0.45);
+}
+
+/** Wing angle (radians, + = up) for a beat phase: quick down, slower up. */
+function wingAngle(phase: number, effort: number): number {
+  const p = phase + 0.11 * Math.sin(2 * Math.PI * phase); // asymmetric stroke
+  const amp = 0.2 + 0.85 * effort;
+  const mid = 0.38 - 0.3 * effort; // glide holds a shallow V
+  return mid + amp * Math.cos(2 * Math.PI * p);
+}
+
+export interface MothPose {
+  heading: number;
+  bank: number;
+  fore: number;
+  hind: number;
+  /** Vertical bob (0 ± small) — read as a slight scale change from above. */
+  bob: number;
+  /** Tail angle (rad, in-plane) and lift (z). */
+  tailSway: number;
+  tailLift: number;
+  antenna: number;
+}
+
+/** Perched: wings ease from near-flat up to nearly closed above the back. */
+function perchAngle(phase: number): number {
+  return 0.75 + 0.6 * Math.cos(2 * Math.PI * phase);
+}
+
+export function mothPose(m: MothAnimator): MothPose {
+  const k = m.perch;
+  const fore = wingAngle(m.phase, m.effort) * (1 - k) + perchAngle(m.phase) * k;
+  const hind = (wingAngle(m.phase - 0.12, m.effort) * 0.85) * (1 - k) + perchAngle(m.phase - 0.04) * 0.95 * k;
+  const amp = (0.2 + 0.85 * m.effort) * (1 - k);
+  return {
+    heading: m.heading,
+    bank: m.bank,
+    fore,
+    hind,
+    bob: 0.035 * amp * Math.sin(2 * Math.PI * (m.phase + 0.25)),
+    tailSway: m.sway + 0.07 * Math.sin(m.time * 1.3),
+    tailLift: 0.06 * Math.sin(2 * Math.PI * (m.phase - 0.3)),
+    antenna: m.sway * 0.6 + 0.05 * Math.sin(m.time * 1.7 + 1),
+  };
+}
+
+// ─── Rendering (Canvas 2D, tiny 3D projection) ────────────────────────────────
+
+interface Facet {
+  pts: V3[];
+  side: Side;
+  crease: boolean;
+}
+
+/** A wing point → 3D: rotate the wing plane about its hinge by `angle`. */
+export function hinge(p: V2, hingeY: number, angle: number, side: 1 | -1): V3 {
+  const r = p[1] - hingeY;
+  return [p[0], side * (hingeY + r * Math.cos(angle)), r * Math.sin(angle)];
+}
+
+export function rotY(p: V3, bank: number): V3 {
+  // Roll about the body (x) axis
+  const c = Math.cos(bank), s = Math.sin(bank);
+  return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+}
+
+/** Brightness 0.4–1.1 for a facet from its normal against the light. */
+export function lightness(a: V3, b: V3, c: V3): number {
+  const u: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  let n = norm([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
+  if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+  return 0.42 + 0.68 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+}
+
+function buildFacets(pose: MothPose): Facet[] {
+  const out: Facet[] = [];
+  for (const side of [1, -1] as const) {
+    // Hindwing (under the forewing)
+    const H = (k: string) => hinge(HIND[k], HIND_HINGE_Y, pose.hind, side);
+    for (const [keys, face] of HIND_FACETS) out.push({ pts: keys.map(H), side: face, crease: true });
+    out.push({
+      pts: HIND_STRIP.map((q) => { const v = hinge(q, HIND_HINGE_Y, pose.hind, side); return [v[0], v[1], v[2] + 0.002] as V3; }),
+      side: "back", crease: true,
+    });
+
+    // Tail: sweeps back from the hindwing's lower edge in an S-curve, then
+    // curls in to a pale tip; sways behind turns and lifts with the beat
+    const a1 = H("tailA"), a2 = H("tailIn");
+    const cx = (a1[0] + a2[0]) / 2, cy = (a1[1] + a2[1]) / 2, cz = (a1[2] + a2[2]) / 2;
+    const ang = pose.tailSway;
+    const P = (dx: number, dy: number, lift: number): V3 => {
+      const x = dx * Math.cos(ang) - side * dy * Math.sin(ang);
+      const y = dx * Math.sin(ang) + side * dy * Math.cos(ang);
+      return [cx + x, cy + y, cz + pose.tailLift * lift];
+    };
+    const m1 = P(-0.24, 0.07, 0.4), m2 = P(-0.22, -0.04, 0.4);   // swing outward…
+    const n1 = P(-0.44, 0.02, 0.75), n2 = P(-0.42, -0.07, 0.75);
+    const tip = P(-0.56, -0.1, 1);                               // …then curl in
+    out.push({ pts: [a1, m1, m2, a2], side: "front", crease: true });
+    out.push({ pts: [m1, n1, n2, m2], side: "front", crease: true });
+    out.push({ pts: [n1, tip, n2], side: "back", crease: true });
+
+    // Forewing (over the hindwing)
+    const F = (k: string): V3 => {
+      const q = hinge(FORE[k], FORE_HINGE_Y, pose.fore, side);
+      return [q[0], q[1], q[2] + 0.012];
+    };
+    for (const [keys, face] of FORE_FACETS) out.push({ pts: keys.map(F), side: face, crease: true });
+  }
+
+  // Body on top: the long pale abdomen, then the ridged thorax
+  for (const side of [1, -1] as const) {
+    out.push({ pts: ABDOMEN_HALF.map(([x, y, z]): V3 => [x, y * side, z + 0.03]), side: "back", crease: true });
+  }
+  for (const side of [1, -1] as const) {
+    const T = (k: string): V3 => [THORAX[k][0], THORAX[k][1] * side, THORAX[k][2] + 0.05];
+    for (const keys of THORAX_FACETS) out.push({ pts: keys.map(T), side: "front", crease: true });
+  }
+  return out;
+}
+
+/**
+ * Moth-local 3D → screen px (and depth), shared by the moth styles: bank
+ * about the body, turn to the heading, then a gentle oblique tilt so lifted
+ * wings rise up the screen. `units` = half-span in model units → `span` px.
+ */
+export function mothProjector(sx: number, sy: number, span: number, pose: MothPose, units: number) {
+  const S = (span / units) * (1 + pose.bob * 2.5); // closer to the camera on the upstroke
+  const ch = Math.cos(pose.heading), sh = Math.sin(pose.heading);
+  const toScreen = (p: V3): [number, number, number] => {
+    const q = rotY(p, pose.bank);
+    const wx = q[0] * ch - q[1] * sh;
+    const wy = q[0] * sh + q[1] * ch;
+    return [sx + wx * S, sy - wy * S - q[2] * S * VIEW_TILT, q[2]];
+  };
+  return { S, toScreen };
+}
+
+const rgb = (c: V3, k: number) => rgbaK(c, k);
+
+/**
+ * Draw the moth centred at (sx, sy) screen px, `span` px wingtip to wingtip.
+ * Heading is in world radians (y up); the canvas y axis points down.
+ */
+export function drawOrigamiMoth(
+  ctx: CanvasRenderingContext2D, sx: number, sy: number, span: number, pose: MothPose,
+  paper: MothPaper = MOTH_PAPERS.raspberry,
+) {
+  const { S, toScreen } = mothProjector(sx, sy, span, pose, 2.1);
+
+  const facets = buildFacets(pose).map((f) => {
+    const pts = f.pts.map(toScreen);
+    const depth = pts.reduce((a, p) => a + p[2], 0) / pts.length;
+    const k = lightness(rotY(f.pts[0], pose.bank), rotY(f.pts[1], pose.bank), rotY(f.pts[2], pose.bank));
+    return { pts, depth, k, color: f.side === "front" ? paper.front : paper.back, crease: f.crease };
+  });
+  facets.sort((a, b) => a.depth - b.depth); // back to front
+
+  ctx.save();
+  ctx.lineJoin = "round";
+  for (const f of facets) {
+    ctx.beginPath();
+    f.pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    // Satin sheen: each plane brightens toward the light, darkens away from it
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of f.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const grd = ctx.createLinearGradient(x0, y0, x1, y1);
+    grd.addColorStop(0, rgb(f.color, f.k * 1.14));
+    grd.addColorStop(1, rgb(f.color, f.k * 0.84));
+    ctx.fillStyle = grd;
+    ctx.fill();
+    if (f.crease) {
+      ctx.strokeStyle = paper.crease;
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+  }
+
+  // Leaf-shaped pale antennae, lagging behind turns
+  for (const side of [1, -1] as const) {
+    const a = 0.5 + pose.antenna * side * 0.5;
+    const L = 0.2, W = 0.055;
+    const base = toScreen([0.27, 0.015 * side, 0.08]);
+    const tip = toScreen([0.27 + Math.cos(a) * L, side * (0.015 + Math.sin(a) * L), 0.1]);
+    const mx = (base[0] + tip[0]) / 2, my = (base[1] + tip[1]) / 2;
+    const dx = tip[0] - base[0], dy = tip[1] - base[1], dl = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / dl) * W * S, ny = (dx / dl) * W * S;
+    ctx.beginPath();
+    ctx.moveTo(base[0], base[1]);
+    ctx.quadraticCurveTo(mx + nx, my + ny, tip[0], tip[1]);
+    ctx.quadraticCurveTo(mx - nx, my - ny, base[0], base[1]);
+    ctx.fillStyle = rgb(paper.back, 1.04);
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = paper.crease;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(base[0], base[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+  }
+  ctx.restore();
+}

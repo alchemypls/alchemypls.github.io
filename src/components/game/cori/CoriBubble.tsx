@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { TYPE_RATE } from "./director";
+import { coriAnchor, useCoriStore } from "./store";
+import type { CoriMood } from "./types";
+
+/**
+ * C.O-R.I's speech bubble: rides beside the butterfly, types its line out,
+ * and — when the line points at something — shows a marker on it, or an arrow
+ * at the screen edge if it's off screen.
+ *
+ * Position is driven by its own animation loop from `coriAnchor` (written by
+ * the game each frame), so following the butterfly costs no React renders.
+ */
+
+const MOOD_ACCENT: Record<CoriMood, string> = {
+  neutral: "#67e8f9", // cyan-300
+  happy: "#6ee7b7",   // emerald-300
+  curious: "#c4b5fd", // violet-300
+  alert: "#fcd34d",   // amber-300
+};
+
+/** Bubble sits this far (px) up-and-beside the butterfly. */
+const OFFSET = 26;
+/** Keep the bubble / arrow this far from the screen edges. */
+const MARGIN = 14;
+const ARROW_INSET = 34;
+
+export default function CoriBubble() {
+  const line = useCoriStore((s) => s.line);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
+  const arrowRef = useRef<HTMLDivElement>(null);
+  const [typed, setTyped] = useState(0);
+
+  // Typewriter
+  useEffect(() => {
+    setTyped(0);
+    if (!line) return;
+    const start = performance.now();
+    const id = window.setInterval(() => {
+      const n = Math.min(line.text.length, Math.floor(((performance.now() - start) / 1000) * TYPE_RATE));
+      setTyped(n);
+      if (n >= line.text.length) window.clearInterval(id);
+    }, 1000 / 60);
+    return () => window.clearInterval(id);
+  }, [line]);
+
+  // Follow the butterfly; place the pointer
+  useEffect(() => {
+    let raf = 0;
+    const pos = { x: NaN, y: NaN, side: 1 };
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const a = coriAnchor;
+      const box = boxRef.current;
+      if (box && a.live) {
+        const bw = box.offsetWidth, bh = box.offsetHeight;
+        // Prefer up-right of the butterfly; flip left near the right edge
+        if (a.x + OFFSET + bw > a.w - MARGIN) pos.side = -1;
+        else if (a.x - OFFSET - bw < MARGIN) pos.side = 1;
+        let tx = pos.side > 0 ? a.x + OFFSET : a.x - OFFSET - bw;
+        let ty = a.y - OFFSET - bh;
+        if (ty < MARGIN) ty = a.y + OFFSET; // no room above: go below
+        tx = Math.max(MARGIN, Math.min(a.w - MARGIN - bw, tx));
+        ty = Math.max(MARGIN, Math.min(a.h - MARGIN - bh, ty));
+        if (Number.isNaN(pos.x)) { pos.x = tx; pos.y = ty; }
+        pos.x += (tx - pos.x) * 0.18;
+        pos.y += (ty - pos.y) * 0.18;
+        box.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`;
+        box.dataset.side = pos.side > 0 ? "right" : "left";
+      }
+
+      // Pointer: a ring on the target if it's on screen, else an edge arrow toward it
+      const mark = markRef.current, arrow = arrowRef.current;
+      const p = a.live ? a.point : null;
+      const inside = p && p.x > ARROW_INSET && p.x < a.w - ARROW_INSET && p.y > ARROW_INSET && p.y < a.h - ARROW_INSET;
+      if (mark) {
+        mark.style.opacity = p && inside ? "1" : "0";
+        if (p && inside) mark.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
+      }
+      if (arrow) {
+        arrow.style.opacity = p && !inside ? "1" : "0";
+        if (p && !inside) {
+          // From the screen centre toward the target, clipped to an inset box
+          const cx = a.w / 2, cy = a.h / 2, dx = p.x - cx, dy = p.y - cy;
+          const hw = a.w / 2 - ARROW_INSET, hh = a.h / 2 - ARROW_INSET;
+          const k = Math.min(hw / Math.max(1e-6, Math.abs(dx)), hh / Math.max(1e-6, Math.abs(dy)));
+          const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+          arrow.style.transform = `translate3d(${cx + dx * k}px, ${cy + dy * k}px, 0) rotate(${ang}deg)`;
+        }
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const accent = MOOD_ACCENT[line?.mood ?? "neutral"];
+  const shown = line ? line.text.slice(0, typed) : "";
+
+  return (
+    <div className="fixed inset-0 pointer-events-none z-50" aria-live="polite">
+      {/* The bubble (positioned by the loop above) */}
+      <div ref={boxRef} className="absolute left-0 top-0 will-change-transform" style={{ transform: "translate3d(-999px,-999px,0)" }}>
+        <AnimatePresence>
+          {line && (
+            <motion.div
+              key={line.key}
+              initial={{ opacity: 0, scale: 0.92, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: -4 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="relative max-w-[min(300px,70vw)] rounded-lg border bg-black/65 backdrop-blur-sm"
+              // Inline padding: globals.css has an unlayered `* { padding: 0 }` that beats Tailwind's px-/py- utilities
+              style={{ padding: "8px 12px", borderColor: `${accent}55`, boxShadow: `0 0 18px ${accent}22` }}
+            >
+              <div className="flex items-center gap-1.5" style={{ marginBottom: 2 }}>
+                <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: accent }} />
+                <span className="font-display text-[9px] uppercase tracking-[0.3em]" style={{ color: accent }}>C.O-R.I</span>
+              </div>
+              <p className="text-[13px] leading-snug text-white/90">
+                {shown}
+                {/* Reserve the full text's space so the bubble doesn't grow while typing */}
+                <span className="invisible">{line.text.slice(typed)}</span>
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* On-screen target marker */}
+      <div ref={markRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-300">
+        <div className="-translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full border animate-ping"
+          style={{ borderColor: `${accent}99` }} />
+      </div>
+
+      {/* Off-screen arrow (points right before rotation) */}
+      <div ref={arrowRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-300">
+        <svg width="26" height="26" viewBox="-13 -13 26 26" className="-translate-x-1/2 -translate-y-1/2 overflow-visible">
+          <path d="M -6 -9 L 8 0 L -6 9 L -2 0 Z" fill={accent} fillOpacity="0.85" />
+        </svg>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,581 @@
+/**
+ * Chiyogami firework generator — pure data, no rendering.
+ *
+ * A firework is three pools of cut-paper shapes:
+ *   centre  → one medallion (disc / kiku rosette / asanoha star / rings / hexagon)
+ *   rings   → 1–3 rings expanding from the centre (petals, blades, dots, leaves, …)
+ *   accents → a few small pieces scattered around (stars, diamonds, mini bursts)
+ *
+ * Nearly everything is drawn from the seed: shapes, counts, radii, pinwheel
+ * twist, how fills vary piece to piece, pattern kind / scale / angle, and the
+ * palettes (half curated, half generated within a muted traditional range).
+ * Gameplay can steer it too (`rotation`, `twistDir`) so a finished piece
+ * reflects how it was played.
+ */
+
+// ─── Seeded randomness ────────────────────────────────────────────────────────
+
+import { hashSeed, mulberry32 } from "../fx/util";
+export { hashSeed, mulberry32 };
+
+/** A fresh, unpredictable 32-bit seed (crypto when available). */
+export function randomSeed(): number {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c?.getRandomValues) return c.getRandomValues(new Uint32Array(1))[0];
+  return (Math.random() * 2 ** 32) >>> 0;
+}
+
+type Rng = () => number;
+const range = (r: Rng, a: number, b: number) => a + (b - a) * r();
+const int = (r: Rng, a: number, b: number) => Math.floor(range(r, a, b + 1));
+const pick = <T,>(r: Rng, items: readonly T[]): T => items[Math.floor(r() * items.length)];
+function weighted<T>(r: Rng, items: readonly [T, number][]): T {
+  const total = items.reduce((s, [, w]) => s + w, 0);
+  let x = r() * total;
+  for (const [item, w] of items) if ((x -= w) < 0) return item;
+  return items[items.length - 1][0];
+}
+
+// ─── Palettes ─────────────────────────────────────────────────────────────────
+
+export interface Palette {
+  name: string;
+  main: string;  // dominant paper colour
+  light: string; // pattern motif on main / highlights
+  dark: string;  // contrasting second colour
+}
+
+/** Muted traditional colour sets, tuned to read on a dark washi background. */
+export const PALETTES: readonly Palette[] = [
+  { name: "beni checker",   main: "#B8463C", light: "#EAD3B8", dark: "#6E2A2A" },
+  { name: "seigaiha teal",  main: "#2E8C98", light: "#A9DDD8", dark: "#1D4F63" },
+  { name: "kaki & fuji",    main: "#D27A3A", light: "#F2C77A", dark: "#4B3A72" },
+  { name: "wakatake",       main: "#5DAA80", light: "#CFE6BE", dark: "#E07F52" },
+  { name: "momo shippo",    main: "#F0A97A", light: "#FFF0D8", dark: "#D0603F" },
+  { name: "asagi dots",     main: "#5B8ED6", light: "#C4DBF2", dark: "#2C487A" },
+  { name: "yamabuki",       main: "#EDC34E", light: "#FFF3C6", dark: "#C86A34" },
+  { name: "akane asanoha",  main: "#8E3236", light: "#D98C6A", dark: "#4A1D22" },
+  { name: "sumire",         main: "#7C5AA6", light: "#D9C8EE", dark: "#E3A64E" },
+  { name: "byakuroku",      main: "#9FD3B8", light: "#F2FAEF", dark: "#3F8A74" },
+];
+
+export const GOLD = "#D9B45A";
+
+function hsl(h: number, s: number, l: number): string {
+  h = ((h % 360) + 360) % 360;
+  s /= 100; l /= 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const hex = (x: number) => Math.round(x * 255).toString(16).padStart(2, "0");
+  return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`;
+}
+
+/** A palette in the same muted, papery range as the curated ones. */
+function generatePalette(r: Rng): Palette {
+  const h = range(r, 0, 360);
+  const harmony = weighted<number>(r, [[180, 3], [150, 2], [210, 2], [30, 2], [-40, 1]]);
+  return {
+    name: "generated",
+    main: hsl(h, range(r, 38, 62), range(r, 45, 62)),
+    light: hsl(h + range(r, -18, 18), range(r, 30, 55), range(r, 80, 90)),
+    dark: hsl(h + harmony, range(r, 32, 55), range(r, 26, 42)),
+  };
+}
+
+function choosePalette(r: Rng): Palette {
+  return r() < 0.5 ? pick(r, PALETTES) : generatePalette(r);
+}
+
+// ─── Fills ────────────────────────────────────────────────────────────────────
+
+export type PatternKind =
+  | "plain" | "ichimatsu" | "seigaiha" | "asanoha" | "shippo" | "plaid" | "stripes" | "dots";
+
+export interface Fill {
+  pattern: PatternKind;
+  bg: string;
+  fg: string;
+  /** Pattern cell size in screen px (the pattern is fixed to the screen). */
+  cell: number;
+  /** Pattern orientation on screen (radians) — fixed, never moves. */
+  angle: number;
+}
+
+function patternFill(r: Rng, p: Palette, kinds: readonly PatternKind[]): Fill {
+  const pattern = pick(r, kinds);
+  // Any of the palette's colours can be the paper; motif contrasts with it
+  const [bg, fg] = weighted<[string, string]>(r, [
+    [[p.main, p.light], 4], [[p.main, p.dark], 2], [[p.light, p.main], 2],
+    [[p.dark, p.light], 1.5], [[p.light, p.dark], 1],
+  ]);
+  return {
+    pattern,
+    bg,
+    fg: pattern === "plain" ? bg : fg,
+    cell: Math.round(range(r, 5, 15)),
+    angle: r() < 0.6 ? 0 : pick(r, [Math.PI / 4, Math.PI / 6, Math.PI / 3, range(r, 0, Math.PI)]),
+  };
+}
+
+function lerpHex(a: string, b: string, t: number): string {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+
+// ─── Spec ─────────────────────────────────────────────────────────────────────
+
+export type CenterKind = "disc" | "rosette" | "asanohaStar" | "rings" | "hexagon";
+export type RingShape = "petal" | "blade" | "arcBlade" | "dot" | "ray" | "beads" | "drop" | "leaf";
+export type AccentKind = "star6" | "hishi" | "miniBurst" | "dot";
+
+/**
+ * How a ring's pieces pick from its fills:
+ * solid (all fills[0]) · alternate (0,1,0,1) · cycle (0,1,2,…) ·
+ * random (stable per piece) · sweep (colour sweep around the ring, no seam).
+ */
+export type FillMode = "solid" | "alternate" | "cycle" | "random" | "sweep";
+
+export interface CenterSpec {
+  kind: CenterKind;
+  radius: number;
+  fill: Fill;
+  core: string;
+}
+
+export interface RingSpec {
+  shape: RingShape;
+  count: number;
+  r0: number;        // inner radius (world units)
+  r1: number;        // outer radius at full expansion
+  width: number;     // piece width (world units); blades use it as fraction of slot
+  angle0: number;    // rotation offset
+  /** Pinwheel: each piece is turned this much off radial (radians, signed). */
+  twist: number;
+  fills: Fill[];
+  fillMode: FillMode;
+  /** Every other piece is this much shorter (stepped fan look). */
+  stagger: number;
+  delay: number;     // seconds after pop
+  dur: number;       // seconds to full expansion
+}
+
+export interface AccentSpec {
+  kind: AccentKind;
+  x: number;         // offset from the firework centre (world units)
+  y: number;
+  size: number;
+  angle: number;
+  fill: Fill;
+  delay: number;
+}
+
+export interface FireworkSpec {
+  seed: number;
+  style: FireworkStyle;
+  /** Classic: which of the CLASSIC_DESIGNS catalogue entries this is. */
+  designIndex?: number;
+  center: CenterSpec;
+  rings: RingSpec[];
+  accents: AccentSpec[];
+  /** Expansion finished; everything holds still from here. */
+  settleAt: number;
+  /** Non-persistent fireworks: pieces drop out between fadeAt and endAt. */
+  fadeAt: number;
+  endAt: number;
+}
+
+/**
+ * "classic" — the original look: curated palettes, 6 ring shapes, 3 centres,
+ *             no twist, drawn from a fixed catalogue of CLASSIC_DESIGNS.
+ * "wild"    — everything randomised (more shapes, twist, fill modes,
+ *             generated palettes, pattern angles). Effectively unlimited.
+ */
+export type FireworkStyle = "classic" | "wild";
+
+/** Size of the classic catalogue: a seed maps to one of this many designs. */
+export const CLASSIC_DESIGNS = 7_500;
+
+export interface FireworkOptions {
+  style?: FireworkStyle;
+  /** Outer radius in world units. */
+  size?: number;
+  /** Turns the whole firework (e.g. toward where its knot was tied). */
+  rotation?: number;
+  /** Pinwheel direction (e.g. the way the silk was wrapped); random if omitted. */
+  twistDir?: 1 | -1;
+}
+
+const HOLD = 1.1;
+const FADE = 0.7;
+
+const RING_PATTERNS: Record<RingShape, readonly PatternKind[]> = {
+  petal:    ["plain", "plain", "stripes", "asanoha", "seigaiha", "dots", "plaid"],
+  blade:    ["ichimatsu", "seigaiha", "asanoha", "plaid", "stripes", "shippo", "dots"],
+  arcBlade: ["ichimatsu", "seigaiha", "asanoha", "plaid", "stripes", "shippo"],
+  dot:      ["shippo", "asanoha", "plain", "dots", "seigaiha", "ichimatsu", "stripes"],
+  ray:      ["plain"],
+  beads:    ["plain", "plain", "dots"],
+  drop:     ["plain", "seigaiha", "stripes", "dots"],
+  leaf:     ["plain", "stripes", "asanoha", "seigaiha", "plaid"],
+};
+
+const LONG: readonly RingShape[] = ["petal", "blade", "arcBlade", "ray", "leaf"];
+
+export function generateFirework(seed: number, opts: FireworkOptions = {}): FireworkSpec {
+  return (opts.style ?? "classic") === "classic" ? generateClassic(seed, opts) : generateWild(seed, opts);
+}
+
+// ─── Classic ──────────────────────────────────────────────────────────────────
+
+const CLASSIC_RING_PATTERNS: Record<"petal" | "blade" | "dot" | "ray" | "beads" | "drop", readonly PatternKind[]> = {
+  petal:  ["plain", "plain", "stripes", "asanoha", "seigaiha"],
+  blade:  ["ichimatsu", "seigaiha", "asanoha", "plaid", "stripes"],
+  dot:    ["shippo", "asanoha", "plain", "dots", "seigaiha"],
+  ray:    ["plain"],
+  beads:  ["plain"],
+  drop:   ["plain", "seigaiha", "stripes"],
+};
+
+function classicFill(r: Rng, p: Palette, kinds: readonly PatternKind[], invert = false): Fill {
+  const pattern = pick(r, kinds);
+  const bg = invert ? p.light : p.main;
+  const fg = pattern === "plain" ? bg : invert ? p.main : r() < 0.7 ? p.light : p.dark;
+  return { pattern, bg, fg, cell: Math.round(range(r, 7, 13)), angle: 0 };
+}
+
+function classicRing(
+  r: Rng, shape: keyof typeof CLASSIC_RING_PATTERNS, p: Palette, r0: number, r1: number, size: number, delay: number,
+): RingSpec {
+  const count = {
+    petal: int(r, 16, 26), blade: int(r, 12, 18), dot: int(r, 12, 20),
+    ray: int(r, 24, 40), beads: int(r, 14, 22), drop: int(r, 16, 24),
+  }[shape];
+  const slot = (2 * Math.PI * r1) / count;
+  const width = {
+    petal: slot * range(r, 0.45, 0.65),
+    blade: range(r, 0.6, 0.8),
+    dot: slot * range(r, 0.32, 0.42),
+    ray: size * 0.012,
+    beads: slot * range(r, 0.22, 0.3),
+    drop: slot * range(r, 0.22, 0.3),
+  }[shape];
+  const fill = classicFill(r, p, CLASSIC_RING_PATTERNS[shape]);
+  const alternate = r() < 0.35 && shape !== "ray";
+  const fills = alternate ? [fill, classicFill(r, p, CLASSIC_RING_PATTERNS[shape], true)] : [fill];
+  return {
+    shape, count, r0, r1, width,
+    angle0: range(r, 0, Math.PI * 2),
+    twist: 0,
+    fills,
+    fillMode: alternate ? "alternate" : "solid",
+    stagger: shape === "blade" || shape === "petal" ? (r() < 0.5 ? range(r, 0.15, 0.3) : 0) : 0,
+    delay,
+    dur: range(r, 0.35, 0.55),
+  };
+}
+
+/**
+ * The original generator. The seed only picks a catalogue entry, so there are
+ * exactly CLASSIC_DESIGNS designs; `rotation` (from gameplay) turns it.
+ */
+function generateClassic(seed: number, opts: FireworkOptions): FireworkSpec {
+  const size = opts.size ?? 7;
+  const designIndex = (seed >>> 0) % CLASSIC_DESIGNS;
+  const r = mulberry32(hashSeed(`classic:${designIndex}`));
+  const palette = pick(r, PALETTES);
+  const second = r() < 0.55 ? palette : pick(r, PALETTES);
+
+  const centerKind = weighted<CenterKind>(r, [["disc", 3], ["rosette", 2], ["asanohaStar", 1]]);
+  const center: CenterSpec = {
+    kind: centerKind,
+    radius: size * range(r, 0.11, 0.17),
+    fill: classicFill(r, second, ["asanoha", "shippo", "seigaiha", "plain"], r() < 0.4),
+    core: pick(r, [palette.dark, palette.light, GOLD]),
+  };
+
+  type Classic = keyof typeof CLASSIC_RING_PATTERNS;
+  const mainShape = weighted<Classic>(r, [
+    ["petal", 3], ["blade", 3], ["dot", 2], ["ray", 2], ["beads", 1.5], ["drop", 1.5],
+  ]);
+  const rings: RingSpec[] = [
+    classicRing(r, mainShape, palette, center.radius * 1.4, size * range(r, 0.8, 1.0), size, 0.05),
+  ];
+  if (r() < 0.55) {
+    const long = mainShape === "petal" || mainShape === "blade" || mainShape === "ray";
+    const shape: Classic = long ? pick(r, ["dot", "petal", "beads"] as const) : pick(r, ["petal", "ray"] as const);
+    const outer = shape === "dot" && long;
+    const r0 = outer ? size * 0.85 : center.radius * 1.3;
+    const r1 = outer ? size * 1.02 : size * range(r, 0.45, 0.6);
+    const ring = classicRing(r, shape, second, r0, r1, size, outer ? 0.14 : 0.0);
+    ring.angle0 = rings[0].angle0 + Math.PI / rings[0].count;
+    if (outer) ring.count = rings[0].count;
+    rings.push(ring);
+  }
+  if (opts.rotation !== undefined) for (const g of rings) g.angle0 += opts.rotation;
+
+  const accents: AccentSpec[] = [];
+  const nAcc = int(r, 1, 4);
+  for (let i = 0; i < nAcc; i++) {
+    const a = range(r, 0, Math.PI * 2) + (opts.rotation ?? 0);
+    const d = size * range(r, 0.75, 1.35);
+    const kind = weighted<AccentKind>(r, [["star6", 3], ["hishi", 2], ["miniBurst", 2], ["dot", 2]]);
+    const p = r() < 0.5 ? palette : second;
+    accents.push({
+      kind,
+      x: Math.cos(a) * d,
+      y: Math.sin(a) * d,
+      size: size * (kind === "dot" ? range(r, 0.04, 0.07) : range(r, 0.09, 0.14)),
+      angle: range(r, 0, Math.PI),
+      fill: { pattern: "plain", bg: kind === "star6" ? p.light : p.main, fg: p.dark, cell: 8, angle: 0 },
+      delay: range(r, 0.2, 0.55),
+    });
+  }
+
+  const settleAt = Math.max(...rings.map((g) => g.delay + g.dur), ...accents.map((a) => a.delay + 0.2));
+  return {
+    seed, style: "classic", designIndex, center, rings, accents,
+    settleAt, fadeAt: settleAt + HOLD, endAt: settleAt + HOLD + FADE,
+  };
+}
+
+// ─── Wild ─────────────────────────────────────────────────────────────────────
+
+function generateWild(seed: number, opts: FireworkOptions): FireworkSpec {
+  const size = opts.size ?? 7;
+  const r = mulberry32(seed);
+  const palettes = [choosePalette(r), choosePalette(r), choosePalette(r)];
+  const pal = () => (r() < 0.55 ? palettes[0] : pick(r, palettes));
+  const rotation = opts.rotation ?? range(r, 0, Math.PI * 2);
+  const twistDir = opts.twistDir ?? (r() < 0.5 ? 1 : -1);
+
+  // ── Centre ────────────────────────────────────────────────────────────────
+  const center: CenterSpec = {
+    kind: weighted<CenterKind>(r, [["disc", 3], ["rosette", 2], ["asanohaStar", 1.5], ["rings", 1.5], ["hexagon", 1]]),
+    radius: size * range(r, 0.09, 0.2),
+    fill: patternFill(r, pal(), ["asanoha", "shippo", "seigaiha", "plain", "ichimatsu", "dots"]),
+    core: pick(r, [palettes[0].dark, palettes[0].light, GOLD, palettes[1].main]),
+  };
+
+  // ── Rings: one main ring, then up to two more inside / outside it ─────────
+  const shapeWeights: [RingShape, number][] = [
+    ["petal", 3], ["blade", 2.5], ["arcBlade", 1.5], ["dot", 2], ["ray", 2],
+    ["beads", 1.2], ["drop", 1.5], ["leaf", 1.5],
+  ];
+  const mainShape = weighted(r, shapeWeights);
+  const twistAmt = r() < 0.4 ? range(r, 0.1, 0.45) : 0;
+  const mainR1 = size * range(r, 0.75, 1.0);
+  const rings: RingSpec[] = [
+    makeRing(r, mainShape, pal(), center.radius * range(r, 1.15, 1.6), mainR1, size, 0.05, twistAmt * twistDir),
+  ];
+  const extra = weighted<number>(r, [[0, 3], [1, 4], [2, 2]]);
+  for (let k = 0; k < extra; k++) {
+    const outer = r() < 0.4 && !rings.some((g) => g.r0 > mainR1 * 0.8);
+    const shape = outer
+      ? weighted<RingShape>(r, [["dot", 3], ["beads", 1], ["drop", 1], ["ray", 1]])
+      : weighted(r, shapeWeights.filter(([s]) => s !== mainShape));
+    const r0 = outer ? mainR1 * range(r, 0.85, 1.0) : center.radius * range(r, 1.1, 1.3);
+    const r1 = outer ? mainR1 * range(r, 1.05, 1.2) : mainR1 * range(r, 0.35, 0.7);
+    const ring = makeRing(r, shape, pal(), r0, r1, size, 0.05 + (k + 1) * range(r, 0.04, 0.12),
+      r() < 0.5 ? twistAmt * twistDir : 0);
+    // Sit between the main pieces, or match their count for a tidy lattice
+    const main = rings[0];
+    if (r() < 0.6) ring.angle0 = main.angle0 + Math.PI / main.count;
+    if (outer && r() < 0.6) ring.count = main.count;
+    rings.push(ring);
+  }
+  for (const g of rings) g.angle0 += rotation;
+
+  // ── Accents ───────────────────────────────────────────────────────────────
+  const accents: AccentSpec[] = [];
+  const nAcc = weighted<number>(r, [[0, 1], [1, 2], [2, 3], [3, 3], [4, 2], [6, 1]]);
+  for (let i = 0; i < nAcc; i++) {
+    const a = range(r, 0, Math.PI * 2);
+    const d = size * range(r, 0.7, 1.45);
+    const kind = weighted<AccentKind>(r, [["star6", 3], ["hishi", 2], ["miniBurst", 2], ["dot", 2]]);
+    const p = pal();
+    accents.push({
+      kind,
+      x: Math.cos(a) * d,
+      y: Math.sin(a) * d,
+      size: size * (kind === "dot" ? range(r, 0.03, 0.08) : range(r, 0.07, 0.16)),
+      angle: range(r, 0, Math.PI),
+      fill: { pattern: "plain", bg: pick(r, [p.light, p.main, GOLD]), fg: p.dark, cell: 8, angle: 0 },
+      delay: range(r, 0.2, 0.6),
+    });
+  }
+
+  const settleAt = Math.max(
+    ...rings.map((g) => g.delay + g.dur),
+    ...accents.map((a) => a.delay + 0.2),
+  );
+  return {
+    seed, style: "wild", center, rings, accents,
+    settleAt,
+    fadeAt: settleAt + HOLD,
+    endAt: settleAt + HOLD + FADE,
+  };
+}
+
+function makeRing(
+  r: Rng, shape: RingShape, p: Palette, r0: number, r1: number, size: number,
+  delay: number, twist: number,
+): RingSpec {
+  const [lo, hi] = {
+    petal: [12, 30], blade: [8, 20], arcBlade: [8, 16], dot: [8, 24],
+    ray: [18, 48], beads: [10, 24], drop: [12, 28], leaf: [8, 22],
+  }[shape];
+  const count = int(r, lo, hi);
+  const slot = (2 * Math.PI * r1) / count; // arc length per piece at the rim
+  const width = {
+    petal: slot * range(r, 0.35, 0.7),
+    blade: range(r, 0.45, 0.85),      // fraction of the angular slot
+    arcBlade: range(r, 0.5, 0.85),
+    dot: slot * range(r, 0.25, 0.45),
+    ray: size * range(r, 0.008, 0.018),
+    beads: slot * range(r, 0.18, 0.32),
+    drop: slot * range(r, 0.2, 0.32),
+    leaf: slot * range(r, 0.4, 0.75),
+  }[shape];
+
+  // Fills: how many distinct fills this ring varies across, and how
+  const fillMode = shape === "ray"
+    ? weighted<FillMode>(r, [["solid", 3], ["alternate", 2], ["sweep", 2]])
+    : weighted<FillMode>(r, [["solid", 4], ["alternate", 3], ["cycle", 1.5], ["random", 1.5], ["sweep", 1.5]]);
+  const kinds = RING_PATTERNS[shape];
+  let fills: Fill[];
+  if (fillMode === "sweep") {
+    // One pattern, colour sweeping between two of the palette's colours
+    const base = patternFill(r, p, kinds);
+    const to = pick(r, [p.dark, p.light, p.main].filter((c) => c !== base.bg));
+    const n = int(r, 4, 6);
+    fills = Array.from({ length: n }, (_, i) => ({ ...base, bg: lerpHex(base.bg, to, i / (n - 1)) }));
+  } else {
+    const n = { solid: 1, alternate: 2, cycle: 3, random: int(r, 2, 4) }[fillMode];
+    // Sometimes every fill shares one pattern (only colours vary)
+    const shared = r() < 0.4 ? pick(r, kinds) : null;
+    fills = Array.from({ length: n }, () => patternFill(r, p, shared ? [shared] : kinds));
+  }
+
+  const long = LONG.includes(shape);
+  return {
+    shape, count, r0, r1, width,
+    angle0: range(r, 0, Math.PI * 2),
+    twist: long ? twist : twist * 0.5,
+    fills, fillMode,
+    stagger: long && shape !== "ray" && r() < 0.45 ? range(r, 0.12, 0.35) : 0,
+    delay,
+    dur: range(r, 0.3, 0.6),
+  };
+}
+
+/** Which of a ring's fills piece `i` uses. */
+export function ringFillIndex(ring: RingSpec, i: number, seed: number): number {
+  const n = ring.fills.length;
+  switch (ring.fillMode) {
+    case "solid": return 0;
+    case "alternate":
+    case "cycle": return i % n;
+    case "random": return mulberry32(seed ^ Math.imul(i + 1, 2654435761))() * n | 0;
+    case "sweep": {
+      // Triangle wave around the ring so there's no seam where it wraps
+      const t = i / ring.count;
+      const tri = 1 - Math.abs(2 * t - 1);
+      return Math.round(tri * (n - 1));
+    }
+  }
+}
+
+// ─── Fullness & constellation balancing ───────────────────────────────────────
+
+/**
+ * How full a firework looks: total piece area at full expansion (rings,
+ * centre, accents; overlaps ignored) relative to the firework's disc.
+ * Rotation doesn't affect it.
+ */
+export function fireworkFullness(spec: FireworkSpec, size = 7): number {
+  let area = 0;
+  for (const g of spec.rings) {
+    const slot = (Math.PI * 2) / g.count;
+    const outer = g.stagger > 0 ? g.r1 * (1 - g.stagger / 2) : g.r1;
+    const L = Math.max(0, outer - g.r0);
+    const w = g.width;
+    const each = {
+      petal: L * w * 0.75,
+      leaf: L * w * 0.66,
+      blade: 0.5 * (outer * outer - g.r0 * g.r0) * slot * w,
+      arcBlade: 0.5 * (outer * outer - g.r0 * g.r0) * slot * w,
+      dot: Math.PI * w * w,
+      drop: 4.4 * w * w,
+      beads: Math.PI * w * w * 1.91,
+      ray: L * w * 2.2 + Math.PI * (4 * w) ** 2,
+    }[g.shape];
+    area += each * g.count;
+  }
+  const c = spec.center;
+  area += Math.PI * c.radius * c.radius * (c.kind === "rosette" ? 0.7 : 1);
+  for (const a of spec.accents) area += a.size * a.size * (a.kind === "dot" ? Math.PI : 1.5);
+  return area / (Math.PI * size * size);
+}
+
+/** Sorted fullness of a style's designs (classic: the whole catalogue). */
+const fullnessCache: Partial<Record<FireworkStyle, number[]>> = {};
+function fullnessDistribution(style: FireworkStyle): number[] {
+  let d = fullnessCache[style];
+  if (!d) {
+    const n = style === "classic" ? CLASSIC_DESIGNS : 3000;
+    d = Array.from({ length: n }, (_, i) =>
+      fireworkFullness(generateFirework(style === "classic" ? i : hashSeed(`dist:${i}`), { style })));
+    d.sort((a, b) => a - b);
+    fullnessCache[style] = d;
+  }
+  return d;
+}
+
+export function fullnessPercentile(style: FireworkStyle, pct: number): number {
+  const d = fullnessDistribution(style);
+  return d[Math.min(d.length - 1, Math.max(0, Math.round((pct / 100) * (d.length - 1))))];
+}
+
+export interface BalanceSlot {
+  /** This star's position in the constellation's pop order (0-based). */
+  index: number;
+  /** Stars in the constellation. */
+  count: number;
+  /** Fullness of the stars already popped this run. */
+  previous: number[];
+}
+
+/**
+ * Pick a seed for one star so the constellation as a whole isn't too empty.
+ *
+ * The constellation should average at least the `targetPct` percentile of
+ * fullness. A candidate is accepted if, even after taking it, the stars still
+ * to come could make up the difference using designs at the `highPct`
+ * percentile. So one sparse "less is more" star is fine, but the rest are then
+ * pushed fuller (spread over them), and the last star must close the gap.
+ *
+ * Candidates are tried in a seeded order starting with `baseSeed` itself, so
+ * nothing changes unless the budget requires it.
+ */
+export function pickBalancedSeed(
+  baseSeed: number, slot: BalanceSlot, opts: FireworkOptions = {},
+  targetPct = 55, highPct = 90,
+): { seed: number; fullness: number; attempts: number } {
+  const style = opts.style ?? "classic";
+  const target = fullnessPercentile(style, targetPct);
+  const high = fullnessPercentile(style, highPct);
+  const have = slot.previous.reduce((a, b) => a + b, 0);
+  const after = Math.max(0, slot.count - slot.index - 1);
+  const need = target * slot.count - have - after * high; // this star must reach this
+
+  let best = { seed: baseSeed, fullness: -1, attempts: 0 };
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const seed = attempt === 0 ? baseSeed : hashSeed(`${baseSeed}:${attempt}`);
+    const fullness = fireworkFullness(generateFirework(seed, { ...opts, size: undefined }));
+    if (fullness >= need) return { seed, fullness, attempts: attempt + 1 };
+    if (fullness > best.fullness) best = { seed, fullness, attempts: attempt + 1 };
+  }
+  return best; // couldn't meet it: take the fullest we saw
+}
