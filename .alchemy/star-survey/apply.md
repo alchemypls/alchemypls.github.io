@@ -86,3 +86,36 @@ Left on purpose:
 - Disabled comms links aren't focusable, so screen-reader users only meet them while browsing, not tabbing. Fine until the URLs land (step 9).
 - In-game controls are keyboard-ready but the game itself isn't screen-reader playable; out of scope.
 - No screen-reader pass with a real reader (NVDA / VoiceOver) yet; checked through the DOM and roles only.
+
+## 2026-11-23 — apply: orb stick — the half-off-screen dial + diamond → OrbStick (0 raw colors: tokens only)
+
+What changed:
+- `home/base/OrbStick.tsx` replaces `home/base/Orb.tsx` and `gem/Diamond.tsx` (both deleted, the `gem/` folder with them). It sits fixed and fully on screen bottom-right on the page edge (12 / 24 / 48 + safe-area insets), 136 / 168 / 200 px. The ring is a see-through frame (void/35, signal/35 line, signal/6 wash, frost). The stick disc is gold/10 with a gold/89 line. Button 2 is a ▴ in signal at the ring's top. The side button is a 44px "?" in flame, left of the ring.
+- Zones follow the brief: where the pointer goes down picks them. Inside 70% of the radius is the stick (a tap = button 1: up within 250 ms and under 6 px), the ring within ±50° of 12 o'clock is button 2, and the rest of the ring does nothing. Pointer Events with capture, touch-action none.
+- Site:
+  - 6 section notches around the ring, the current one gold. The stick aims at the nearest notch (past 35% of the disc), the aimed section's rail label shows above the orb in gold, and release goes there (`goToSection`, so the hash and history follow).
+  - Button 1 opens the next entry in a Menu list (side by side or accordion), scrolls a Readout down 80% of its box, and launches on Play. Button 2 does the reverse. Entries clamp at the ends.
+- Game (`game/play/orbInput.ts`; SkyPlay reads it every frame like WASD):
+  - The stick steers analog, with a 0.12 dead zone. Past 85% it fires the thruster.
+  - Button 1 ties the silk and the next tap lets go (slingshot); steering stays free while the silk holds.
+  - Button 2 recalls and the side button asks C.O-R.I.
+  - Space, the mouse and R still work as before.
+- The orb sits outside the shell, so it stays through the hand-off and the game. It is z 30 on the site, z 50 in play (the game canvas is 40). Notches hide in play.
+- Press feedback: the pressed zone glows in its role color (gold, signal, flame) for 200 ms, the stick and side get the PressBurst, and `navigator.vibrate(10)` where supported. While steering, the stick follows the pointer (30% of the radius) and eases home over 200 ms (calm: snaps).
+- Keyboard: the stick, button 2 and the side button are real buttons, labelled with the recipe's texts ("Silk / next", "Recall / previous", "Cori, help"). Enter or Space on the stick is button 1. No slider: the rail and arrows already move sections.
+- Wheel and swipe gestures that start on the orb never step sections (`data-own-swipe`).
+- The entry selection moved into the section store (`useSectionStore.entry`, `entryIndex`), so the orb and the Menu list share it.
+- The info readout gets a max-width per tier so its title wraps before the orb and its side button. "SELECTED WORKS" ran into the "?" at 390.
+
+Checked:
+- Production build, real pointer events in headless Chrome at 1440: a drag to 2 o'clock went to #work. Taps on the stick stepped entries 0 → 1 → 2 and clamped there, the ring top stepped back, a press on the ring's side did nothing, a drag to 10 o'clock went to #play, and a tap there launched the game with the orb on top.
+- Dev build, game state read live: the stick moved the moth east, full deflection set boosting, a tap held the silk, and button 2 recalled.
+- Screenshots at 390 and 1280.
+- Two taps missed in headless runs: the release reached the page 740 ms after the press while the 3 fps software renderer was busy, past the 250 ms tap window. This is a test-rig artifact, but a slow phone mid-transition could see the same thing; worth a try on a real device.
+
+Left on purpose:
+- The orb's states beyond docked and field down. Transmitter (load) and recall (beam in, pulse) belong to the Opening and Projection steps (6, 7).
+- The moth in his tank: the stick disc is empty for now. He's drawn on the game canvas and parked low-right on the homepage. Moving him into the tank and letting him swim is Avatars work (step 6).
+- The side button on the site is shown but disabled: Cori's site guide needs her site lines (open, Scope). In the game it works.
+- The left-handed mirror (a hypothesis, not built).
+- The orb-node → info-readout leader waits for the overlay step.

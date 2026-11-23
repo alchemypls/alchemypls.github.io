@@ -1,18 +1,16 @@
 "use client";
 
-import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef } from "react";
 
 import StarRail from "@/components/shared/ui/containers/clear/NavBar";
 import InfoBar from "./InfoBar";
-import ContentOrb from "./Orb";
 import ContentLayout from "./Layout";
 import Comms from "./Comms";
 import { useSurveyStore } from "@/store/surveyStore";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 import { getSectionContent } from "@/components/home/pages";
-import { SECTIONS, sectionIndex } from "@/components/home/sections";
-import { goToSection, stepSection, useHashSection, useSectionStore } from "@/components/home/sectionNav";
+import { stepSection, useHashSection, useSectionStore } from "@/components/home/sectionNav";
 
 /** Can `el` (or a scroll box above it, up to the page) still scroll in direction `dy`? */
 function canScroll(el: EventTarget | null, dy: number): boolean {
@@ -44,7 +42,8 @@ function ownsKeys(t: EventTarget | null, key: string, dy: number): boolean {
  * The home shell (Shell & Navigation): rail + comms on top, the content
  * column, the info readout bottom-left, the orb bottom-right. The section is
  * the URL hash; rail, keys, a wheel / swipe step (one per gesture, then quiet
- * for a scene's length) and the orb all move it. Launching the game fades the
+ * for a scene's length) and the orb stick (outside this shell: it stays in
+ * the game) all move it. Launching the game fades the
  * whole shell out over DUR.scene (calm: DUR.base); Disengage brings it back.
  */
 export default function OrreryNavigation({ hidden = false }: { hidden?: boolean }) {
@@ -52,14 +51,6 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
   const activeSection = useSectionStore((s) => s.section);
   const isGameActive = useSurveyStore((s) => s.isGameActive);
   const calm = useReducedMotion();
-
-  // The orb's dial follows the section (0 → 1 across the six)
-  const dial = useMotionValue(sectionIndex(activeSection) / (SECTIONS.length - 1));
-  useEffect(() => {
-    const to = sectionIndex(activeSection) / (SECTIONS.length - 1);
-    const a = animate(dial, to, { duration: calm ? 0 : DUR.scene, ease: EASE.standard });
-    return () => a.stop();
-  }, [activeSection, dial, calm]);
 
   // One step per gesture, then ignore input until it settles
   const quietUntil = useRef(0);
@@ -81,7 +72,10 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
       e.preventDefault();
       stepSection(next ? 1 : -1);
     };
+    // The orb stick owns its drags (data-own-swipe): they never step sections
+    const ownSwipe = (t: EventTarget | null) => t instanceof Element && !!t.closest("[data-own-swipe]");
     const onWheel = (e: WheelEvent) => {
+      if (ownSwipe(e.target)) return;
       const now = performance.now();
       const sameFlick = now - lastWheel.current < 150; // trackpad inertia keeps firing
       lastWheel.current = now;
@@ -95,7 +89,7 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
     };
     let touch: { y: number; t: EventTarget | null } | null = null;
     const onTouchStart = (e: TouchEvent) => {
-      touch = { y: e.touches[0].clientY, t: e.target };
+      touch = ownSwipe(e.target) ? null : { y: e.touches[0].clientY, t: e.target };
     };
     const onTouchEnd = (e: TouchEvent) => {
       if (!touch) return;
@@ -117,12 +111,6 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
     };
   }, [isGameActive, step]);
 
-  // The orb's dial: dragging points at a section
-  const handleScrollTo = useCallback((progress: number) => {
-    const s = SECTIONS[Math.round(progress * (SECTIONS.length - 1))];
-    if (s) goToSection(s.id);
-  }, []);
-
   const orbContent = getSectionContent(activeSection).orbContent;
 
   return (
@@ -138,7 +126,6 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
       <Comms />
       <ContentLayout activeSection={activeSection} />
       <InfoBar activeSection={activeSection} orbContent={orbContent} />
-      <ContentOrb activeSection={activeSection} scrollProgress={dial} onScrollTo={handleScrollTo} />
     </motion.div>
   );
 }

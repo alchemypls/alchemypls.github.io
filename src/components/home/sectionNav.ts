@@ -13,12 +13,21 @@ import { DEFAULT_SECTION, SECTIONS, sectionById, sectionIndex, type SectionId } 
 interface SectionState {
   section: SectionId;
   setSection: (id: SectionId) => void;
+  /** The open entry of a Menu list; a new section starts on its first. */
+  entry: { section: SectionId; index: number };
+  selectEntry: (index: number) => void;
 }
 
-export const useSectionStore = create<SectionState>((set) => ({
+export const useSectionStore = create<SectionState>((set, get) => ({
   section: DEFAULT_SECTION,
   setSection: (section) => set({ section }),
+  entry: { section: DEFAULT_SECTION, index: 0 },
+  selectEntry: (index) => set({ entry: { section: get().section, index } }),
 }));
+
+/** The open entry in the section showing. */
+export const entryIndex = (s: Pick<SectionState, "section" | "entry">) =>
+  s.entry.section === s.section ? s.entry.index : 0;
 
 function fromHash(): SectionId {
   const id = typeof window === "undefined" ? "" : window.location.hash.slice(1);

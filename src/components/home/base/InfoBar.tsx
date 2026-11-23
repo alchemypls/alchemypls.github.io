@@ -26,7 +26,8 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
   }, [isGameActive]);
 
   return (
-    <div className="projected fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40">
+    // Wraps before the orb stick and its side button (edge + orb + 52 + a gap)
+    <div className="projected fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40 max-w-[calc(100vw-224px)] tablet:max-w-[calc(100vw-288px)] desktop:max-w-[calc(100vw-372px)]">
       <AnimatePresence mode="wait">
         <motion.div
           key={activeSection}

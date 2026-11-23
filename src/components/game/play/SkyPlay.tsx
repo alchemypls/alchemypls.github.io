@@ -34,6 +34,7 @@ import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
+import { orbInput } from "./orbInput";
 import { clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
 import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAbove, stepWorld } from "../sim/world";
 import {
@@ -134,6 +135,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     showcase: null as { group: string; since: number } | null,
     holdPointer: -1,
     mouseHeld: false,
+    /** The silk held by a tap on the orb stick (until the next tap). */
+    stickHold: false,
     /** Where play resumes: the start constellation, then wherever the player left off. */
     resumeAt: null as { x: number; y: number } | null,
     wasPlaying: false,
@@ -277,9 +280,25 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const cam = camera as THREE.PerspectiveCamera;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
 
+    // ── The orb stick: its presses (button 1 ties the silk, again lets go;
+    // button 2 recalls; the side asks C.O-R.I) ───────────────────────────
+    const presses = orbInput.presses.splice(0);
+    if (!playing) g.stickHold = false;
+    else for (const p of presses) {
+      if (p === "button1") {
+        if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
+        else if (holdStart(g.world, TUNING) === "release") g.stickHold = true;
+      } else if (p === "button2") { g.stickHold = false; recall(g.world, TUNING); }
+      else if (p === "side" && g.cori) askCori(g.cori);
+    }
+
     // ── Sim, fixed steps ──────────────────────────────────────────────────
     let ix = 0, iy = 0;
-    if (playing) {
+    if (playing && (orbInput.x !== 0 || orbInput.y !== 0)) {
+      // The stick is analog (screen y is down)
+      ix = orbInput.x;
+      iy = -orbInput.y;
+    } else if (playing) {
       if (g.keys.has("w") || g.keys.has("arrowup")) iy += 1;
       if (g.keys.has("s") || g.keys.has("arrowdown")) iy -= 1;
       if (g.keys.has("a") || g.keys.has("arrowleft")) ix -= 1;
@@ -289,8 +308,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
     const input = {
       ix, iy,
-      boost: playing && g.keys.has("shift"),
-      hold: playing && (g.mouseHeld || g.keys.has(" ")),
+      boost: playing && (g.keys.has("shift") || orbInput.boost),
+      hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ")),
     };
     // Homepage: park the moth low-right of the overview frame
     const homeHalfH = tanHalf * HOME_Z;

@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import OrreryNavigation from '@/components/home/base/Navigation';
 import GameHUD from '@/components/game/ui/GameHUD';
+import OrbStick from '@/components/home/base/OrbStick';
 import { useSurveyStore } from '@/store/surveyStore';
 
 const Scene = dynamic(() => import('@/components/game/Scene'), { ssr: false });
@@ -24,6 +25,9 @@ export default function Home() {
 
         {/* The home shell: fades out while the game runs, back on Disengage */}
         <OrreryNavigation hidden={isGameActive} />
+
+        {/* The orb stick: the controller on the site and in the game */}
+        <OrbStick />
 
         {/* Game HUD: fades in after the shell has gone */}
         <AnimatePresence>{isGameActive && <GameHUD key="hud" />}</AnimatePresence>

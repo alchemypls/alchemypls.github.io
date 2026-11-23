@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, type CSSProperties } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 import { useMedia } from "@/components/shared/lib/useMedia";
@@ -11,6 +11,7 @@ import { EntryDetail } from "@/components/shared/ui/content/EntryDetail";
 import { Leader } from "@/components/shared/ui/Leader";
 import { getSectionContent } from "@/components/home/pages";
 import { sectionById, type SectionId } from "@/components/home/sections";
+import { entryIndex, useSectionStore } from "@/components/home/sectionNav";
 
 /**
  * The content column (Layouts). Three layouts, picked per section in SECTIONS:
@@ -40,10 +41,9 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
   const config = useMemo(() => getSectionContent(activeSection), [activeSection]);
   const wide = useMedia("(min-width: 1280px)");
 
-  // The selection belongs to a section: a new section starts on its first entry
-  const [selection, setSelection] = useState({ section: activeSection as string, index: 0 });
-  const selected = selection.section === activeSection ? selection.index : 0;
-  const select = (index: number) => setSelection({ section: activeSection, index });
+  // The open entry (the orb stick steps it too)
+  const selected = useSectionStore(entryIndex);
+  const select = useSectionStore((s) => s.selectEntry);
 
   // Set when focus went down with the section that left
   const refocus = useRef(false);

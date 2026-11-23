@@ -145,5 +145,40 @@
     "kind": "evidence",
     "text": "The info readout's big title duplicates the section's h1, so it is aria-hidden and is no longer a heading; one h1 per section.",
     "why": "Screen readers heard the section name twice, at two heading levels."
+  },
+  {
+    "id": "orb-side-site",
+    "topic": "orb",
+    "kind": "question",
+    "text": "On the site the orb's ? (Cori) is shown disabled until her site lines exist. Keep it visible-but-disabled, or hide it on the site until step 9?",
+    "why": "A button that does nothing yet; the brief maps it to a site guide that needs lines the owner hasn't written."
+  },
+  {
+    "id": "orb-current-notch",
+    "topic": "orb",
+    "kind": "hypothesis",
+    "text": "The orb's section notch for the current section is gold (others text-muted/35); the aimed one scales 1.6× and turns gold while dialing.",
+    "why": "Without it the dial shows where you're aiming but not where you are; matches the rail's gold = current."
+  },
+  {
+    "id": "orb-z-play",
+    "topic": "shell",
+    "kind": "evidence",
+    "text": "In play the orb is z 50, not 30: the game canvas wrapper is z 40 in play, so at 30 the orb sat under it and couldn't be pressed.",
+    "why": "Shape's z ladder puts the orb at 30; the game layers weren't in it."
+  },
+  {
+    "id": "infobar-max-width",
+    "topic": "responsive",
+    "kind": "evidence",
+    "text": "The info readout's width stops short of the orb stick and its side button (100vw − 224 / 288 / 372 px), so long titles wrap; at 390, \"SELECTED WORKS\" and \"INITIATE SIMULATION\" take two lines.",
+    "why": "At display 28 the title ran under the orb's ? button on phones."
+  },
+  {
+    "id": "orb-tap-window",
+    "topic": "orb",
+    "kind": "question",
+    "text": "The 250 ms tap window measures press → release; if the page is busy (a section switch on a slow phone), a quick tap can arrive late and count as a press that didn't move (neither tap nor steer). Keep 250, or count any unmoved release as a tap on the site (where steering has no use without moving)?",
+    "why": "Seen in headless tests at 3 fps; untested on a real phone."
   }
 ]
