@@ -35,7 +35,7 @@ import { useSurveyStore } from "@/store/surveyStore";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
-import { orbCenter, pulseRadius } from "@/components/shared/lib/projection";
+import { orbCenter, pulse, pulseRadius } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
 import { dropoutWing, newDropoutClock, type AvatarProjection } from "../fx/avatarProjection";
 import { clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
@@ -366,6 +366,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         resetFxAt(g.fx, g.resumeAt);
       } else if (!playing) {
         g.resumeAt = { ...f.moth };
+        pulse(); // recall: the field comes up with a pulse as he beams into his tank
       }
       g.wasPlaying = playing;
     }
@@ -375,6 +376,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     while (g.acc >= FIXED_DT && n < MAX_SUBSTEPS) {
       // The field's edges hold the moth only in play (his tank can sit past them)
       stepWorld(w, input, TUNING, FIXED_DT, playing ? bounds : undefined);
+      if (!playing && vw.scale > 0 && Math.hypot(park.x - f.moth.x, park.y - f.moth.y) * vw.scale > Math.max(24, discR * 4)) {
+        // Away from his tank (the first sight of the site, back from play):
+        // he beams in (Opening: recall)
+        f.moth = { ...park };
+      }
       if (!playing) {
         const k = 1 - Math.exp(-FIXED_DT * 2.4);
         f.moth.x += (park.x - f.moth.x) * k;
@@ -479,7 +485,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     drawLiveFireworks(ctx, scene);
     drawOutlines(ctx, scene);
     drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers
-    drawSwarm(top, scene);
+    // On the site Cori is her own (home/cori, over the page); her game self
+    // and her glitter only fly in play
+    if (playing) drawSwarm(top, scene);
     if (playing) {
       drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost
       drawTieProgress(top, scene, CONSTELLATION_NAMES);

@@ -96,6 +96,7 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
 
   return (
     <div
+      data-draw-in=""
       className="pointer-events-none fixed inset-0 z-20 grid content-start justify-items-center px-4 transition-[padding-top] duration-(--duration-enter) ease-(--ease-standard) tablet:px-6"
       style={{ paddingTop: top, ["--top" as string]: top } as CSSProperties}
     >

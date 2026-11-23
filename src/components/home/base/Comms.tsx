@@ -12,13 +12,13 @@ function Links() {
     <>
       {SITE_LINKS.map((l) =>
         l.href ? (
-          <Button key={l.label} href={l.href} size="sm" aria-label={l.external ? `${l.label} (opens in a new tab)` : l.label}>
+          <Button key={l.label} data-cori-spot={l.label.toLowerCase()} href={l.href} size="sm" aria-label={l.external ? `${l.label} (opens in a new tab)` : l.label}>
             {l.label}
             {l.external && <span aria-hidden="true">↗</span>}
           </Button>
         ) : (
           // No URL from the owner yet: shown, but not a link
-          <Button key={l.label} size="sm" disabled title="Link coming soon">
+          <Button key={l.label} data-cori-spot={l.label.toLowerCase()} size="sm" disabled title="Link coming soon">
             {l.label}
             {l.external && <span aria-hidden="true">↗</span>}
           </Button>
@@ -54,7 +54,7 @@ export default function Comms() {
   }, [open]);
 
   return (
-    <aside aria-label="Links" className="pointer-events-auto fixed top-3 right-3 z-40 tablet:top-6 tablet:right-6 desktop:right-12">
+    <aside aria-label="Links" data-draw-in="" className="pointer-events-auto fixed top-3 right-3 z-40 tablet:top-6 tablet:right-6 desktop:right-12">
       {/* From 1100 wide: the plate (narrower, it would cover the rail's labels) */}
       <Plate className="hidden items-center gap-2 min-[1100px]:flex">
         <Links />
@@ -62,7 +62,7 @@ export default function Comms() {
 
       {/* Below 1100: LINKS opens a small Frame */}
       <div ref={boxRef} className="relative min-[1100px]:hidden">
-        <Button size="sm" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)}>
+        <Button size="sm" data-cori-spot="links" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)}>
           Links
         </Button>
         <AnimatePresence>

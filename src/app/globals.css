@@ -138,6 +138,11 @@ body {
   }
 }
 
+/* The Opening: the site's parts stay dark until space turns on */
+html[data-opening] [data-draw-in] {
+  opacity: 0;
+}
+
 /* Button loading: a 1px signal line scans along the bottom edge */
 @keyframes loading-scan {
   from {

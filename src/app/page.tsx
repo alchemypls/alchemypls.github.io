@@ -6,6 +6,8 @@ import OrreryNavigation from '@/components/home/base/Navigation';
 import GameHUD from '@/components/game/ui/GameHUD';
 import OrbStick from '@/components/home/base/OrbStick';
 import { ProjectionDefs } from '@/components/shared/ui/effects/Projection';
+import Opening from '@/components/home/opening/Opening';
+import SiteCori from '@/components/home/cori/SiteCori';
 import { useSurveyStore } from '@/store/surveyStore';
 
 const Scene = dynamic(() => import('@/components/game/Scene'), { ssr: false });
@@ -32,6 +34,12 @@ export default function Home() {
 
         {/* The orb stick: the controller on the site and in the game */}
         <OrbStick />
+
+        {/* The Opening: the transmitter holds until the site is ready, then docks */}
+        <Opening />
+
+        {/* C.O-R.I on the site: the guide (her game self flies in play) */}
+        <SiteCori />
 
         {/* Game HUD: fades in after the shell has gone */}
         <AnimatePresence>{isGameActive && <GameHUD key="hud" />}</AnimatePresence>

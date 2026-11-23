@@ -17,9 +17,14 @@ export default function RootLayout({
     <html
       lang="en"
       className={`dark ${rajdhani.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+      // The Opening: the site's parts wait for space to turn on (home/opening)
+      data-opening=""
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>
+        <noscript>
+          <style>{`html[data-opening] [data-draw-in]{opacity:1}#space-cover{display:none}`}</style>
+        </noscript>
         <SkipLink />
         <div className="relative">{children}</div>
       </body>

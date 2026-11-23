@@ -25,8 +25,8 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
 
   return (
     // Wraps before the orb stick and its side button (edge + orb + 52 + a gap)
-    <div className="projected fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40 max-w-[calc(100vw-224px)] tablet:max-w-[calc(100vw-288px)] desktop:max-w-[calc(100vw-372px)]">
-        <div ref={boxRef} className="flex flex-col gap-2 items-start text-left">
+    <div data-draw-in="" className="projected fixed left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12 pointer-events-auto z-40 max-w-[calc(100vw-224px)] tablet:max-w-[calc(100vw-288px)] desktop:max-w-[calc(100vw-372px)]">
+        <div ref={boxRef} data-info="" className="flex flex-col gap-2 items-start text-left">
           <div className="font-mono text-signal text-micro tablet:text-small tracking-spread uppercase">
             {orbContent.date}
           </div>
@@ -40,6 +40,7 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
               {/* The launch is alive: it glows at rest */}
               <Button
                 ref={launchRef}
+                data-cori-spot="launch"
                 variant="action"
                 size="lg"
                 onClick={() => setGameActive(true)}

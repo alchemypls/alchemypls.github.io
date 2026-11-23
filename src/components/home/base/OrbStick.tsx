@@ -11,6 +11,8 @@ import { getSectionContent } from "@/components/home/pages";
 import { SECTIONS, sectionById, type SectionId } from "@/components/home/sections";
 import { entryIndex, goToSection, useSectionStore } from "@/components/home/sectionNav";
 import { orbInput, pressOrb, type OrbPress } from "@/components/game/play/orbInput";
+import { useOpening } from "@/components/home/opening/openingStore";
+import { useCoriSite } from "@/components/home/cori/coriSite";
 
 /**
  * The orb stick (Responsive, Orb): one round controller for the site and the
@@ -59,10 +61,20 @@ function stepSite(d: 1 | -1) {
   });
 }
 
+/** A part of the transmitter turning about its centre at its own speed (SMIL: rotates about 0,0). */
+function Spin({ dur, reverse = false }: { dur: number; reverse?: boolean }) {
+  return <animateTransform attributeName="transform" type="rotate" from="0" to={reverse ? "-360" : "360"} dur={`${dur}s`} repeatCount="indefinite" />;
+}
+
 export default function OrbStick() {
   const playing = useSurveyStore((s) => s.isGameActive);
   const section = useSectionStore((s) => s.section);
   const calm = useReducedMotion();
+  // The Opening: the transmitter, big in the middle, until it docks (calm: it waits in its corner)
+  const phase = useOpening((s) => s.phase);
+  const mothOut = useOpening((s) => s.skyReady);
+  const transmitting = phase === "transmitter";
+  const centred = transmitting && !calm;
 
   const orbRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLButtonElement>(null);
@@ -81,14 +93,27 @@ export default function OrbStick() {
       setOrbCenter(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
     };
     report();
+    // Docking moves it by transform (no resize): follow it for the move's length
+    let raf = 0;
+    const until = performance.now() + 1600;
+    const follow = () => {
+      report();
+      if (performance.now() < until) raf = requestAnimationFrame(follow);
+    };
+    if (phase === "docked") raf = requestAnimationFrame(follow);
     const ro = new ResizeObserver(report);
     ro.observe(el);
     window.addEventListener("resize", report);
+    // …and where the move really ended (a slow frame can outlast the follow)
+    const onEnd = (e: TransitionEvent) => e.target === el && report();
+    el.addEventListener("transitionend", onEnd);
     return () => {
+      cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("resize", report);
+      el.removeEventListener("transitionend", onEnd);
     };
-  }, []);
+  }, [phase]);
 
   const flash = (which: Exclude<Lit, null>) => {
     setLit(which);
@@ -102,7 +127,10 @@ export default function OrbStick() {
 
   const press = (p: OrbPress) => {
     flash(p === "button1" ? "b1" : p === "button2" ? "b2" : "side");
+    const tour = useCoriSite.getState();
     if (useSurveyStore.getState().isGameActive) pressOrb(p);
+    else if (p === "side") tour.start(); // Cori, the site guide: her tour again
+    else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
     else if (p === "button1") stepSite(1);
     else if (p === "button2") stepSite(-1);
   };
@@ -205,6 +233,8 @@ export default function OrbStick() {
     <div
       ref={orbRef}
       data-own-swipe=""
+      data-cori-spot="orb"
+      inert={transmitting}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -213,11 +243,75 @@ export default function OrbStick() {
         // z 30 on the site (Shape's ladder); over the game canvas (40) in play
         "projected pointer-events-auto fixed touch-none select-none",
         playing ? "z-50" : "z-30",
-        "right-[calc(12px+env(safe-area-inset-right))] bottom-[calc(12px+env(safe-area-inset-bottom))] size-[136px]",
-        "tablet:right-[calc(24px+env(safe-area-inset-right))] tablet:bottom-[calc(24px+env(safe-area-inset-bottom))] tablet:size-[168px]",
-        "desktop:right-[calc(48px+env(safe-area-inset-right))] desktop:bottom-[calc(48px+env(safe-area-inset-bottom))] desktop:size-[200px]",
+        // Page edge + size per tier, as vars so the transmitter can centre from them
+        "[--edge:12px] [--size:136px] tablet:[--edge:24px] tablet:[--size:168px] desktop:[--edge:48px] desktop:[--size:200px]",
+        "right-[calc(var(--edge)+env(safe-area-inset-right))] bottom-[calc(var(--edge)+env(safe-area-inset-bottom))] size-(--size)",
+        "transition-[translate,scale] duration-(--duration-scene) ease-(--ease-standard)",
+        centred && "translate-x-[calc(var(--size)/2+var(--edge)-50vw)] translate-y-[calc(var(--size)/2+var(--edge)-50dvh)] scale-150",
       )}
     >
+      {/* The transmitter's moving parts: rings, a gear and shapes turning at
+          their own speeds, the link ring going out. They fade as it docks. */}
+      <svg
+        aria-hidden="true"
+        viewBox="-100 -100 200 200"
+        className={cn(
+          "pointer-events-none absolute -inset-[30%] overflow-visible text-signal transition-opacity duration-(--duration-slow)",
+          transmitting ? "opacity-100" : "opacity-0",
+        )}
+      >
+        <g>{!calm && <Spin dur={24} />}
+          <circle r="96" fill="none" stroke="currentColor" strokeOpacity=".45" strokeDasharray="2 6" />
+        </g>
+        <g>{!calm && <Spin dur={9} reverse />}
+          {/* the gear: teeth as a dashed thick ring */}
+          <circle r="86" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="5" strokeDasharray="4 5.2" />
+          <circle r="82" fill="none" stroke="currentColor" strokeOpacity=".5" />
+        </g>
+        <g>{!calm && <Spin dur={14} />}
+          <polygon points="0,-90 78,45 -78,45" fill="none" stroke="var(--color-gold)" strokeOpacity=".5" />
+        </g>
+        <g>{!calm && <Spin dur={19} reverse />}
+          <rect x="-60" y="-60" width="120" height="120" fill="none" stroke="currentColor" strokeOpacity=".4" transform="rotate(45)" />
+        </g>
+        <circle r="70" fill="none" stroke="currentColor" strokeOpacity=".6">
+          {/* the link ring: going out, again and again */}
+          {!calm && (
+            <>
+              <animate attributeName="r" values="70;100" dur="2.4s" repeatCount="indefinite" />
+              <animate attributeName="stroke-opacity" values=".6;0" dur="2.4s" repeatCount="indefinite" />
+            </>
+          )}
+        </circle>
+      </svg>
+
+      {/* The cocoon at the field's centre: it opens when the moth is out */}
+      <svg
+        aria-hidden="true"
+        viewBox="-20 -30 40 60"
+        className="pointer-events-none absolute top-[38%] left-[42%] h-[24%] w-[16%] overflow-visible"
+      >
+        {[-1, 1].map((side) => (
+          <g
+            key={side}
+            className="transition-[transform,opacity] duration-(--duration-slow) ease-(--ease-exit)"
+            style={{
+              transform: mothOut ? `translateX(${side * 14}px) rotate(${side * 25}deg)` : "none",
+              opacity: mothOut ? 0 : 1,
+            }}
+          >
+            <path
+              d={side < 0 ? "M0,-28 C-16,-20 -16,20 0,28" : "M0,-28 C16,-20 16,20 0,28"}
+              fill="color-mix(in srgb, var(--color-signal) 10%, transparent)"
+              stroke="var(--color-signal)"
+              strokeOpacity=".9"
+            />
+            {[-14, -4, 6, 16].map((y) => (
+              <path key={y} d={`M0,${y} q${side * 9},-3 ${side * 12},${-1 + y * 0.05}`} fill="none" stroke="var(--color-signal)" strokeOpacity=".5" />
+            ))}
+          </g>
+        ))}
+      </svg>
       {/* The ring: a see-through frame, frosted outside the tank (the disc
           shows the moth clear) */}
       <span aria-hidden="true" className="absolute inset-0 isolate rounded-full border border-signal/35 bg-void/35">
@@ -263,6 +357,7 @@ export default function OrbStick() {
           ring,
           focus,
           lit === "b2" && "shadow-glow-active text-text",
+          transmitting && "opacity-0",
         )}
       >
         <span aria-hidden="true">▴</span>
@@ -284,23 +379,24 @@ export default function OrbStick() {
         <PressBurst />
       </button>
 
-      {/* The side: Cori (in the game; her site guide waits on her site lines) */}
+      {/* The side: Cori (the game: ask her; the site: her tour again) */}
       <button
         type="button"
         data-orb-button=""
         aria-label="Cori, help"
-        disabled={!playing}
+
         onClick={() => press("side")}
         className={cn(
           "absolute top-[calc(50%-22px)] right-[calc(100%+8px)] size-11 overflow-hidden border bg-void/35 font-mono text-small backdrop-blur-xs [--glow-color:var(--color-flame)]",
           ring,
           focus,
-          playing ? "border-flame text-flame hover:text-text" : "cursor-not-allowed border-text-faint/35 text-text-faint",
+          "border-flame text-flame hover:text-text",
           lit === "side" && "shadow-glow-active text-text",
+          transmitting && "opacity-0",
         )}
       >
         <span aria-hidden="true">?</span>
-        {playing && <PressBurst />}
+        <PressBurst />
       </button>
     </div>
   );

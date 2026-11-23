@@ -78,7 +78,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
   };
 
   return (
-    <nav aria-label="Sections" className="projected fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+    <nav aria-label="Sections" data-draw-in="" className="projected fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
       <div className="relative w-[320px] tablet:w-[420px]">
 
         {/* Grid: one column per section, all aligned */}
@@ -102,7 +102,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 )}
 
                 {/* Dot on the line */}
-                <div aria-hidden="true" className="relative my-1">
+                <div aria-hidden="true" data-cori-spot={isActive ? "rail" : undefined} className="relative my-1">
                   <div
                     className={cn(
                       "w-1.5 h-1.5 rounded-full transition-colors duration-(--duration-base)",

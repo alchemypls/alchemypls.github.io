@@ -215,5 +215,47 @@
     "kind": "evidence",
     "text": "The orb ring's backdrop frost is masked off the stick disc (radial mask at 40%) so the moth shows clear in his tank; the ring outside it stays frosted.",
     "why": "Under a 4px blur the moth was a smudge."
+  },
+  {
+    "id": "cori-lines-needed",
+    "topic": "opening",
+    "kind": "question",
+    "text": "Cori's lines are needed for: tour stops orb, comms, rail, entry, mission; and a landing line per section (about, work, skills, projects, osc, play). Until then production's tour is the welcome alone and she lands silently. Dev builds show [line needed: …] markers.",
+    "why": "Never invent Cori's lines; the Opening gives only the welcome."
+  },
+  {
+    "id": "tour-sections",
+    "topic": "opening",
+    "kind": "hypothesis",
+    "text": "The tour's entry stop takes you to Work and the mission stop to Play (on NEXT, never by itself); the rail stop perches on the current dot, not the label.",
+    "why": "An entry needs a Menu list on screen; perching on the rail label hid it (the rail sits at the screen's top edge)."
+  },
+  {
+    "id": "plate-placement",
+    "topic": "orb",
+    "kind": "evidence",
+    "text": "Cori's plate tries 10 places around her and takes the one that covers the least of frames, the info readout, the rail, comms, the orb and LAUNCH (then the nearest), re-checked every 0.5 s or when she moves.",
+    "why": "'Never covers content': the side-with-more-room rule put it over the Play title."
+  },
+  {
+    "id": "transmitter-parts",
+    "topic": "opening",
+    "kind": "hypothesis",
+    "text": "Transmitter parts as built: dashed outer ring (24 s), toothed gear ring (9 s, reverse), gold triangle (14 s), square (19 s, reverse), link ring out every 2.4 s; centred at 1.5×; the cocoon is a two-half signal outline with wrap lines.",
+    "why": "The brief named the parts (rings, a gear, geometric shapes) but not their look or speeds."
+  },
+  {
+    "id": "skip-position",
+    "topic": "opening",
+    "kind": "evidence",
+    "text": "SKIP › sits bottom-centre during the transmitter.",
+    "why": "Bottom-right overlapped the orb when calm (it waits in its corner)."
+  },
+  {
+    "id": "side-replays-tour",
+    "topic": "orb",
+    "kind": "evidence",
+    "text": "On the site the orb's ? is enabled and replays Cori's tour (Opening: 'the side button replays it').",
+    "why": "Answers orb-side-site: no longer disabled."
   }
 ]

@@ -6,6 +6,7 @@ import { Preload } from "@react-three/drei";
 import Universe from "./universe/stars/north_hem/autumn_stars";
 import { PlayLayers } from "./play/SkyPlay";
 import { SKY_MAX_DPR } from "./render/pixelRatio";
+import { useOpening } from "@/components/home/opening/openingStore";
 
 /**
  * The 3D sky with the game drawn over it: canvases stacked on the R3F canvas —
@@ -14,8 +15,8 @@ import { SKY_MAX_DPR } from "./render/pixelRatio";
  * over them (butterfly, moth, HUD bits).
  * Clicks land on the R3F canvas and are picked up from the wrapper.
  *
- * Covered in black until the sky has loaded and drawn its first frames, then
- * faded in, so loading (data, shader compiles) never shows.
+ * Covered in black (#space-cover) until the Opening turns space on, after the
+ * sky has loaded and drawn its first frames, so loading never shows.
  */
 export default function Scene({ children }: { children?: React.ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -24,7 +25,6 @@ export default function Scene({ children }: { children?: React.ReactNode }) {
   const flamesRef = useRef<HTMLCanvasElement>(null);
   const topRef = useRef<HTMLCanvasElement>(null);
   const [layers, setLayers] = useState<PlayLayers>({ root: null, art: null, overlay: null, flames: null, top: null });
-  const [ready, setReady] = useState(false);
   useEffect(() => {
     setLayers({
       root: rootRef.current, art: artRef.current, overlay: overlayRef.current,
@@ -42,7 +42,7 @@ export default function Scene({ children }: { children?: React.ReactNode }) {
       >
         <Suspense fallback={null}>
           <color attach="background" args={['#000000']} />
-          <Universe layers={layers} onReady={() => setReady(true)} />
+          <Universe layers={layers} onReady={useOpening.getState().setSkyReady} />
           {children}
           <Preload all />
         </Suspense>
@@ -50,10 +50,10 @@ export default function Scene({ children }: { children?: React.ReactNode }) {
       <canvas ref={artRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       <canvas ref={overlayRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       <canvas ref={flamesRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+      {/* Space is dark until the Opening turns it on; the moth's layer sits over
+          it (he comes out of his cocoon in the transmitter) */}
+      <div id="space-cover" className="absolute inset-0 bg-void pointer-events-none" />
       <canvas ref={topRef} className="absolute inset-0 w-full h-full pointer-events-none" />
-      <div
-        className={`absolute inset-0 bg-void pointer-events-none transition-opacity duration-(--duration-scene) ease-(--ease-enter) ${ready ? "opacity-0" : "opacity-100"}`}
-      />
     </div>
   );
 }

@@ -158,3 +158,41 @@ Left on purpose:
 - No visible ring travelling over the sky: the pulse shows only on surfaces, as on the mockup.
 - The Opening's transmitter state and the recall beam (step 7); Cori's landing pulse comes with her landings (step 7).
 - Performance not measured on a real device. The cost: a repaint of each projected surface 5×/s (drift and shimmer), a style update per frame during a ~1 s pulse, and a clipped arc pass per wing per frame. Worth a look on an integrated GPU.
+
+## 2026-11-23 — apply: Opening + Cori on the site — the black load cover → the transmitter; Cori's site guide (0 raw colors: tokens, signal / gold / flame)
+
+What changed:
+- Opening (`home/opening/`):
+  - The orb starts as the transmitter, centred at 1.5×. Its moving parts turn at their own speeds (SVG, rotating about the centre): a dashed outer ring, a gear (a toothed ring), a gold triangle and a square, and a link ring going out every 2.4 s.
+  - A two-half cocoon sits in the tank and opens (the halves swing apart and fade) once the sky has drawn its first frames, with the moth already in the tank under it.
+  - It holds until the site is ready to show (fonts + the sky's first frames; the content is static) + 1 s, then docks over DUR.scene.
+  - Docking, space turns on: the sky's cover flickers off, then each part of the site (rail, comms, content, info readout) flickers on when the pulse from the orb reaches it.
+  - SKIP › (bottom-centre) and Esc dock at once.
+  - `html[data-opening]` keeps the parts dark from the first paint; there's a `<noscript>` fallback.
+  - Calm: the orb waits in its corner, nothing turns, and everything fades in together.
+- The moth's tank: he's placed in it from the first frame, and beams back whenever he's away (back from play: "recall", with a pulse as the field comes up).
+- Cori on the site (`home/cori/`): the fire butterfly on her own canvas (z 50, never takes pointer events), drawn with the game's art and the step-6 projection pass.
+  - She sparks out of the orb once space is on. Flights are varied bezier curves, 0.6–2.4 s by distance, and she perches on the top edge of her target, following it.
+  - The tour runs once (`localStorage cori-tour`): welcome (at the orb) → orb → comms (résumé, or LINKS on narrow screens) → rail (on the current dot, not over its label) → one entry (goes to #work) → mission (goes to #play, on LAUNCH SHIP).
+  - NEXT moves on, from her plate or the orb's button 1. SKIP TOUR is on every stop but the last. The orb's ? replays the tour (enabled on the site now).
+  - After the tour, a section change sends her to that section's spot (a pulse on landing). Idles every 8–20 s: a loop (40%), a rest on a frame's top corner (35%), or a visit to the orb (25%). Phones get the orb visit only.
+  - Her plate: a reading Plate (C.O-R.I eyebrow, signal dot, typewriter at the game's rate) with a signal leader to her. It sits wherever around her covers the least (frames, info readout, rail, comms, orb, LAUNCH). It shows 4–9 s by length, or until NEXT on the tour.
+  - One polite live region reads each line once.
+  - Calm: no flights or idles; she's at the spot, lines whole.
+- Lines: only the welcome, exactly as the Opening gives it. Every other tour line and every spot line is empty (`home/cori/coriSite.ts`). Production skips empty tour stops, so today the tour is the welcome alone, and she lands on spots silently. Development shows `[line needed: <stop>]` so the whole tour can be walked.
+- On the site the game's butterfly and her glitter aren't drawn (Cori is her own there); in play she is the game's butterfly as before.
+
+Checked: headless Chrome at 1440×900 (production and dev).
+- Production: the transmitter → dock → the welcome on the orb; Esc with reduced motion (corner orb, still, welcome whole); NEXT → Play → LAUNCH → Esc → moth beamed back into his tank and Cori landed on LAUNCH SHIP.
+- Dev: the full tour stop by stop, with the right sections and her plate off the content (on Play it went above the title, not over LAUNCH). `cori-tour` = done after.
+- Typecheck and lint clean, build passes.
+
+Fixed along the way:
+- The orb's centre was recorded mid-dock on slow frames (the tank stayed mid-screen); it now reports again on `transitionend`.
+- The plate covered the Play title: the column's `<main>` was counted as one big block.
+
+Left on purpose:
+- Every Cori line but the welcome (the owner's); step 9.
+- "LAUNCH: the moth flies to the centre": he still jumps to where play resumes and the camera follows him there.
+- Her REPLAY TOUR on the plate (leaning): the orb's ? does it for now. "? calls Cori to what you're looking at" (leaning) isn't built.
+- Idle weights and timing are the brief's numbers, untuned.

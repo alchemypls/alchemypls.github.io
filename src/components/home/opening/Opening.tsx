@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect } from "react";
+import { Button } from "@/components/shared/ui/Button";
+import { prefersReducedMotion } from "@/components/shared/lib/motion";
+import { PULSE_SPEED, pulse, rectDistance } from "@/components/shared/lib/projection";
+import { useOpening } from "./openingStore";
+
+/** After the site is ready to show, the transmitter holds this much longer (ms). */
+const HOLD_AFTER_READY = 1000;
+
+// A screen flickering on (ends on the element's own opacity)
+const FLICKER: Keyframe[] = [
+  { opacity: 0 },
+  { opacity: 0.6, offset: 0.18 },
+  { opacity: 0.1, offset: 0.3 },
+  { opacity: 0.85, offset: 0.5 },
+  { opacity: 0.3, offset: 0.62 },
+  {},
+];
+
+/**
+ * Space turns on: the sky's cover flickers off, then every [data-draw-in]
+ * part of the site flickers on as the pulse from the orb reaches it, nearest
+ * first. Calm: everything fades in together.
+ */
+function spaceOn() {
+  const root = document.documentElement;
+  const calm = prefersReducedMotion();
+  const cover = document.getElementById("space-cover");
+  const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-draw-in]"));
+  for (const el of parts) el.style.opacity = "0";
+  root.removeAttribute("data-opening");
+
+  if (cover) {
+    const a = cover.animate(
+      calm ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0.3, offset: 0.2 }, { opacity: 0.85, offset: 0.35 }, { opacity: 0.1, offset: 0.6 }, { opacity: 0.5, offset: 0.75 }, { opacity: 0 }],
+      { duration: calm ? 300 : 900, easing: "linear", fill: "forwards" },
+    );
+    a.onfinish = () => (cover.style.display = "none");
+  }
+
+  // The UI after the sky: a beat, then the ring from the orb draws it in
+  const start = calm ? 150 : 600;
+  window.setTimeout(() => {
+    pulse();
+    for (const el of parts) {
+      const at = calm ? 0 : rectDistance(el.getBoundingClientRect()) / PULSE_SPEED;
+      window.setTimeout(() => {
+        el.style.opacity = "";
+        el.animate(calm ? [{ opacity: 0 }, {}] : FLICKER, { duration: calm ? 300 : 420, easing: "linear" });
+      }, at);
+    }
+  }, start);
+}
+
+/**
+ * The Opening's clock: hold the transmitter until the site is ready to show
+ * (fonts, the sky's first frames; the section's content is already there),
+ * then one second more, then dock. SKIP › and Esc dock at once.
+ */
+export default function Opening() {
+  const phase = useOpening((s) => s.phase);
+  const skyReady = useOpening((s) => s.skyReady);
+  const dock = useOpening((s) => s.dock);
+
+  // Ready → +1 s → dock
+  useEffect(() => {
+    if (phase !== "transmitter" || !skyReady) return;
+    let t = 0;
+    let gone = false;
+    document.fonts.ready.then(() => {
+      if (!gone) t = window.setTimeout(dock, HOLD_AFTER_READY);
+    });
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [phase, skyReady, dock]);
+
+  // Esc skips
+  useEffect(() => {
+    if (phase !== "transmitter") return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dock();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, dock]);
+
+  // Docked: space on
+  useEffect(() => {
+    if (phase === "docked") spaceOn();
+  }, [phase]);
+
+  if (phase !== "transmitter") return null;
+  return (
+    // Bottom-centre: clear of the transmitter, centred or (calm) waiting in its corner
+    <div className="pointer-events-auto fixed bottom-3 left-1/2 z-[60] -translate-x-1/2 tablet:bottom-6 desktop:bottom-12">
+      <Button size="sm" onClick={dock}>
+        Skip <span aria-hidden="true">›</span>
+      </Button>
+    </div>
+  );
+}
