@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/shared/ui/Button";
 import { useSurveyStore } from "@/store/surveyStore";
 import type { OrbContent } from "@/components/home/pages/types";
+import { sectionById } from "@/components/home/sections";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 
 interface InfoBarProps {
@@ -28,8 +29,8 @@ export default function InfoBar({ activeSection, orbContent }: InfoBarProps) {
           <div className="font-mono text-signal text-micro tablet:text-small tracking-spread uppercase">
             {orbContent.date}
           </div>
-          <h2 className="font-display text-display desktop:text-hero font-bold tracking-wide leading-tight text-text">
-            {orbContent.title}
+          <h2 className="font-display text-display desktop:text-hero font-bold uppercase tracking-wide leading-tight text-text">
+            {sectionById(activeSection)?.title}
           </h2>
 
           {orbContent.role == null ? (

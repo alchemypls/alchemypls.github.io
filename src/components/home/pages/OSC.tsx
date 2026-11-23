@@ -21,7 +21,6 @@ const CONTRIBUTIONS: Entry[] = [
 
 export function getOSCSection(): SectionConfig {
   return {
-    heading: "Open Source",
     panelContent: (
       <p>
         Active contributor to the open-source ecosystem. Building tools that empower other
@@ -30,6 +29,6 @@ export function getOSCSection(): SectionConfig {
     ),
     deckContent: null,
     entries: CONTRIBUTIONS,
-    orbContent: { title: "OSC", date: "NETWORK", role: "Open Source" },
+    orbContent: { date: "NETWORK", role: "Open Source" },
   };
 }

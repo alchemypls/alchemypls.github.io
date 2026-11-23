@@ -2,7 +2,6 @@ import type { SectionConfig } from "./types";
 
 export function getAboutSection(): SectionConfig {
   return {
-    heading: "About Me",
     panelContent: (
       <>
         <p>
@@ -14,6 +13,6 @@ export function getAboutSection(): SectionConfig {
       </>
     ),
     deckContent: null,
-    orbContent: { title: "ABOUT ME", date: "PROFILE", role: "Richard Nunez" },
+    orbContent: { date: "PROFILE", role: "Richard Nunez" },
   };
 }

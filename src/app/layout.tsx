@@ -19,9 +19,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>
-        <main className="relative">
-          {children}
-        </main>
+        <div className="relative">{children}</div>
       </body>
     </html>
   );

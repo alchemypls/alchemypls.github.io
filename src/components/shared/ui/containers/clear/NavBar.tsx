@@ -1,24 +1,14 @@
 "use client";
 
-import { motion, MotionValue } from "framer-motion";
+import { motion } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
-import { scrollBehavior } from "@/components/shared/lib/motion";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
+import { SECTIONS } from "@/components/home/sections";
+import { goToSection } from "@/components/home/sectionNav";
 
 interface StarRailProps {
   activeSection: string;
-  scrollProgress: MotionValue<number>;
 }
-
-const SECTIONS = ["about", "work", "skills", "projects", "osc", "play"];
-const LABELS: Record<string, string> = {
-  about: "ABOUT ME",
-  work: "WORK EXP",
-  skills: "SKILLS/SCHOOL",
-  projects: "PROJECTS",
-  osc: "OSC",
-  play: "PLAY GAME"
-};
 
 // Rail labels: mono micro caps; rest faint, hover muted, the current section gold (Controls)
 const labelClass = (active: boolean) =>
@@ -39,33 +29,25 @@ const stemClass = (active: boolean) =>
     active ? "bg-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "bg-text-faint/40",
   );
 
-function goTo(i: number) {
-  const container = document.querySelector(".overflow-y-auto");
-  if (!container) return;
-  const maxScroll = container.scrollHeight - container.clientHeight;
-  const targetTop = (i / (SECTIONS.length - 1)) * maxScroll;
-  container.scrollTo({ top: targetTop, behavior: scrollBehavior() });
-}
-
 export default function StarRail({ activeSection }: StarRailProps) {
   return (
-    <div className="projected fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+    <nav aria-label="Sections" className="projected fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
       <div className="relative w-[320px] tablet:w-[420px]">
 
         {/* Grid: one column per section, all aligned */}
         <div className="grid grid-cols-6">
           {SECTIONS.map((section, i) => {
             const isAbove = i % 2 === 0;
-            const isActive = activeSection === section;
+            const isActive = activeSection === section.id;
 
             return (
-              <div key={section} className="flex flex-col items-center">
+              <div key={section.id} className="flex flex-col items-center">
 
                 {/* Top label + stem (only for above items) */}
                 {isAbove ? (
                   <>
-                    <button onClick={() => goTo(i)} aria-current={isActive || undefined} className={cn(labelClass(isActive), "mb-1")}>
-                      {LABELS[section]}
+                    <button onClick={() => goToSection(section.id)} aria-current={isActive || undefined} className={cn(labelClass(isActive), "mb-1")}>
+                      {section.rail}
                       <PressBurst />
                     </button>
                     <div className={stemClass(isActive)} />
@@ -96,8 +78,8 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 {!isAbove ? (
                   <>
                     <div className={stemClass(isActive)} />
-                    <button onClick={() => goTo(i)} aria-current={isActive || undefined} className={cn(labelClass(isActive), "mt-1")}>
-                      {LABELS[section]}
+                    <button onClick={() => goToSection(section.id)} aria-current={isActive || undefined} className={cn(labelClass(isActive), "mt-1")}>
+                      {section.rail}
                       <PressBurst />
                     </button>
                   </>
@@ -113,6 +95,6 @@ export default function StarRail({ activeSection }: StarRailProps) {
         <div className="absolute left-0 right-0 h-px bg-line" style={{ top: "50%" }} />
 
       </div>
-    </div>
+    </nav>
   );
 }

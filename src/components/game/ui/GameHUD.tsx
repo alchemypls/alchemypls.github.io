@@ -8,6 +8,8 @@ import CoriBubble from '@/components/game/cori/CoriBubble';
 import { DUR, EASE } from '@/components/shared/lib/motion';
 
 // Dev controls (dev builds only, not designed): quiet sm Buttons on a Plate
+/** Dev-only HUD (not part of the design): only in `next dev`. */
+const DEV = process.env.NODE_ENV === "development";
 const DEV_LABEL = 'font-mono text-micro tracking-spaced text-text-faint uppercase w-12';
 
 export default function GameHUD() {
@@ -28,22 +30,24 @@ export default function GameHUD() {
     <motion.div
       className="fixed inset-0 z-50 pointer-events-none"
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: DUR.slow, ease: EASE.enter }}
+      animate={{ opacity: 1, transition: { duration: DUR.slow, delay: DUR.scene, ease: EASE.enter } }}
+      exit={{ opacity: 0, transition: { duration: DUR.base, ease: EASE.exit } }}
     >
       {/* Top bar */}
-      <div className="absolute top-0 left-0 right-0 flex items-start justify-end p-3 tablet:p-6 desktop:p-12">
+      {/* Disengage sits where the comms plate was */}
+      <div className="absolute top-0 left-0 right-0 flex items-start justify-end pt-3 px-3 tablet:pt-6 tablet:px-6 desktop:px-12">
 
         {/* Exit button */}
         <div className="pointer-events-auto">
           <Button variant="quiet" size="md" onClick={() => setGameActive(false)}>
-            ← Disengage
+            ← <span className="tablet:hidden">Exit</span>
+            <span className="hidden tablet:inline">Disengage</span>
           </Button>
         </div>
       </div>
 
-      {/* Dev controls */}
-      <Plate className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
+      {/* Dev builds only (Shell): the dev controls, the controls hint and progress */}
+      {DEV && <Plate className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
         {/* Zoom */}
         <div className="flex items-center gap-2">
           <span className={DEV_LABEL}>Zoom</span>
@@ -71,13 +75,12 @@ export default function GameHUD() {
             Reset
           </Button>
         </div>
-      </Plate>
+      </Plate>}
 
       {/* C.O-R.I, riding on the butterfly */}
       <CoriBubble />
 
-      {/* Bottom bar */}
-      <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
+      {DEV && <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
         {/* Controls hint */}
         <div className="font-mono text-micro tracking-spaced text-text-faint uppercase leading-relaxed">
           WASD · move · Shift · thrust · hold LMB / space · silk · RMB / R · recall · C · ask C.O-R.I
@@ -89,7 +92,7 @@ export default function GameHUD() {
             {scannedNodeIds.length} nodes scanned
           </span>
         </div>
-      </div>
+      </div>}
 
     </motion.div>
   );

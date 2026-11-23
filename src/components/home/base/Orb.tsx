@@ -4,16 +4,14 @@ import { motion, MotionValue, useTransform } from "framer-motion";
 import { useRef, useCallback, useState } from "react";
 import ReceiverDiamond from "@/components/shared/ui/containers/gem/Diamond";
 import { useSurveyStore } from "@/store/surveyStore";
-import type { OrbContent } from "@/components/home/pages/types";
 
 interface ContentOrbProps {
   activeSection: string;
   scrollProgress: MotionValue<number>;
   onScrollTo?: (progress: number) => void;
-  orbContent: OrbContent;
 }
 
-export default function ContentOrb({ activeSection, scrollProgress, onScrollTo, orbContent }: ContentOrbProps) {
+export default function ContentOrb({ activeSection, scrollProgress, onScrollTo }: ContentOrbProps) {
   const setGameActive = useSurveyStore((state) => state.setGameActive);
   const isGameActive = useSurveyStore((state) => state.isGameActive);
   const orbRef = useRef<HTMLDivElement>(null);

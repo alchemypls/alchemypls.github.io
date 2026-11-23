@@ -1,55 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DUR, EASE } from "@/components/shared/lib/motion";
+import { useMedia } from "@/components/shared/lib/useMedia";
 import { Frame } from "@/components/shared/ui/containers/Frame";
 import { MenuList } from "@/components/shared/ui/containers/MenuList";
 import { Body } from "@/components/shared/ui/content/Text";
 import { EntryDetail } from "@/components/shared/ui/content/EntryDetail";
-import {
-  getAboutSection,
-  getExperienceSection,
-  getSkillsSection,
-  getProjectsSection,
-  getOSCSection,
-  getPlaySection,
-  type SectionConfig,
-} from "@/components/home/pages";
+import { Leader } from "@/components/shared/ui/Leader";
+import { getSectionContent } from "@/components/home/pages";
+import { sectionById, type SectionId } from "@/components/home/sections";
 
-// ────────────────────────────────────────────────────────────
-// Layout Types
-// ────────────────────────────────────────────────────────────
+/**
+ * The content column (Layouts). Three layouts, picked per section in SECTIONS:
+ * - readout (About, Skills): one 540 Frame.
+ * - menu-detail (Work, Projects, Open Source): the intro Frame, then from 1280
+ *   wide the Menu list (280) and its alive Detail (460) side by side with a gold
+ *   leader; below 1280 one Frame whose selected row opens in place.
+ * - launch (Play): no frames; the info readout carries LAUNCH SHIP.
+ * Content stays between the rail and the bottom corners and scrolls inside
+ * its Frame, never the page.
+ */
 
-type LayoutMode = "large-panel" | "small-panel-with-deck" | "no-panel";
-
-interface ContentLayoutProps {
-  activeSection: string;
-}
-
-// ────────────────────────────────────────────────────────────
-// Section Resolver
-// ────────────────────────────────────────────────────────────
-
-const SECTION_GETTERS: Record<string, () => SectionConfig> = {
-  about: getAboutSection,
-  work: getExperienceSection,
-  skills: getSkillsSection,
-  projects: getProjectsSection,
-  osc: getOSCSection,
-  play: getPlaySection,
-};
-
-function resolveSection(section: string): SectionConfig | null {
-  const getter = SECTION_GETTERS[section];
-  return getter ? getter() : null;
-}
-
-function getLayoutMode(section: string): LayoutMode {
-  if (section === "play") return "no-panel";
-  if (section === "about") return "large-panel";
-  return "small-panel-with-deck";
-}
+// Clear the rail: at the 10px type floor it reaches ~84px down (Layouts said 72)
+const TOP = { readout: "max(14vh, 96px)", "menu-detail": "max(8vh, 96px)" } as const;
+// Room kept under the column for the info readout and the orb, per tier
+const COLUMN_HEIGHT = "h-[calc(100dvh-var(--top)-160px)] tablet:h-[calc(100dvh-var(--top)-200px)] desktop:h-[calc(100dvh-var(--top)-180px)]";
 
 // Section content swaps with a short fade (the projection's draw-in replaces it in step 6)
 const swap = {
@@ -58,80 +35,122 @@ const swap = {
   exit: { opacity: 0, transition: { duration: DUR.base, ease: EASE.exit } },
 };
 
-const COLUMN = "pointer-events-auto w-[min(92vw,var(--width-panel))]";
-
-// ────────────────────────────────────────────────────────────
-// ContentLayout Component
-// ────────────────────────────────────────────────────────────
-
-export default function ContentLayout({ activeSection }: ContentLayoutProps) {
-  const config = useMemo(() => resolveSection(activeSection), [activeSection]);
-  const layoutMode = getLayoutMode(activeSection);
+export default function ContentLayout({ activeSection }: { activeSection: SectionId }) {
+  const section = sectionById(activeSection);
+  const config = useMemo(() => getSectionContent(activeSection), [activeSection]);
+  const wide = useMedia("(min-width: 1280px)");
 
   // The selection belongs to a section: a new section starts on its first entry
-  const [selection, setSelection] = useState({ section: activeSection, index: 0 });
+  const [selection, setSelection] = useState({ section: activeSection as string, index: 0 });
   const selected = selection.section === activeSection ? selection.index : 0;
   const select = (index: number) => setSelection({ section: activeSection, index });
 
-  if (layoutMode === "no-panel" || !config) return null;
+  // Leader anchors (wide Menu + Detail)
+  const rowRef = useRef<HTMLButtonElement | null>(null);
+  const detailRef = useRef<HTMLElement | null>(null);
 
-  const isLarge = layoutMode === "large-panel";
+  if (!section || section.layout === "launch") return null;
+
   const entries = config.entries ?? [];
   const entry = entries[selected];
   const idBase = `section-${activeSection}`;
   const panelId = `${idBase}-detail`;
+  const top = TOP[section.layout];
 
   return (
     <div
-      className="fixed inset-0 z-20 pointer-events-none grid content-start justify-items-center"
-      // Clear the rail: at the 10px type floor it reaches ~84px down (Layouts said 72)
-      style={{ paddingTop: isLarge ? "max(14vh, 96px)" : "max(8vh, 96px)" }}
+      className="pointer-events-none fixed inset-0 z-20 grid content-start justify-items-center px-4 tablet:px-6"
+      style={{ paddingTop: top, ["--top" as string]: top } as CSSProperties}
     >
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={activeSection} {...swap} className="grid justify-items-center gap-y-2 tablet:gap-y-4">
-          {/* Intro: the section's own frame, title in its header */}
-          <Frame variant="reading" title={config.heading} titleAs="h1" className={COLUMN}>
-            <Body>{config.panelContent}</Body>
-          </Frame>
-
-          {/* Free-form content (Skills' readouts) */}
-          {config.deckContent && (
-            <Frame variant="reading" className={`${COLUMN} max-h-[50vh] overflow-y-auto overscroll-contain tablet:max-h-none`}>
-              {config.deckContent}
+        <motion.main
+          id="content"
+          key={activeSection}
+          {...swap}
+          className={`flex w-full flex-col items-center gap-2 tablet:gap-4 ${COLUMN_HEIGHT}`}
+        >
+          {section.layout === "readout" ? (
+            /* Readout: one Frame, everything in it */
+            <Frame
+              variant="reading"
+              title={section.title}
+              titleAs="h1"
+              className="pointer-events-auto max-h-full w-full max-w-(--width-panel)"
+              scrollClassName=""
+            >
+              <Body>{config.panelContent}</Body>
+              {config.deckContent && (
+                <>
+                  <hr className="my-6 border-line" />
+                  {config.deckContent}
+                </>
+              )}
             </Frame>
-          )}
-
-          {/* Menu list + its Detail */}
-          {entries.length > 0 && (
+          ) : (
             <>
-              <MenuList
-                entries={entries}
-                selected={selected}
-                onSelect={select}
-                label={config.heading}
-                idBase={idBase}
-                panelId={panelId}
-                className={COLUMN}
-              />
-              {entry && (
-                <Frame
-                  variant="reading"
-                  alive
-                  id={panelId}
-                  role="tabpanel"
-                  aria-labelledby={`${idBase}-tab-${selected}`}
-                  className={COLUMN}
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div key={selected} {...swap}>
-                      <EntryDetail entry={entry} />
-                    </motion.div>
-                  </AnimatePresence>
-                </Frame>
+              {/* Intro */}
+              <Frame
+                variant="reading"
+                title={section.title}
+                titleAs="h1"
+                className="pointer-events-auto w-full max-w-(--width-panel) shrink-0"
+              >
+                <Body>{config.panelContent}</Body>
+              </Frame>
+
+              {wide ? (
+                /* From 1280: Menu list + Detail side by side, joined by a gold leader */
+                <div className="grid min-h-0 flex-1 grid-cols-[280px_460px] grid-rows-[minmax(0,1fr)] items-start gap-5">
+                  <MenuList
+                    entries={entries}
+                    selected={selected}
+                    onSelect={select}
+                    label={section.title}
+                    idBase={idBase}
+                    panelId={panelId}
+                    selectedRowRef={(el) => {
+                      rowRef.current = el;
+                    }}
+                    className="pointer-events-auto max-h-full"
+                    scrollClassName=""
+                  />
+                  {entry && (
+                    <Frame
+                      ref={detailRef}
+                      variant="reading"
+                      alive
+                      id={panelId}
+                      role="tabpanel"
+                      aria-labelledby={`${idBase}-tab-${selected}`}
+                      className="pointer-events-auto max-h-full"
+                      scrollClassName=""
+                    >
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.div key={selected} {...swap}>
+                          <EntryDetail entry={entry} />
+                        </motion.div>
+                      </AnimatePresence>
+                    </Frame>
+                  )}
+                  {entry && <Leader key={`${activeSection}-${selected}`} from={rowRef} to={detailRef} tone="gold" />}
+                </div>
+              ) : (
+                /* Below 1280: one Frame; the selected row opens in place */
+                <MenuList
+                  mode="accordion"
+                  entries={entries}
+                  selected={selected}
+                  onSelect={select}
+                  label={section.title}
+                  idBase={idBase}
+                  renderDetail={(e) => <EntryDetail entry={e} inRow />}
+                  className="pointer-events-auto min-h-0 w-full max-w-(--width-panel)"
+                  scrollClassName=""
+                />
               )}
             </>
           )}
-        </motion.div>
+        </motion.main>
       </AnimatePresence>
     </div>
   );

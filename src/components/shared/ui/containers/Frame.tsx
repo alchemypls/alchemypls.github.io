@@ -24,6 +24,12 @@ export interface FrameProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   as?: "div" | "section" | "aside" | "article";
   /** Padding: "frame" p-4 / tablet p-6 · "plate" px-3 py-2 · "none". */
   pad?: "frame" | "plate" | "none";
+  /**
+   * Scroll the body inside the frame (Layouts: content scrolls inside its
+   * Frame, never the page): classes for the scroll box, e.g. its max-height.
+   * The header and the ticks stay put.
+   */
+  scrollClassName?: string;
   children?: ReactNode;
   style?: CSSProperties;
 }
@@ -38,6 +44,7 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
     titleAs: TitleTag = "h2",
     as: Tag = "div",
     pad = "frame",
+    scrollClassName,
     className,
     children,
     ...rest
@@ -56,6 +63,8 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
         "transition-[border-color,box-shadow] duration-(--duration-base) ease-(--ease-enter)",
         pad === "frame" && "p-4 tablet:p-6",
         plate && "px-3 py-2",
+        // a scrolling body shrinks to the frame's max-height; the header stays
+        scrollClassName !== undefined && "flex min-h-0 flex-col",
         className,
       )}
       {...rest}
@@ -64,7 +73,7 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-signal/6" />
       <Ticks size={plate ? "plate" : "frame"} />
       {(eyebrow || title) && (
-        <header className="mb-3 flex flex-col gap-1">
+        <header className="mb-3 flex shrink-0 flex-col gap-1">
           {eyebrow && (
             <span className="font-mono text-micro uppercase tracking-spaced text-signal">{eyebrow}</span>
           )}
@@ -75,7 +84,13 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
           )}
         </header>
       )}
-      {children}
+      {scrollClassName !== undefined ? (
+        <div data-scroll="" className={cn("min-h-0 overflow-y-auto overscroll-contain", scrollClassName)}>
+          {children}
+        </div>
+      ) : (
+        children
+      )}
     </Tag>
   );
 });

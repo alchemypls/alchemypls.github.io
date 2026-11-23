@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
+/** The info readout's lines; its title comes from SECTIONS. */
 export interface OrbContent {
-  title: string;
   date: string;
   role?: string; // omit for the play section (shows launch button instead)
 }
@@ -20,8 +20,8 @@ export interface Entry {
   links?: { label: string; href: string }[];
 }
 
+/** A section's content; its id, rail label, title and layout live in home/sections.ts. */
 export interface SectionConfig {
-  heading: string;
   /** The section's intro: Body text, left-aligned, ≤ 2 paragraphs. */
   panelContent: ReactNode;
   /** Free-form content under the intro (Skills' readouts). */

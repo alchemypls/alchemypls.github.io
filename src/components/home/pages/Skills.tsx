@@ -18,14 +18,13 @@ const SKILL_GROUPS: { label: string; items: string[] }[] = [
 
 export function getSkillsSection(): SectionConfig {
   return {
-    heading: "Education & Skills",
     panelContent: (
       <p>
         A formal foundation in Applied AI Solutions Engineering combined with a versatile toolkit
         honed across the full stack. Always expanding, always sharpening.
       </p>
     ),
-    orbContent: { title: "SKILLS", date: "EDUCATION", role: "Tech Stack" },
+    orbContent: { date: "EDUCATION", role: "Tech Stack" },
     deckContent: (
       <div className="flex flex-col gap-6">
         <EntryDetail entry={EDUCATION} />

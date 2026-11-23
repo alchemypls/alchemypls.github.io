@@ -82,5 +82,33 @@
     "kind": "evidence",
     "text": "Cori's current opening line in the game still says 'C.O-R.I online — Celestial Operations Research and Information. Call me Cori. I'll ride along on the butterfly.' The story now has Cosmic Operations, and she is the butterfly. Left for the owner's lines (step 9).",
     "why": "Old copy contradicts the decided story."
+  },
+  {
+    "id": "comms-breakpoint",
+    "topic": "shell",
+    "kind": "hypothesis",
+    "text": "The comms plate shows from 1100px wide; below that it's the LINKS button (the design says phones only). At 768 the ~260px plate covered the 420px rail's OPEN SOURCE label; they only fit side by side from ~1100. A layout width like Menu + Detail's 1280, not a new tier.",
+    "why": "Plate and rail collide on tablets."
+  },
+  {
+    "id": "comms-edge",
+    "topic": "shell",
+    "kind": "hypothesis",
+    "text": "Comms' right edge follows the page edge (12 / 24 / 48) while its top stays 12 / 24 near the rail; Disengage sits in the same spot (top 12 / 24, right 12 / 24 / 48). The brief had comms at 16 / 24 and the HUD bars at 48 on desktop, which put Disengage somewhere other than 'where comms was'.",
+    "why": "Shell says Disengage fades in where comms was; Spacing's numbers disagreed."
+  },
+  {
+    "id": "accordion-semantics",
+    "topic": "accessibility",
+    "kind": "evidence",
+    "text": "Below 1280 the Menu list is an accordion: rows are buttons with aria-expanded and the open detail is a region under its row. From 1280 the rows are a tablist controlling the Detail tabpanel. (A tabpanel inside a tablist isn't valid, so the narrow layout uses disclosure semantics.)",
+    "why": "Layouts' 'it's a tab' plus 'opens in place' can't both hold in ARIA."
+  },
+  {
+    "id": "site-links",
+    "topic": "shell",
+    "kind": "question",
+    "text": "The comms plate is built with GitHub ↗, Résumé ↗ and Contact shown disabled until there are URLs: which GitHub profile, résumé URL (or a PDF to host) and contact address?",
+    "why": "Never invented; one line in home/sections.ts SITE_LINKS each."
   }
 ]

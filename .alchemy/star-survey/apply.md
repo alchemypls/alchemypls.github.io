@@ -48,3 +48,20 @@ Left on purpose:
 - Entry eyebrows and links: not in the data, never guessed (question sent).
 - The SilkSandbox's own dev buttons; Leader between a selected row and its Detail and from the rail / orb (Layouts, Shell, Orb steps).
 - Press burst petals use drawFirework's petal shape with one palette color, not a chiyogami pattern (the pattern sets wait on Effects' 8 designs).
+
+## 2026-11-23 — apply: layouts + shell & navigation — 3 names → one SECTIONS table, the 350vh scroller → hash addresses
+
+What changed:
+- `home/sections.ts`: the one SECTIONS table {id, rail, title, layout} (ABOUT, WORK, SKILLS, PROJECTS, OPEN SOURCE, PLAY) and SITE_LINKS. Rail labels, section frame titles and the info readout title read it; pages keep only their content (`getSectionContent(id)`).
+- `home/sectionNav.ts`: the section is the URL hash (default about). `goToSection` pushes history; hashchange / popstate sync it back; `document.title` = "<title> · Richard Nunez". The invisible scroller and every `.overflow-y-auto` scrollTo are gone.
+- Input: rail clicks; ↑ ↓ ← → PageUp PageDown (not while a list or field has focus); a wheel flick or a 50px swipe steps one section, then input stays quiet for DUR.scene and for the rest of a trackpad flick; a panel that can still scroll keeps the wheel. The orb's dial follows the section (animated over DUR.scene, instant when calm) and its drag points at a section.
+- Layouts: readout (About, Skills: one 540 reading Frame, Skills' education and readouts below a rule), menu-detail (intro Frame; from 1280 the Menu list 280 + 20 + alive Detail 460 with a gold leader from the selected row, redrawn per selection; below 1280 one Frame whose selected row opens in place, height over DUR.enter), launch (Play: none). The column runs from the content top to 160 / 200 / 180 px above the bottom; frames scroll inside (Frame `scrollClassName`: header and ticks stay put).
+- Comms (`home/base/Comms.tsx`): GITHUB ↗ · RÉSUMÉ ↗ · CONTACT as quiet sm Buttons on a Plate top-right; below 1100 one LINKS button opening a small reading Frame (Esc / outside closes). Links without a URL show disabled.
+- Hand-off: the shell stays mounted and fades out over DUR.scene (calm DUR.base), inert while hidden; the HUD fades in after; Disengage reverses it and the hash is kept.
+- GameHUD: production shows Disengage ("← EXIT" below 600) and Cori; the dev plate, controls hint and progress render only in `next dev`.
+- Landmarks while there: `<nav aria-label="Sections">` (rail), `<aside aria-label="Links">` (comms), one `<main id="content">` (the column; layout.tsx and page.tsx no longer nest mains).
+
+Left on purpose:
+- Comms from 1100 wide, not tablet, and its right edge on the page edge (hypotheses sent).
+- Orb still the old dial + diamond (OrbStick is step 5); the rail isn't a tablist yet, Esc-to-disengage and skip link wait for Accessibility (step 4).
+- Site link URLs: none given; disabled until the owner sends them.

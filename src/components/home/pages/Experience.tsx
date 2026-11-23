@@ -24,7 +24,6 @@ const JOBS: Entry[] = [
 
 export function getExperienceSection(): SectionConfig {
   return {
-    heading: "Experience",
     panelContent: (
       <p>
         A journey through building products that matter — from teaching AI concepts to contributing
@@ -33,6 +32,6 @@ export function getExperienceSection(): SectionConfig {
     ),
     deckContent: null,
     entries: JOBS,
-    orbContent: { title: "WORK EXP", date: "CAREER", role: "Software Engineer" },
+    orbContent: { date: "CAREER", role: "Software Engineer" },
   };
 }

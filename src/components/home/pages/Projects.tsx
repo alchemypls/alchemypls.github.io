@@ -29,7 +29,6 @@ const ENTRIES: Entry[] = PROJECTS.map((p) => {
 
 export function getProjectsSection(): SectionConfig {
   return {
-    heading: "Selected Works",
     panelContent: (
       <p>
         Projects that pushed boundaries — integrating LLMs, building machine learning models,
@@ -38,6 +37,6 @@ export function getProjectsSection(): SectionConfig {
     ),
     deckContent: null,
     entries: ENTRIES,
-    orbContent: { title: "PROJECTS", date: "CASE STUDIES", role: "Selected Works" },
+    orbContent: { date: "CASE STUDIES", role: "Selected Works" },
   };
 }
