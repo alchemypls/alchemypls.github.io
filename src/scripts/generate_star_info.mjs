@@ -3,8 +3,8 @@
  * Regenerates public/data/star_info.json — what the survey knows about each
  * playable star, for C.O-R.I to read out when the player inspects one.
  *
- * Source: the HYG v4.1 catalogue (src/data/hygdata_v41.csv, or the copy in git
- * HEAD if the file isn't on disk). Pass a path to use another copy:
+ * Source: the HYG v4.1 catalogue (src/data/hygdata_v41.csv, or the last copy in
+ * git history if the file isn't on disk). Pass a path to use another copy:
  *   node src/scripts/generate_star_info.mjs [path/to/hygdata_v41.csv]
  *
  * Per node star (keyed by its HYG id, as in autumn_nodes.json):
@@ -32,8 +32,11 @@ function readCatalogue() {
   if (arg) return readFileSync(resolve(arg), 'utf8');
   const local = resolve(ROOT, CSV_REL);
   if (existsSync(local)) return readFileSync(local, 'utf8');
-  console.log(`${CSV_REL} not on disk — reading it from git HEAD`);
-  return execSync(`git show HEAD:${CSV_REL}`, { cwd: ROOT, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' });
+  // It was deleted from the tree (a2804e4); read it from the commit before its deletion
+  const removedIn = execSync(`git rev-list -n 1 HEAD -- ${CSV_REL}`, { cwd: ROOT, encoding: 'utf8' }).trim();
+  const rev = removedIn ? `${removedIn}^` : 'HEAD';
+  console.log(`${CSV_REL} not on disk — reading it from git (${rev})`);
+  return execSync(`git show ${rev}:${CSV_REL}`, { cwd: ROOT, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' });
 }
 
 const GREEK = {
