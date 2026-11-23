@@ -7,7 +7,6 @@ interface SurveyState {
   unlockedConstellations: string[];
   /** Constellation the butterfly is latched in right now (its boundary shows), or null. */
   activeConstellation: string | null;
-  scannerState: 'far' | 'close' | 'scannable' | 'complete';
   devZoom: number;
   showZoneLines: boolean;
 
@@ -19,7 +18,6 @@ interface SurveyState {
   addInspectedStars: (ids: (string | number)[]) => void;
   unlockConstellation: (id: string) => void;
   setActiveConstellation: (id: string | null) => void;
-  setScannerState: (state: 'far' | 'close' | 'scannable' | 'complete') => void;
   setDevZoom: (zoom: number) => void;
   toggleZoneLines: () => void;
   resetProgress: () => void;
@@ -30,7 +28,6 @@ export const useSurveyStore = create<SurveyState>((set) => ({
   inspectedStars: [],
   unlockedConstellations: [],
   activeConstellation: null,
-  scannerState: 'far',
   devZoom: 25,
   showZoneLines: true,
 
@@ -50,7 +47,6 @@ export const useSurveyStore = create<SurveyState>((set) => ({
       : [...state.unlockedConstellations, id]
   })),
   setActiveConstellation: (id) => set({ activeConstellation: id }),
-  setScannerState: (scannerState) => set({ scannerState }),
   setDevZoom: (zoom: number) => set({ devZoom: zoom }),
   toggleZoneLines: () => set((state) => ({ showZoneLines: !state.showZoneLines })),
 

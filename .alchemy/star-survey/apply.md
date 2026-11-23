@@ -23,3 +23,10 @@ Left on purpose:
 - Not in this step: component opacity 0.9, Ticks, Frame (Containers, step 2); game calm flag and fx amounts (Effects, step 8); GameHUD dev gating (Shell, step 3).
 - Character colors untouched (Effects): butterfly fire, luna moth green and purple body, the moth's halo, red string, glitter, embers. Two brief lines conflict with that; sent as questions.
 - Moth wings: still the open question.
+
+## 2026-11-23 — apply: foundations follow-up (owner's answers) — 3 raw → tokens
+
+- The moth is overlay: his halo is signal now (the projection look comes with Avatars). His purple edges and eye rims are plum.
+- Dev stuff out, first pass: the scanner readout (HUD, `scannerState` in the store, the per-frame check in SkyPlay) and the thruster gauge (`drawEnergyBar`, the sandbox's too). Slingshot pips stay via `drawSlingshot`.
+
+Left on purpose: the dev controls (zoom, lines, unlock, reset), the controls hint and the progress line are still there; they go bit by bit (Shell: dev builds only).

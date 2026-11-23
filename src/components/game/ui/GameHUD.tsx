@@ -1,24 +1,10 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useSurveyStore } from '@/store/surveyStore';
 import { Button } from '@/components/shared/ui/containers/gem/Button';
 import CoriBubble from '@/components/game/cori/CoriBubble';
 import { DUR, EASE } from '@/components/shared/lib/motion';
-
-const SCANNER_LABELS: Record<string, string> = {
-  far: 'NO SIGNAL',
-  close: 'SIGNAL DETECTED',
-  scannable: 'TARGET IN RANGE',
-  complete: 'SCAN COMPLETE',
-};
-
-const SCANNER_COLORS: Record<string, string> = {
-  far: 'text-text-faint',
-  close: 'text-gold',
-  scannable: 'text-signal',
-  complete: 'text-signal',
-};
 
 // Dev controls (dev builds only, not designed): quiet line buttons on the tokens
 const DEV_BTN =
@@ -28,7 +14,6 @@ const DEV_BTN =
 const DEV_LABEL = 'font-mono text-micro tracking-spaced text-text-faint uppercase w-12';
 
 export default function GameHUD() {
-  const scannerState = useSurveyStore((s) => s.scannerState);
   const scannedNodeIds = useSurveyStore((s) => s.scannedNodeIds);
   const setGameActive = useSurveyStore((s) => s.setGameActive);
   const devZoom = useSurveyStore((s) => s.devZoom);
@@ -50,26 +35,7 @@ export default function GameHUD() {
       transition={{ duration: DUR.slow, ease: EASE.enter }}
     >
       {/* Top bar */}
-      <div className="absolute top-0 left-0 right-0 flex items-start justify-between p-3 tablet:p-6 desktop:p-12">
-
-        {/* Scanner */}
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-1">
-            <span className="font-mono text-micro tracking-spread text-text-faint uppercase">Scanner</span>
-            <AnimatePresence mode="wait">
-              <motion.span
-                key={scannerState}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4, transition: { duration: DUR.fast, ease: EASE.exit } }}
-                transition={{ duration: DUR.base, ease: EASE.enter }}
-                className={`font-mono text-micro tracking-spaced uppercase ${SCANNER_COLORS[scannerState]}`}
-              >
-                {SCANNER_LABELS[scannerState]}
-              </motion.span>
-            </AnimatePresence>
-          </div>
-        </div>
+      <div className="absolute top-0 left-0 right-0 flex items-start justify-end p-3 tablet:p-6 desktop:p-12">
 
         {/* Exit button */}
         <div className="pointer-events-auto">

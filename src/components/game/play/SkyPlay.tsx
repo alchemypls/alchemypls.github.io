@@ -39,7 +39,6 @@ import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAb
 import {
   CONSTELLATION_NAMES, ConstellationFeature, DEFAULT_SKY, GAME_UNITS_PER_DEGREE, Sky, SkyField, buildSky, groupBounds,
 } from "../sim/sky";
-import { nearestStar } from "../silk/silkRope";
 import { FxState, createFx, resetFxAt, stepFx } from "../render/fx";
 import {
   View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines, drawSilk,
@@ -346,17 +345,6 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       w.out = [];
     }
     if (w.run.artDirty) { saveArt(ART_KEY, w.run.art); w.run.artDirty = false; }
-
-    // Scanner readout: can the butterfly reach a star from here?
-    let scanner: "far" | "close" | "scannable" | "complete" = "far";
-    if (w.silk.phase === "firing") scanner = "complete";
-    else if (w.silk.phase !== "follow") scanner = "scannable";
-    else {
-      const near = nearestStar(w.silk, w.stars, f.moth);
-      const range = TUNING.silk.latchRange;
-      if (near.star >= 0) scanner = near.gap <= range ? "scannable" : near.gap <= range * 2 ? "close" : "far";
-    }
-    if (store.scannerState !== scanner) store.setScannerState(scanner);
 
     // Boundary of the constellation being tied (only while she's latched)
     const active = w.silk.phase === "anchored" || w.silk.phase === "firing" ? w.silk.group : null;

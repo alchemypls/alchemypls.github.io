@@ -44,12 +44,12 @@ const HIND_EYE: V2 = [-0.2, 0.42];
 const GREEN_BASE: V3 = [176, 214, 96];   // yellow-green near the body
 const GREEN_MID: V3 = [186, 222, 160];
 const GREEN_EDGE: V3 = [212, 232, 196];  // pale toward the margins
-/** Dark matte royal purple for the leading edges and margins. */
-const PURPLE = "rgb(72,40,98)";
+/** Plum (palette) for the leading edges and margins. */
+const PURPLE = "rgb(56,25,76)";
 /** The thin pale rim just inside the purple. */
 const PALE_RIM = "rgba(236,242,170,0.85)";
 const VEIN = "rgba(96,130,80,0.22)";
-const EYE_RIM: V3 = [76, 44, 104];
+const EYE_RIM: V3 = [56, 25, 76]; // plum
 const EYE_RING: V3 = [214, 168, 70];
 const EYE_WINDOW: V3 = [236, 226, 214];
 

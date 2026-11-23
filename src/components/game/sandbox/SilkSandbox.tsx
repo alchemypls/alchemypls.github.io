@@ -10,8 +10,8 @@ import { SpectralClass } from "../fx/starFlame";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
 import { FxState, createFx, stepFx } from "../render/fx";
 import {
-  RenderScene, View, createArtLayer, drawEnergyBar, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines,
-  drawSilk, drawStrings, drawTieProgress,
+  RenderScene, View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines,
+  drawSilk, drawSlingshot, drawStrings, drawTieProgress,
   drawSwarm, renderWarp, toScreen, updateArt,
 } from "../render/skyRender";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
@@ -1024,7 +1024,7 @@ function draw(ctx: CanvasRenderingContext2D, s: Sim) {
   drawOutlines(ctx, s);
   drawFlames(ctx, s);
   drawSwarm(ctx, s);
-  drawEnergyBar(ctx, s);
+  drawSlingshot(ctx, s);
   drawTieProgress(ctx, s, CONSTELLATION_NAMES);
   drawMoth(ctx, s);
 

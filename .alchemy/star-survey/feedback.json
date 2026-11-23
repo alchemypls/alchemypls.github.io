@@ -29,24 +29,24 @@
   },
   {
     "id": "moth-halo-color",
-    "topic": "color",
-    "kind": "question",
-    "text": "Color maps skyRender [186,236,214] to signal and calls it the shift bar, but in the code it's the moth's halo (MOTH_GLOW, the soft glow behind him that swells on thrust). The shift bar's color was [127,255,216]. Effects says character colors stay. Is the halo character (keep mint) or overlay (signal)? Left mint for now.",
-    "why": "The brief's survey note names the wrong thing; the two readings change how the moth looks."
+    "topic": "avatars",
+    "kind": "evidence",
+    "text": "Owner, 2026-11-23: the moth is part of the overlay, so his soft halo is too. Built in signal (MOTH_GLOW → 61,189,180); it should get the projection treatment with the rest of the moth (Avatars, step 6).",
+    "why": "Answers the question sent with step 1."
   },
   {
     "id": "moth-body-color",
     "topic": "color",
-    "kind": "question",
-    "text": "Color says moth body rgb(72,40,98) → plum, but the same brief marks character colors (moth included) as superseded by Effects: 'stay as they are'. Left unchanged. Which wins?",
-    "why": "Two lines of the same brief disagree."
+    "kind": "evidence",
+    "text": "Owner, 2026-11-23: moth body goes plum. Built: the purple leading edges and margins and the eye rims (lunaMoth PURPLE, EYE_RIM) → plum #38194C. Wings stay green (still the open wing question).",
+    "why": "Answers the question sent with step 1; Effects' 'characters keep their colors' doesn't cover the moth's purple."
   },
   {
     "id": "scan-complete-color",
-    "topic": "color",
-    "kind": "question",
-    "text": "Scan complete: Color maps emerald-400 → signal, Shape lists 'scan complete (gold, one pulse)' as alive. Built signal for now (the scanner is dev-only, so it barely matters).",
-    "why": "Color and Shape disagree."
+    "topic": "controls",
+    "kind": "evidence",
+    "text": "Owner, 2026-11-23: the scanner readout is gone entirely (HUD, its store state and the game's per-frame scanner check), not just scan complete. Shape's 'scan complete (gold, one pulse)' alive item no longer applies.",
+    "why": "Taking the dev stuff off bit by bit."
   },
   {
     "id": "rail-phone-early",
@@ -54,5 +54,12 @@
     "kind": "evidence",
     "text": "Phones already show the rail's dots + only the current label (brought forward from Responsive into step 1): at the 10px type floor the six labels overlapped at 390px.",
     "why": "Type's floor and the old 320px rail can't coexist on phones."
+  },
+  {
+    "id": "boost-gauge-removed",
+    "topic": "controls",
+    "kind": "evidence",
+    "text": "The thruster (boost) gauge is deleted everywhere, the SilkSandbox included; drawSlingshot keeps the slingshot wind-up pips in play and in the sandbox. The trail is the only boost indicator.",
+    "why": "Owner, 2026-11-23: take off most of the dev stuff bit by bit."
   }
 ]

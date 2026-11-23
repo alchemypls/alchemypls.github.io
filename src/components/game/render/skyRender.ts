@@ -24,7 +24,6 @@ import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
 import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
 import { MAX_WAKE, WarpLayer } from "../fx/warpLayer";
 import { Vec, inGroup, nearestStar, silkPath, slingshotTier } from "../silk/silkRope";
-import { energyGauge } from "../sim/flight";
 import { isFinished, revealTime } from "../sim/run";
 import { World, knottedStars } from "../sim/world";
 import { GameTuning } from "../tuning";
@@ -105,7 +104,8 @@ function frame(s: RenderScene) {
 }
 
 /** Pale luna-green halo behind the moth. */
-const MOTH_GLOW = [186, 236, 214] as const;
+/** The moth is overlay (Story): his halo is signal; the projection treatment comes with Avatars. */
+const MOTH_GLOW = [61, 189, 180] as const;
 
 /**
  * The background image: washi (or transparent, over the starfield) + settled
@@ -543,43 +543,10 @@ export function drawMoth(ctx: CanvasRenderingContext2D, s: RenderScene) {
   drawLunaMoth(ctx, X(f.moth.x), Y(f.moth.y), s.tuning.mothSpan * (s.spriteScale ?? 1), mothPose(s.fx.mothAnim));
 }
 
-/** Thruster energy (HUD), bottom-centre: cool when full, warm when low, red when dry. */
-export function drawEnergyBar(ctx: CanvasRenderingContext2D, s: RenderScene) {
-  const w = s.world, f = w.flight;
-  const v = s.view;
-  const cap = s.tuning.boostEnergy;
-  const k = Math.max(0, Math.min(1, f.energy / cap));
-  const bw = 220, h = 7;
-  const x = (v.w - bw) / 2, y = v.h - 52;
-
-  ctx.fillStyle = "rgba(0,0,0,0.5)";
-  ctx.fillRect(x - 3, y - 3, bw + 6, h + 6);
-  ctx.fillStyle = "rgba(255,255,255,0.08)";
-  ctx.fillRect(x, y, bw, h);
-
-  const { free, dry } = energyGauge(f, s.tuning, w.time);
-  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 120);
-  ctx.fillStyle = free ? "rgba(255,205,90,0.95)"
-    : dry ? `rgba(230,70,60,${pulse})`
-    : k < 0.25 ? "rgba(255,150,70,0.95)" : "rgba(127,255,216,0.9)";
-  ctx.fillRect(x, y, free ? bw : bw * k, h);
-
-  drawSlingshot(ctx, s);
-
-  // Second ticks
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
-  for (let i = 1; i < cap; i++) ctx.fillRect(x + (bw * i) / cap - 0.5, y, 1, h);
-
-  ctx.font = mono(10);
-  ctx.fillStyle = f.boosting ? "rgba(255,170,90,0.95)" : `rgba(${MUTED},0.95)`;
-  const status = free ? `FREE ${(f.freeBoostUntil - w.time).toFixed(1)}s` : dry ? "EMPTY — release Shift" : f.boosting ? "THRUST" : f.energy < cap && f.sinceBoost < s.tuning.boostRegenDelay ? "…" : f.energy < cap ? "recharging" : "";
-  ctx.fillText(`SHIFT  ${f.energy.toFixed(1)}s  ${status}`, x, y - 6);
-}
-
 /**
  * Slingshot wind-up (HUD), bottom-centre, while the silk holds a finished
- * star: three pips, the next one filling as a ring. Drawn beside where the
- * old thruster bar sat; the bar itself is dev-only now (the trail shows boost).
+ * star: three pips, the next one filling as a ring. Sits where the
+ * old thruster bar did (the bar is gone: the trail shows boost).
  */
 export function drawSlingshot(ctx: CanvasRenderingContext2D, s: RenderScene) {
   const sl = slingshotTier(s.world.silk);
