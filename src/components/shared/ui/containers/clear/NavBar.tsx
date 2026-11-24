@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/components/shared/lib/utils";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
+import { ProjLine } from "@/components/shared/ui/effects/ProjLine";
 import { SECTIONS } from "@/components/home/sections";
 import { goToSection } from "@/components/home/sectionNav";
 
@@ -94,7 +95,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 {isAbove ? (
                   <>
                     {tab(i, isActive, "mb-1")}
-                    <div aria-hidden="true" className={stemClass(isActive)} />
+                    <ProjLine aria-hidden="true" className={stemClass(isActive)} />
                   </>
                 ) : (
                   /* Spacer to match height of label + stem above */
@@ -103,9 +104,9 @@ export default function StarRail({ activeSection }: StarRailProps) {
 
                 {/* Dot on the line */}
                 <div aria-hidden="true" data-cori-spot={isActive ? "rail" : undefined} className="relative my-1">
-                  <div
+                  <ProjLine
                     className={cn(
-                      "w-1.5 h-1.5 rounded-full transition-colors duration-(--duration-base)",
+                      "w-1.5 h-1.5 rounded-full",
                       isActive ? "bg-gold" : "bg-text/35",
                     )}
                   />
@@ -121,7 +122,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 {/* Bottom stem + label (only for below items) */}
                 {!isAbove ? (
                   <>
-                    <div aria-hidden="true" className={stemClass(isActive)} />
+                    <ProjLine aria-hidden="true" className={stemClass(isActive)} />
                     {tab(i, isActive, "mt-1")}
                   </>
                 ) : (
@@ -133,7 +134,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
         </div>
 
         {/* Horizontal line connecting all dots */}
-        <div className="absolute left-0 right-0 h-px bg-line [filter:url(#proj-shimmer-2)] motion-reduce:[filter:none]" style={{ top: "50%" }} />
+        <ProjLine aria-hidden="true" className="absolute left-0 right-0 h-px bg-line" style={{ top: "50%" }} />
 
       </div>
     </nav>

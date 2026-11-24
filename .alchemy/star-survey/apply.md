@@ -196,3 +196,33 @@ Left on purpose:
 - "LAUNCH: the moth flies to the centre": he still jumps to where play resumes and the camera follows him there.
 - Her REPLAY TOUR on the plate (leaning): the orb's ? does it for now. "? calls Cori to what you're looking at" (leaning) isn't built.
 - Idle weights and timing are the brief's numbers, untuned.
+
+## 2026-11-23 — apply: projection gaps (follow-up to step 6) — lines and marks, the orb's buttons, the game's lines
+
+The owner asked what wasn't projected yet; this closes the gaps except fireworks (the owner is reworking them).
+
+What changed:
+- Lines and marks (`shared/ui/effects/useProjectedLine.ts`, `ProjLine`, `.proj-line` in globals.css): things with no surface for rings get the rest. A shimmer by distance from the orb (the same three filters), and the pulse lighting them as the ring reaches their nearest point (signal fill and glow for 320 ms).
+  - Applied to: the rail's line, every dot and every stem; the info readout's rule; every Leader path (row → detail); Cori's leader on the site; in the game, Cori's leader, her target ring and her off-screen arrow.
+- `projection.ts` gained `onPulse()` (pulse starts only, separate from orb moves).
+- The orb: the stick disc and the ? button carry `<Projection/>`. The disc skips the rings: the ring's own rings already cross it, and doubling them doubled their alpha. The ▴ is part of the ring, which already has it.
+- The game canvas:
+  - The silk (all phases, the burn front, the knots) and the red strings are drawn through `shimmerPoint`: low-frequency noise of 0.5 → 2.5 px by distance from the orb, as the UI's lines.
+  - After the silk, `pulseBand` lays a signal band around the pulse ring over what's already drawn on the overlay canvas (source-atop), so the strings, silk and guides light as it passes while the empty sky stays empty.
+  - Live fireworks draw after the band, so they keep their own colours.
+- Cori perches with her body above the edge (she sat across an entry's title).
+
+Checked: production build, headless Chrome, 1440×900.
+- During a section switch every `.proj-line` lit in turn (rail dots, stems, line, info rule, leader). All 16 got a shimmer level.
+- The game ran with silk out and no errors.
+- Typecheck and lint clean.
+
+Still not projected, on purpose:
+- Text (the brief: text never).
+- Chips and Menu rows: they sit on a projected Frame.
+- The transmitter's parts (they're the source).
+- The canvas HUD bits on the top layer: the slingshot pips and tie-progress arrows (small), and the tie-progress text (text).
+- The constellation labels (3D text in the sky scene).
+- The settled art layer.
+- Fireworks (the owner's rework).
+- The rail has no rings: it has no surface. It gets shimmer, pulse and its dots, but no dropouts.

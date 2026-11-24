@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/shared/ui/Button";
+import { ProjLine } from "@/components/shared/ui/effects/ProjLine";
 import { useSurveyStore } from "@/store/surveyStore";
 import { getSectionContent } from "@/components/home/pages";
 import { sectionById, type SectionId } from "@/components/home/sections";
@@ -51,7 +52,7 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
             </div>
           ) : (
             <>
-              <div className="w-16 tablet:w-24 h-0.5 bg-signal/50 mb-1" />
+              <ProjLine aria-hidden="true" className="w-16 tablet:w-24 h-0.5 bg-signal/50 mb-1" />
               <p className="text-text font-display font-semibold text-body tablet:text-title">
                 {orbContent.role}
               </p>

@@ -19,7 +19,7 @@ import { FlameLayer } from "../fx/flameLayer";
 import { drawGlitter } from "../fx/glitter";
 import { hexToRgb } from "../fx/util";
 import { drawLunaMoth } from "../fx/lunaMoth";
-import type { AvatarProjection } from "../fx/avatarProjection";
+import { shimmerPoint, type AvatarProjection } from "../fx/avatarProjection";
 import { mothPose } from "../fx/mothAnimator";
 import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
 import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
@@ -100,7 +100,7 @@ export interface RenderScene {
   /** The moth's own size multiplier when it differs (in his tank on the site). */
   mothScale?: number;
   /** The feed's projection on the moth and the butterfly (Avatars); none in the sandboxes. */
-  proj?: { moth: AvatarProjection; bfly: AvatarProjection };
+  proj?: { moth: AvatarProjection; bfly: AvatarProjection; line: AvatarProjection };
 }
 
 function frame(s: RenderScene) {
@@ -357,6 +357,9 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
   // Constellation lines — red string of fate. A faint hint until the
   // constellation is tied; once its fireworks fade they fade in, knotted.
   {
+    // Projected from the orb: the red thread shimmers like the UI's lines
+    const pl = s.proj?.line, span = Math.hypot(v.w, v.h);
+    const jitter = pl ? (x: number, y: number) => shimmerPoint(x, y, pl, span) : undefined;
     // Strings run to each star's centre — the flame sits on top of the tie
     const width = Math.max(1.2, R(0.07));
     w.lines.forEach(({ a: i, b: j, group }, k) => {
@@ -373,14 +376,20 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       drawFateString(ctx,
         X(a.x + (dx / d) * ea), Y(a.y + (dy / d) * ea), X(b.x - (dx / d) * eb), Y(b.y - (dy / d) * eb),
         alpha, w.time, k, s.tuning.lineSag, width,
-        pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease);
+        pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease, jitter);
     });
   }
 }
 
 /** The silk (live, frozen, or burning on the firing run) and its knots. */
 export function drawSilk(ctx: CanvasRenderingContext2D, s: RenderScene) {
-  const { w, f, X, Y } = frame(s);
+  const { w, f } = frame(s);
+  // Projected from the orb: her silk shimmers like the UI's lines
+  const { X: X0, Y: Y0 } = frame(s);
+  const span = Math.hypot(s.view.w, s.view.h);
+  const pl = s.proj?.line;
+  const XY = (x: number, y: number): [number, number] => pl ? shimmerPoint(X0(x), Y0(y), pl, span) : [X0(x), Y0(y)];
+  const X = (x: number, y = 0) => XY(x, y)[0], Y = (y: number, x = 0) => XY(x, y)[1];
   const silk = w.silk;
   // Silk
   const path = silkPath(silk, w.stars, f.moth);
@@ -391,8 +400,8 @@ export function drawSilk(ctx: CanvasRenderingContext2D, s: RenderScene) {
     ctx.lineWidth = width;
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(X(path[from].x), Y(path[from].y));
-    for (let i = from + 1; i < to; i++) ctx.lineTo(X(path[i].x), Y(path[i].y));
+    ctx.moveTo(X(path[from].x, path[from].y), Y(path[from].y, path[from].x));
+    for (let i = from + 1; i < to; i++) ctx.lineTo(X(path[i].x, path[i].y), Y(path[i].y, path[i].x));
     ctx.stroke();
   };
   if (silk.phase === "firing") {
@@ -410,8 +419,8 @@ export function drawSilk(ctx: CanvasRenderingContext2D, s: RenderScene) {
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(X(b.x), Y(b.y));
-    for (let i = k; i < pts.length; i++) ctx.lineTo(X(pts[i].x), Y(pts[i].y));
+    ctx.moveTo(X(b.x, b.y), Y(b.y, b.x));
+    for (let i = k; i < pts.length; i++) ctx.lineTo(X(pts[i].x, pts[i].y), Y(pts[i].y, pts[i].x));
     ctx.stroke();
     // Burn front: the last stretch behind her glows and fades out
     const BURN = 2.2;
@@ -426,7 +435,7 @@ export function drawSilk(ctx: CanvasRenderingContext2D, s: RenderScene) {
       const heat = 1 - (f0 + f1) / 2;
       ctx.strokeStyle = `rgba(255,${(120 + 110 * heat) | 0},${(40 + 120 * heat * heat) | 0},${(0.85 * heat).toFixed(3)})`;
       ctx.lineWidth = 1 + 2.2 * heat;
-      ctx.beginPath(); ctx.moveTo(X(prev.x), Y(prev.y)); ctx.lineTo(X(p.x), Y(p.y)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(prev.x, prev.y), Y(prev.y, prev.x)); ctx.lineTo(X(p.x, p.y), Y(p.y, p.x)); ctx.stroke();
       travelled += seg;
       prev = p;
     }
@@ -445,7 +454,7 @@ export function drawSilk(ctx: CanvasRenderingContext2D, s: RenderScene) {
     ctx.strokeStyle = "rgba(255,220,120,1)";
     ctx.lineWidth = 1.5;
     for (const o of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(X(k.x) + o * 5, Y(k.y), 4.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(k.x, k.y) + o * 5, Y(k.y, k.x), 4.5, 0, Math.PI * 2); ctx.stroke();
     }
   }
 }

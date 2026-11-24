@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { DUR, prefersReducedMotion } from "@/components/shared/lib/motion";
+import { useProjectedLine } from "@/components/shared/ui/effects/useProjectedLine";
 
 export interface Pt {
   x: number;
@@ -51,6 +52,7 @@ export function Leader({
 }) {
   const [d, setD] = useState("");
   const pathRef = useRef<SVGPathElement>(null);
+  useProjectedLine(pathRef, !!d);
 
   useEffect(() => {
     let raf = 0;
@@ -106,6 +108,7 @@ export function Leader({
     <svg aria-hidden="true" className={`projected pointer-events-none fixed inset-0 z-50 size-full overflow-visible ${className ?? ""}`}>
       <path
         ref={pathRef}
+        className="proj-line"
         d={d}
         pathLength={1}
         strokeDasharray="1"

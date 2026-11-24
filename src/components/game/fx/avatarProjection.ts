@@ -111,6 +111,37 @@ export function projectWing(ctx: CanvasRenderingContext2D, pts: ArrayLike<ArrayL
   ctx.restore();
 }
 
+/**
+ * The overlay's lines on the canvas (silk, red strings): a point shimmered
+ * by low-frequency noise, more the farther it is from the orb (0.5 → 2.5 px,
+ * as the UI's lines). Calm: still.
+ */
+export function shimmerPoint(x: number, y: number, p: AvatarProjection, span: number): [number, number] {
+  if (p.still) return [x, y];
+  const amp = 0.5 + 2 * Math.min(1, Math.hypot(x - p.ox, y - p.oy) / (span || 1));
+  return [x + noise(x, y, p.time) * amp, y + noise(y + 37, x - 11, p.time) * amp];
+}
+
+/**
+ * The pulse lighting what it passes on an overlay canvas: a signal band
+ * around the ring, laid only over what's already drawn (source-atop), so
+ * lines light up and empty sky stays empty. Call after the lines, before
+ * anything that keeps its own colours.
+ */
+export function pulseBand(ctx: CanvasRenderingContext2D, p: AvatarProjection, w: number, h: number) {
+  if (p.pulseR < 0 || p.still) return;
+  const r0 = Math.max(0, p.pulseR - 16), r1 = p.pulseR + 16;
+  const g = ctx.createRadialGradient(p.ox, p.oy, r0, p.ox, p.oy, r1);
+  g.addColorStop(0, `rgba(${SIGNAL},0)`);
+  g.addColorStop(0.5, `rgba(${SIGNAL},0.85)`);
+  g.addColorStop(1, `rgba(${SIGNAL},0)`);
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
 /** Dropout clock per avatar: every 5–18 s one wing's rim goes for 0.4–1 s. */
 export interface DropoutClock {
   next: number;

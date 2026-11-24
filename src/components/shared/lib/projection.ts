@@ -24,6 +24,13 @@ let pulseAt = -Infinity;
 let pulseEnd = -Infinity;
 let raf = 0;
 const listeners = new Set<() => void>();
+const pulseListeners = new Set<() => void>();
+
+/** Subscribe to pulse starts only (not orb moves): lines and marks light as the ring reaches them. */
+export function onPulse(fn: () => void): () => void {
+  pulseListeners.add(fn);
+  return () => pulseListeners.delete(fn);
+}
 
 /** Subscribe to orb moves and pulse starts (surfaces re-measure). */
 export function onProjection(fn: () => void): () => void {
@@ -74,6 +81,7 @@ export function pulse() {
   pulseAt = performance.now();
   pulseEnd = pulseAt + far / PULSE_SPEED;
   reseed();
+  pulseListeners.forEach((fn) => fn());
   root.setAttribute("data-pulsing", "");
   cancelAnimationFrame(raf);
   const step = () => {

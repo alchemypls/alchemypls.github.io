@@ -29,6 +29,8 @@ export function drawFateString(
   ax: number, ay: number, bx: number, by: number,
   alpha: number, time: number, seed = 0, sag = 0.08, width = 1.6,
   knot: FateKnot | null = null, knotSize = 10, knotAlpha = 0,
+  /** The projection's shimmer on the curve's points (screen px → px). */
+  jitter?: (x: number, y: number) => [number, number],
 ) {
   if (alpha <= 0.002) return;
   const len = Math.hypot(bx - ax, by - ay);
@@ -41,8 +43,9 @@ export function drawFateString(
   const pts: { x: number; y: number; s: number }[] = [];
   for (let i = 0; i <= SAMPLES; i++) {
     const t = i / SAMPLES, u = 1 - t;
-    const x = u * u * ax + 2 * u * t * cx + t * t * bx;
-    const y = u * u * ay + 2 * u * t * cy + t * t * by;
+    let x = u * u * ax + 2 * u * t * cx + t * t * bx;
+    let y = u * u * ay + 2 * u * t * cy + t * t * by;
+    if (jitter) [x, y] = jitter(x, y);
     const p = pts[i - 1];
     pts.push({ x, y, s: p ? p.s + Math.hypot(x - p.x, y - p.y) : 0 });
   }

@@ -9,6 +9,7 @@ import { TYPE_RATE } from "@/components/game/cori/director";
 import { DUR, EASE, prefersReducedMotion } from "@/components/shared/lib/motion";
 import { orbCenter, pulse, pulseRadius } from "@/components/shared/lib/projection";
 import { anchorOn, leaderPath } from "@/components/shared/ui/Leader";
+import { useProjectedLine } from "@/components/shared/ui/effects/useProjectedLine";
 import { Plate } from "@/components/shared/ui/containers/Frame";
 import { Button } from "@/components/shared/ui/Button";
 import { useSurveyStore } from "@/store/surveyStore";
@@ -48,7 +49,7 @@ function perchPoint(p: Perch, span: number): Pt | null {
   if (!visible(p.el)) return null;
   const r = p.el.getBoundingClientRect();
   const x = p.corner === "left" ? r.left : p.corner === "right" ? r.right : r.left + r.width * p.fx;
-  return { x, y: r.top - span * 0.12 };
+  return { x, y: r.top - span * 0.38 }; // her body above the edge, off what's under it
 }
 
 /** What her plate must not cover: frames and plates, the info readout, the rail, comms, the orb. */
@@ -106,6 +107,7 @@ export default function SiteCori() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const plateRef = useRef<HTMLDivElement>(null);
   const leaderRef = useRef<SVGPathElement>(null);
+  useProjectedLine(leaderRef, active);
   const [say, setSay] = useState<Say | null>(null);
   const [said, setSaid] = useState("");
   const [typed, setTyped] = useState({ key: -1, n: 0 });
@@ -383,7 +385,7 @@ export default function SiteCori() {
       {/* The one live region: her whole line, once */}
       <p className="sr-only" aria-live="polite">{said}</p>
       <svg aria-hidden="true" className="projected absolute inset-0 size-full overflow-visible">
-        <path ref={leaderRef} fill="none" strokeWidth={1} className="stroke-signal/80" style={{ opacity: 0 }} />
+        <path ref={leaderRef} fill="none" strokeWidth={1} className="proj-line stroke-signal/80" style={{ opacity: 0 }} />
       </svg>
       <AnimatePresence>
         {say && (

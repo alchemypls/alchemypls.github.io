@@ -370,12 +370,13 @@ export default function OrbStick() {
         aria-label="Silk / next"
         onClick={(e) => e.detail === 0 && press("button1")}
         className={cn(
-          "absolute top-[30%] left-[30%] size-[40%] overflow-hidden border border-gold/89 bg-gold/10 [--glow-color:var(--color-gold)]",
+          "absolute isolate top-[30%] left-[30%] size-[40%] overflow-hidden border border-gold/89 bg-gold/10 [--glow-color:var(--color-gold)]",
           ring,
           focus,
           (steering || lit === "b1") && "shadow-glow-active bg-gold/16",
         )}
       >
+        <Projection surface={false} /> {/* the ring's rings already cross the disc */}
         <PressBurst />
       </button>
 
@@ -387,7 +388,7 @@ export default function OrbStick() {
 
         onClick={() => press("side")}
         className={cn(
-          "absolute top-[calc(50%-22px)] right-[calc(100%+8px)] size-11 overflow-hidden border bg-void/35 font-mono text-small backdrop-blur-xs [--glow-color:var(--color-flame)]",
+          "absolute isolate top-[calc(50%-22px)] right-[calc(100%+8px)] size-11 overflow-hidden border bg-void/35 font-mono text-small backdrop-blur-xs [--glow-color:var(--color-flame)]",
           ring,
           focus,
           "border-flame text-flame hover:text-text",
@@ -396,6 +397,7 @@ export default function OrbStick() {
         )}
       >
         <span aria-hidden="true">?</span>
+        <Projection />
         <PressBurst />
       </button>
     </div>

@@ -8,6 +8,7 @@ import type { CoriMood } from "./types";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 import { Plate } from "@/components/shared/ui/containers/Frame";
 import { anchorOn, leaderPath } from "@/components/shared/ui/Leader";
+import { useProjectedLine } from "@/components/shared/ui/effects/useProjectedLine";
 
 /**
  * C.O-R.I's speech bubble: rides beside the butterfly, types its line out,
@@ -42,6 +43,10 @@ export default function CoriBubble() {
   const markRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLDivElement>(null);
   const leaderRef = useRef<SVGPathElement>(null);
+  // Her leader and pointers are projected lines: shimmer, lit by the pulse
+  useProjectedLine(leaderRef);
+  useProjectedLine(markRef);
+  useProjectedLine(arrowRef);
   // Typewriter: the count belongs to one line, so a new line starts at 0
   const [progress, setProgress] = useState<{ line: typeof line; n: number }>({ line, n: 0 });
   const typed = progress.line === line ? progress.n : 0;
@@ -138,7 +143,7 @@ export default function CoriBubble() {
       <p className="sr-only" aria-live="polite">{said}</p>
       {/* Leader: plate → butterfly, in her mood color */}
       <svg aria-hidden="true" className="projected absolute inset-0 size-full overflow-visible">
-        <path ref={leaderRef} fill="none" strokeWidth={1} className="transition-opacity duration-(--duration-base)" style={{ stroke: mix(accent, 80), opacity: 0 }} />
+        <path ref={leaderRef} fill="none" strokeWidth={1} className="proj-line transition-opacity duration-(--duration-base)" style={{ stroke: mix(accent, 80), opacity: 0 }} />
       </svg>
       {/* The bubble (positioned by the loop above) */}
       <div ref={boxRef} aria-hidden="true" className="absolute left-0 top-0 will-change-transform" style={{ transform: "translate3d(-999px,-999px,0)" }}>
@@ -175,13 +180,13 @@ export default function CoriBubble() {
       </div>
 
       {/* On-screen target marker */}
-      <div ref={markRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-(--duration-base)">
+      <div ref={markRef} className="proj-line absolute left-0 top-0 opacity-0 transition-opacity duration-(--duration-base)">
         <div className="-translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full border animate-ping"
           style={{ borderColor: mix(accent, 60) }} />
       </div>
 
       {/* Off-screen arrow (points right before rotation) */}
-      <div ref={arrowRef} className="absolute left-0 top-0 opacity-0 transition-opacity duration-(--duration-base)">
+      <div ref={arrowRef} className="proj-line absolute left-0 top-0 opacity-0 transition-opacity duration-(--duration-base)">
         <svg width="26" height="26" viewBox="-13 -13 26 26" className="-translate-x-1/2 -translate-y-1/2 overflow-visible">
           <path d="M -6 -9 L 8 0 L -6 9 L -2 0 Z" style={{ fill: accent }} fillOpacity="0.85" />
         </svg>

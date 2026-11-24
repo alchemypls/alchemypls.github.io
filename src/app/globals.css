@@ -136,6 +136,24 @@ body {
   html[data-pulsing] .projection-lit {
     display: block;
   }
+  /* Lines and marks (useProjectedLine): shimmer by distance, lit by the pulse */
+  .proj-line {
+    transition: filter 120ms linear, background-color 120ms linear, stroke 120ms linear;
+  }
+  .proj-line[data-far="0"] { filter: url(#proj-shimmer-0); }
+  .proj-line[data-far="1"] { filter: url(#proj-shimmer-1); }
+  .proj-line[data-far="2"] { filter: url(#proj-shimmer-2); }
+  .proj-line[data-lit] {
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-signal) 80%, transparent));
+  }
+  /* a div drawn as a line (ProjLine): its fill lights up too */
+  .proj-line.proj-fill[data-lit] {
+    background-color: var(--color-signal);
+  }
+  path.proj-line[data-lit] {
+    stroke: var(--color-signal);
+    stroke-opacity: 1;
+  }
 }
 
 /* The Opening: the site's parts stay dark until space turns on */
@@ -165,7 +183,8 @@ html[data-opening] [data-draw-in] {
   .projection-scan {
     animation: none !important;
   }
-  .projection-edge {
+  .projection-edge,
+  .proj-line {
     filter: none !important;
   }
 }

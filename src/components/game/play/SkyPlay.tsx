@@ -37,7 +37,7 @@ import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
 import { orbCenter, pulse, pulseRadius } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
-import { dropoutWing, newDropoutClock, type AvatarProjection } from "../fx/avatarProjection";
+import { dropoutWing, newDropoutClock, pulseBand, type AvatarProjection } from "../fx/avatarProjection";
 import { clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
 import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAbove, stepWorld } from "../sim/world";
 import {
@@ -98,7 +98,7 @@ const ART_KEY = "star-survey-art";
 function avatarProjection(
   g: { view: { cx: number; cy: number; scale: number; w: number; h: number }; mothDrop: ReturnType<typeof newDropoutClock>; bflyDrop: ReturnType<typeof newDropoutClock> },
   moth: { x: number; y: number }, bfly: { x: number; y: number }, playing: boolean,
-): { moth: AvatarProjection; bfly: AvatarProjection } {
+): { moth: AvatarProjection; bfly: AvatarProjection; line: AvatarProjection } {
   const o = orbCenter(), v = g.view, now = performance.now();
   const time = now / 1000, still = prefersReducedMotion(), pulseR = pulseRadius(now);
   const span = Math.hypot(v.w, v.h) || 1;
@@ -110,6 +110,7 @@ function avatarProjection(
   return {
     moth: { ...base, amp: playing ? at(moth) : 0.25, drop: dropoutWing(g.mothDrop, time, still) },
     bfly: { ...base, amp: at(bfly), drop: dropoutWing(g.bflyDrop, time, still) },
+    line: { ...base, amp: 0, drop: -1 },
   };
 }
 
@@ -482,6 +483,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     if (playing) drawGuides(ctx, scene);
     drawStrings(ctx, scene);
     drawSilk(ctx, scene);
+    // The pulse lights the overlay's lines as it passes (fireworks keep their colours)
+    pulseBand(ctx, scene.proj.line, v.w, v.h);
     drawLiveFireworks(ctx, scene);
     drawOutlines(ctx, scene);
     drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers

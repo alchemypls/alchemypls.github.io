@@ -257,5 +257,26 @@
     "kind": "evidence",
     "text": "On the site the orb's ? is enabled and replays Cori's tour (Opening: 'the side button replays it').",
     "why": "Answers orb-side-site: no longer disabled."
+  },
+  {
+    "id": "projection-lines",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "Lines and marks with no surface (rail line/dots/stems, leaders, the info rule, Cori's leader and pointers) get the shimmer by distance and a 320 ms pulse-light when the ring reaches them; no rings, no dropouts.",
+    "why": "Owner asked for every part of the UI to carry the projection; rings need a surface."
+  },
+  {
+    "id": "projection-canvas-lines",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "On the game canvas the silk and the red strings shimmer (noise on their points, 0.5→2.5 px by distance from the orb) and the pulse lights them through a source-atop band on the overlay canvas; fireworks draw after it and are untouched.",
+    "why": "Story counts silk and the red thread as overlay; a full-screen SVG filter on the canvas would cost too much on integrated GPUs."
+  },
+  {
+    "id": "rail-rings",
+    "topic": "projection",
+    "kind": "question",
+    "text": "The rail has no surface, so no scanline rings (only shimmer, pulse-light on its line/dots/stems). Give it a faint strip (e.g. void/35 band behind the line) so it carries rings like every surface, or leave it as lines?",
+    "why": "Projection says the rail gets 'rings, shimmer and pulse as on every surface'."
   }
 ]
