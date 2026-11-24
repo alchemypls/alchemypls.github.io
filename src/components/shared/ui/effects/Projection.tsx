@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { onProjection, orbCenter, pulse, SHIMMER_SCALE, startProjectionClock } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
+import { flickerAt, flickerKeyframes, pickFlicker } from "@/components/shared/lib/flicker";
 
 /**
  * The projection on one surface (Projection), from the orb: fine scanline
@@ -42,9 +43,9 @@ export function Projection({ surface = true, dropouts = true }: { surface?: bool
     window.addEventListener("resize", later);
 
     // Dropouts: every 5–18 s (sooner far from the orb) a side or a corner
-    // tick flickers out for 0.4–1 s and comes back
-    const timers: number[] = [];
-    let flick = 0;
+    // tick loses the signal and flickers (shared/lib/flicker: a quick
+    // stutter, a waver, or a fade to nothing that flicks back on)
+    let anim = 0, flick = 0;
     const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
     const dropout = () => {
       if (prefersReducedMotion() || document.hidden) return;
@@ -53,21 +54,32 @@ export function Projection({ surface = true, dropouts = true }: { surface?: bool
       const sides = hasLine ? SIDES : [];
       const n = sides.length + ticks.length;
       if (!n) return;
-      const k = Math.floor(Math.random() * n), back = 380 + Math.random() * 700;
+      const k = Math.floor(Math.random() * n);
+      const { kind, dur } = pickFlicker();
       if (k < sides.length) {
+        // A side: its colour fades with the curve (the shimmer copy inherits it)
         const prop = `border${sides[k]}Color` as const;
-        for (const [at, v] of [[0, "transparent"], [60, ""], [120, "transparent"], [back, ""]] as const)
-          timers.push(window.setTimeout(() => (host.style[prop] = v), at));
+        const base = getComputedStyle(host)[prop];
+        const t0 = performance.now();
+        cancelAnimationFrame(anim);
+        const step = () => {
+          const t = (performance.now() - t0) / dur;
+          if (t >= 1) {
+            host.style[prop] = "";
+            return;
+          }
+          const { a } = flickerAt(kind, t);
+          host.style[prop] = `color-mix(in srgb, ${base} ${(a * 100).toFixed(0)}%, transparent)`;
+          anim = requestAnimationFrame(step);
+        };
+        anim = requestAnimationFrame(step);
       } else {
-        ticks[k - sides.length].animate(
-          [{ opacity: 1 }, { opacity: 0, offset: 0.06 }, { opacity: 1, offset: 0.12 }, { opacity: 0, offset: 0.22 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }],
-          { duration: back * 1.4 },
-        );
+        // A tick: the curve, jumps included
+        ticks[k - sides.length].animate(flickerKeyframes(kind), { duration: dur });
       }
     };
     const schedule = () => {
       flick = window.setTimeout(() => {
-        timers.length = 0;
         dropout();
         schedule();
       }, (5000 + Math.random() * 13000) / farness);
@@ -80,7 +92,7 @@ export function Projection({ surface = true, dropouts = true }: { surface?: bool
       off();
       window.removeEventListener("resize", later);
       clearTimeout(flick);
-      timers.forEach(clearTimeout);
+      cancelAnimationFrame(anim);
       for (const s of SIDES) host.style[`border${s}Color`] = "";
     };
   }, [dropouts]);

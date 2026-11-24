@@ -241,3 +241,11 @@ What changed:
 Checked: tsc, lint (0 errors), build; headless: the rail at 1440 (About current: full gold moon, then gibbous → new), the game with nodes, five forced pops in the new colours, no exceptions; a script over 6,000 seeds: 18 distinct centre+ring pairs, only the four patterns, cool ≈ 1 in 6.
 
 Left: Step 9 content (URLs, Cori lines), step 10 docs.
+
+## 2026-11-23 — apply: dropout flickers (owner's polish)
+
+- `shared/lib/flicker.ts`: three flicker curves (stutter, waver, fade), weighted 5 / 4 / 2, with `flickerAt`, `pickFlicker`, `flickerKeyframes`.
+- `Projection.tsx`: a frame side's colour follows the curve per frame (color-mix, so the shimmer copy follows); a tick plays it as Web Animations keyframes with the jump.
+- Canvas: `dropoutWing` returns the rim's opacity and jump per frame (moth, butterfly, Cori on the site); `markDropout` plays a hashed curve for strings and star nodes.
+
+Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail's moons, frames, ticks and the orb, none stuck partway.

@@ -306,5 +306,12 @@
     "kind": "evidence",
     "text": "The red string now has the full line treatment: shimmer (since 98b6426), lit by the pulse, at 90% like the UI's overlay, and now and then one string drops out for about a second. Its colour #A4101C is unchanged.",
     "why": "Owner asked for the projection on the red string."
+  },
+  {
+    "id": "dropout-flickers",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "Dropouts flicker instead of vanishing. One shared set (shared/lib/flicker.ts), picked at random each time, weighted 5 / 4 / 2: stutter (260–420 ms, blinks in and out and jumps 1–2 px), waver (0.7–1.1 s, dims to ~0.2–0.5 and back with trembles), fade (1–1.5 s, fades to nothing, holds, flicks back in two blinks). The same curves on frame sides, corner ticks, the rail's moons, the orb, the avatars' rims (with the jump), red strings and star nodes. Timing unchanged: every 5–18 s per surface, sooner far from the orb.",
+    "why": "Owner (2026-11-23): the dropout 'erases parts of the object and then comes back'; it should read as 'oh, it's like a projection', not 'something's wrong with the UI'."
   }
 ]

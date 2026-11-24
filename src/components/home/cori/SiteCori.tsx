@@ -342,7 +342,7 @@ export default function SiteCori() {
       const far = Math.hypot(m.pos.x - o.x, m.pos.y - o.y) / (Math.hypot(W, H) || 1);
       drawFireButterfly(ctx, m.pos.x, m.pos.y, m.span, mothPose(m.anim), { time, intensity: perched ? 0.45 : 1 }, {
         ox: o.x, oy: o.y, pulseR: pulseRadius(now), time, still,
-        amp: 0.5 + 2 * Math.min(1, far), drop: dropoutWing(m.drop, time, still),
+        amp: 0.5 + 2 * Math.min(1, far), ...dropoutWing(m.drop, time, still),
       });
 
       // Her plate: beside her, where it covers the least (never what she sits on)

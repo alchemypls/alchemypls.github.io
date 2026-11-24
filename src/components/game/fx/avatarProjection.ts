@@ -8,6 +8,8 @@
  * out. The art itself draws at 85%.
  */
 
+import { flickerAt, pickFlicker, type FlickerKind } from "@/components/shared/lib/flicker";
+
 /** Per-frame projection state for one avatar, in canvas CSS px. */
 export interface AvatarProjection {
   /** The orb's centre. */
@@ -19,8 +21,11 @@ export interface AvatarProjection {
   time: number;
   /** Rim displacement, px (0.25 in the tank … 2.5 far out). */
   amp: number;
-  /** The wing whose rim is dropped out now, or -1. */
+  /** The wing whose rim is flickering now, or -1. */
   drop: number;
+  /** That rim's opacity (0–1) and sideways jump (px) this frame. */
+  dropA: number;
+  dropDx: number;
   /** Calm: rings and rim hold still. */
   still: boolean;
 }
@@ -93,12 +98,14 @@ export function projectWing(ctx: CanvasRenderingContext2D, pts: ArrayLike<ArrayL
   }
   ctx.restore();
 
-  // The rim: shimmering, lit by the pulse, sometimes dropped out
-  if (id === p.drop) return;
+  // The rim: shimmering, lit by the pulse, sometimes flickering (shared/lib/flicker)
+  const flicking = id === p.drop;
+  if (flicking && p.dropA <= 0.02) return;
   const half = Math.max(x1 - x0, y1 - y0) / 2;
   const lit = p.pulseR >= 0 && Math.abs(Math.hypot(cx - p.ox, cy - p.oy) - p.pulseR) < 14 + half;
   ctx.save();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = flicking ? p.dropA : 1;
+  if (flicking && p.dropDx) ctx.translate(p.dropDx, 0);
   ctx.lineJoin = "round";
   trace(p.still ? 0 : p.amp);
   ctx.strokeStyle = lit ? `rgba(${SIGNAL},1)` : `rgba(${SIGNAL},0.9)`;
@@ -142,39 +149,51 @@ export function pulseBand(ctx: CanvasRenderingContext2D, p: AvatarProjection, w:
   ctx.restore();
 }
 
-/** Dropout clock per avatar: every 5–18 s one wing's rim goes for 0.4–1 s. */
+/** Dropout clock per avatar: every 5–18 s one wing's rim flickers (a stutter, a waver or a fade). */
 export interface DropoutClock {
   next: number;
-  until: number;
+  start: number;
+  dur: number;
+  kind: FlickerKind;
   wing: number;
 }
-export const newDropoutClock = (now: number): DropoutClock => ({ next: now + 5 + Math.random() * 13, until: 0, wing: -1 });
+export const newDropoutClock = (now: number): DropoutClock =>
+  ({ next: now + 5 + Math.random() * 13, start: 0, dur: 0, kind: "stutter", wing: -1 });
 
-/** The wing dropped out at `now` (seconds), or -1; advances the clock. */
-export function dropoutWing(c: DropoutClock, now: number, still: boolean): number {
-  if (still) return -1;
+const NO_DROP = { drop: -1, dropA: 1, dropDx: 0 };
+
+/** The wing flickering at `now` (seconds) and how it looks; advances the clock. */
+export function dropoutWing(c: DropoutClock, now: number, still: boolean): { drop: number; dropA: number; dropDx: number } {
+  if (still) return NO_DROP;
   if (now >= c.next) {
+    const f = pickFlicker();
     c.wing = Math.floor(Math.random() * 4);
-    c.until = now + 0.4 + Math.random() * 0.6;
+    c.kind = f.kind;
+    c.start = now;
+    c.dur = f.dur / 1000;
     c.next = now + 5 + Math.random() * 13;
   }
-  return now < c.until ? c.wing : -1;
+  const k = (now - c.start) / (c.dur || 1);
+  if (c.wing < 0 || k >= 1) return NO_DROP;
+  const { a, dx } = flickerAt(c.kind, k);
+  return { drop: c.wing, dropA: a, dropDx: dx };
 }
 
 /**
  * Dropouts for the overlay's marks on the canvas (a red string, a star's
- * node): now and then one flickers out for about a second and comes back,
- * like a Frame's side. `id` keeps each mark on its own schedule. Returns the
- * mark's alpha factor (1 = there). Calm: always there.
+ * node): now and then one flickers (a stutter, a waver or a fade; see
+ * shared/lib/flicker), like a Frame's side. `id` keeps each mark on its own
+ * schedule. Returns the mark's alpha factor (1 = there). Calm: always there.
  */
 export function markDropout(id: number, time: number, still: boolean): number {
   if (still) return 1;
-  const u = time / 1.2 + (Math.abs(id) % 11) * 0.09;
+  const SLOT = 1.6; // s; the longest flicker fits in one
+  const u = time / SLOT + (Math.abs(id) % 11) * 0.09;
   const slot = Math.floor(u);
-  const h = Math.sin(id * 12.9898 + slot * 78.233) * 43758.5453;
-  if (h - Math.floor(h) > 0.01) return 1; // ~1 window in 100 per mark
-  const k = u - slot;
-  return k < 0.06 ? 0 : k < 0.12 ? 1 : k < 0.7 ? 0 : 1;
+  const hash = (n: number) => { const h = Math.sin(id * 12.9898 + slot * 78.233 + n) * 43758.5453; return h - Math.floor(h); };
+  if (hash(0) > 0.012) return 1; // ~1 slot in 80 per mark
+  const { kind, dur } = pickFlicker(hash(1), hash(2));
+  return flickerAt(kind, ((u - slot) * SLOT * 1000) / dur).a;
 }
 
 /** Trace a circle as a shimmered polyline (the overlay's rings on the canvas). */
