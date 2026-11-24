@@ -255,3 +255,9 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - `shared/ui/effects/debris.ts`: crack a side (`crackSide`) or a mark (`crackMark`); the bits spill, fall, fade; `onPulse` sends each crack's rebuild when the ring reaches it (15 s fallback); `healHost` on unmount. One canvas, loop only while cracked; max 3 open.
 - `Projection.tsx`: 75% of dropouts try a crack first, else flicker. Ticks and `[data-flicker]` marks (the rail moons) can crack.
 - Checked: tsc, lint, build; headless (sky GL dropped for speed): a frame's bottom side, a tick and a moon cracked, spilled in their colours, rebuilt on the timed pulse and came back whole.
+
+## 2026-11-24 — cracks: softer bits, two-pass repair (owner's notes)
+
+- Bits 7 px (was 10), elements drawn at 2.4 px; a 3 px glow, jitter, noisy alpha, binary flipping as it falls. Falling code no longer flies back: it falls and fades.
+- Repair in two passes: the pulse rebuilds the gap in scrambling code; `echoPulse()` (projection.ts, `--pulse-r2`, a thinner fainter ring in the scan layer) follows 400 ms behind and restores the line. The echo only goes out when something's cracked. A crack stays open at least 1.5 s.
+- Checked: tsc, lint, build; headless (prod, test hook removed after): the spill, the coded gap (frozen to shoot it) and the restore.

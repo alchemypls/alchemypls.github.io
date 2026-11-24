@@ -18,6 +18,8 @@ import { prefersReducedMotion } from "./motion";
 export const PULSE_SPEED = 1.4;
 /** Seconds between timed pulses. */
 const PULSE_EVERY = 12;
+/** The repair echo: a second ring this long (ms) behind the pulse, sent only when something's cracked. */
+export const ECHO_MS = 400;
 
 let orb = { x: 0, y: 0, r: 0 };
 let pulseAt = -Infinity;
@@ -55,6 +57,39 @@ export function setOrbCenter(x: number, y: number, r: number) {
 /** The pulse ring's radius now (px from the orb), or -1 when none is running. */
 export function pulseRadius(now = performance.now()): number {
   return now < pulseEnd ? (now - pulseAt) * PULSE_SPEED : -1;
+}
+
+let echoAt = -Infinity;
+let echoEnd = -Infinity;
+let echoRaf = 0;
+
+/** The repair echo's radius now, or -1. */
+export function echoRadius(now = performance.now()): number {
+  return now >= echoAt && now < echoEnd ? (now - echoAt) * PULSE_SPEED : -1;
+}
+
+/**
+ * Send the repair echo (Projection, the cracks): a second, fainter ring
+ * ECHO_MS behind the pulse that's just started. Call from an onPulse listener.
+ */
+export function echoPulse() {
+  if (typeof window === "undefined" || prefersReducedMotion()) return;
+  const root = document.documentElement;
+  const far = Math.hypot(window.innerWidth, window.innerHeight) + 40;
+  echoAt = pulseAt + ECHO_MS;
+  echoEnd = echoAt + far / PULSE_SPEED;
+  cancelAnimationFrame(echoRaf);
+  const step = () => {
+    const now = performance.now();
+    if (now >= echoEnd) {
+      root.style.setProperty("--pulse-r2", "-100px");
+      return;
+    }
+    const r = echoRadius(now);
+    root.style.setProperty("--pulse-r2", `${r < 0 ? -100 : r.toFixed(1)}px`);
+    echoRaf = requestAnimationFrame(step);
+  };
+  echoRaf = requestAnimationFrame(step);
 }
 
 /** How long until the pulse ring reaches a point (ms), for a pulse starting now. */
