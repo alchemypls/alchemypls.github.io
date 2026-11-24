@@ -207,7 +207,7 @@ function shown(el: Element) {
  * line there, round, off screen, too many open), so the caller flickers.
  */
 export function crackSide(host: HTMLElement, side: Side): boolean {
-  if (!canCrack() || busy(host)) return false;
+  if (!canCrack() || busy(host) || !shown(host)) return false;
   const cs = getComputedStyle(host);
   if (cs[`border${side}Width`] === "0px" || parseFloat(cs.borderTopLeftRadius) > 4) return false;
   const r = host.getBoundingClientRect();
@@ -288,7 +288,8 @@ function crackPath(path: SVGPathElement): boolean {
 
 /** Crack a whole mark (a corner tick, a rail moon, a short line): it vanishes and spills a few bits. */
 export function crackMark(host: Element, mark: HTMLElement | SVGElement): boolean {
-  if (!canCrack() || busy(mark)) return false;
+  // Never while hidden (the shell fades out for play): its code would spill over the game
+  if (!canCrack() || busy(mark) || !shown(host) || !shown(mark)) return false;
   const r = mark.getBoundingClientRect(), hr = host.getBoundingClientRect();
   if (!onScreen(r)) return false;
   const cs = getComputedStyle(mark);

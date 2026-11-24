@@ -60,6 +60,8 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
     const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
     const dropout = () => {
       if (prefersReducedMotion() || document.hidden) return;
+      // Hidden (the shell fades out for play): nothing to drop out
+      if (!(host.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)) return;
       const ticks = Array.from(host.querySelectorAll<HTMLElement>(":scope > [data-tick], :scope > [data-flicker]"));
       const hasLine = getComputedStyle(host).borderTopWidth !== "0px";
       const sides = hasLine ? SIDES : [];
