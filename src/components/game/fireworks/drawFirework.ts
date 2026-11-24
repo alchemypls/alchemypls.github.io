@@ -24,6 +24,7 @@ import {
   ringFillIndex,
 } from "./fireworkSpec";
 import { hash01 } from "../fx/util";
+import { CALM_FADE, calm } from "../calm";
 
 export const STEP_FPS = 12;
 const STEP = 1 / STEP_FPS;
@@ -116,35 +117,6 @@ const TILE_DRAWERS: Record<PatternKind, TileDrawer> = {
       g.fillRect(k, k, k, k);
     },
   },
-  stripes: {
-    size: (k) => [k, k],
-    paint: (g, k) => {
-      // 45° bands; shifting by k in x or y maps the tile onto itself
-      g.lineWidth = k * 0.32;
-      g.beginPath();
-      for (let c = -k; c <= k; c += k) {
-        g.moveTo(c - k, -k);
-        g.lineTo(c + 2 * k, 2 * k);
-      }
-      g.stroke();
-    },
-  },
-  plaid: {
-    size: (k) => [2 * k, 2 * k],
-    paint: (g, k, w, h, fill) => {
-      g.globalAlpha = 0.45;
-      g.fillRect(0, 0, k * 0.7, h);
-      g.fillRect(0, 0, w, k * 0.7);
-      g.globalAlpha = 0.9;
-      g.lineWidth = Math.max(1, k * 0.08);
-      g.strokeStyle = fill.fg;
-      g.beginPath();
-      g.moveTo(k * 1.4, 0); g.lineTo(k * 1.4, h);
-      g.moveTo(0, k * 1.4); g.lineTo(w, k * 1.4);
-      g.stroke();
-      g.globalAlpha = 1;
-    },
-  },
   seigaiha: {
     // Rows of overlapping scales; period 2R wide, R tall
     size: (k) => [2 * k, k],
@@ -216,16 +188,6 @@ const TILE_DRAWERS: Record<PatternKind, TileDrawer> = {
           g.arc(i * k, j * k, k, 0, Math.PI * 2);
           g.stroke();
         }
-      }
-    },
-  },
-  dots: {
-    size: (k) => [2 * k, 2 * k],
-    paint: (g, k) => {
-      for (const [x, y] of [[0, 0], [2 * k, 0], [0, 2 * k], [2 * k, 2 * k], [k, k]]) {
-        g.beginPath();
-        g.arc(x, y, k * 0.38, 0, Math.PI * 2);
-        g.fill();
       }
     },
   },
@@ -341,10 +303,11 @@ function piece(
   if (fill) {
     ctx.fillStyle = screenPattern(ctx, fill);
     ctx.fill();
-    ctx.globalAlpha = 0.18;
+    const a0 = ctx.globalAlpha; // a calm fade-in may be under way
+    ctx.globalAlpha = a0 * 0.18;
     ctx.fillStyle = grainPattern(ctx);
     ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = a0;
   }
   if (outline) {
     ctx.strokeStyle = GOLD;
@@ -408,11 +371,24 @@ export function drawFirework(
   ctx: CanvasRenderingContext2D, fw: ActiveFirework, v: WorldToScreen,
 ) {
   const { spec } = fw;
-  let step = Math.floor(fw.age / STEP);
+  // Calm: it appears already open, fading in, then plays on from there
+  const still = calm();
+  let step = Math.floor((still ? Math.max(fw.age, spec.settleAt) : fw.age) / STEP);
   // Persistent: freeze on the settled frame (boil included) for good
   if (fw.persistent) step = Math.min(step, Math.ceil(spec.settleAt / STEP));
   const t = step * STEP; // stop-motion time
   if (!fw.persistent && t >= spec.endAt) return;
+  const fade = still ? clamp01(fw.age / CALM_FADE) : 1;
+  if (fade < 1) {
+    ctx.save();
+    ctx.globalAlpha *= fade;
+    drawPieces(ctx, fw, v, step, t);
+    ctx.restore();
+  } else drawPieces(ctx, fw, v, step, t);
+}
+
+function drawPieces(ctx: CanvasRenderingContext2D, fw: ActiveFirework, v: WorldToScreen, step: number, t: number) {
+  const { spec } = fw;
 
   const cx = v.X(fw.x), cy = v.Y(fw.y);
   const px = v.R(1);

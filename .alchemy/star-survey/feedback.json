@@ -275,8 +275,36 @@
   {
     "id": "rail-rings",
     "topic": "projection",
-    "kind": "question",
-    "text": "The rail has no surface, so no scanline rings (only shimmer, pulse-light on its line/dots/stems). Give it a faint strip (e.g. void/35 band behind the line) so it carries rings like every surface, or leave it as lines?",
-    "why": "Projection says the rail gets 'rings, shimmer and pulse as on every surface'."
+    "kind": "evidence",
+    "text": "Owner's answer, built: the rail is projected too. It's a line with gaps for its pips, and the pips are lunar phases: the current section is the full moon (gold), the others wane with distance from it (gibbous, quarter, crescent, then new = the outline alone), each lit on the side facing the current section. Each pip is a small projected surface (scan rings, shimmer, the pulse, dropouts on its outline) and changes phase when the pulse reaches it; the line segments shimmer and light like the other lines.",
+    "why": "The rail had no surface for the rings; the owner redesigned it (2026-11-23). Controls' 'glowing gold dot' for the current section becomes the full moon."
+  },
+  {
+    "id": "fireworks-18",
+    "topic": "effects",
+    "kind": "evidence",
+    "text": "Fireworks: all 18 designs are in play, every centre (disc, rosette, asanoha star) with every ring shape (petal, blade, dot, ray, beads, drop), not a hand-picked 8. Each design's layout and patterns are fixed; its colour set is rolled per firework, weighted warm 5 / cool 2 (measured ≈1 in 6 cool over 6,000). The 7 sets and gold #FFD03B as the brief; patterns shippo, seigaiha, asanoha, ichimatsu only (plain on rays, beads and the small accents); plaid, stripes and dots and their draw code are gone. One set per firework (the old 'second palette' mix is dropped).",
+    "why": "Owner (2026-11-23): 'if there are only 18 pairs just go with the 18 … while I'm testing the game I can notice ones I dont like'. Any they cut come back as a shorter list."
+  },
+  {
+    "id": "game-calm",
+    "topic": "effects",
+    "kind": "evidence",
+    "text": "Game calm (reduced motion), as the brief: fireworks appear open with a 300 ms fade, the art's warp is off, glitter and embers emit × 0.25. One cached media query (game/calm.ts) read live. Flight, camera, silk, star flames and characters unchanged.",
+    "why": "Effects, decided."
+  },
+  {
+    "id": "star-nodes",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "The stars' game cues moved off the star onto an overlay node: a thin ring just outside each star not lit yet (pale and faint far off, warming to the star's colour as the moth nears; grey dashed on another constellation's star while tying). Projected: shimmer, the pulse, dropouts. Shown in play only (and always without WebGL, where it stands in for the star). The flame shader no longer gets the rim/muted cues: the star is real sky and stays as it is. The target ring and the reach ring shimmer too.",
+    "why": "Owner: 'the star node overlay … the stars themselves shouldn't have the projected effect as it's there' (the Story rule)."
+  },
+  {
+    "id": "red-string-projected",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "The red string now has the full line treatment: shimmer (since 98b6426), lit by the pulse, at 90% like the UI's overlay, and now and then one string drops out for about a second. Its colour #A4101C is unchanged.",
+    "why": "Owner asked for the projection on the red string."
   }
 ]

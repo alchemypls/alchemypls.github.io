@@ -5,11 +5,11 @@
  *   centre  → one medallion (disc / kiku rosette / asanoha star)
  *   rings   → 1–2 rings expanding from the centre (petals, fan blades, dots, …)
  *   accents → a few small pieces scattered around (stars, diamonds, mini bursts)
- * Each piece is filled with a traditional pattern from a curated palette.
+ * Each piece is filled with one of four traditional patterns (shippo,
+ * seigaiha, asanoha, ichimatsu) in one of the colour sets (Effects).
  *
- * The generator can make a catalogue of CLASSIC_DESIGNS, but only the
- * hand-picked DESIGN_POOL is in play: a seed picks one of those, gameplay
- * turns it (`rotation`, toward where the knot was tied), and
+ * There are 18 designs, every centre with every ring shape: a seed picks
+ * one and rolls its colour set, gameplay turns it (`rotation`, toward where the knot was tied), and
  * `pickBalancedSeed` keeps a whole constellation from coming out too sparse.
  */
 
@@ -45,24 +45,26 @@ export interface Palette {
   dark: string;  // contrasting second colour
 }
 
-/** Muted traditional colour sets, tuned to read on a dark washi background. */
+/**
+ * The colour sets (Effects): five warm from the site's palette, two cool kept
+ * rare. A firework rolls its set at launch, weighted: each warm set 5, each
+ * cool set 2 (about 1 in 6 comes out cool).
+ */
 export const PALETTES: readonly Palette[] = [
-  { name: "beni checker",   main: "#B8463C", light: "#EAD3B8", dark: "#6E2A2A" },
-  { name: "seigaiha teal",  main: "#2E8C98", light: "#A9DDD8", dark: "#1D4F63" },
-  { name: "kaki & fuji",    main: "#D27A3A", light: "#F2C77A", dark: "#4B3A72" },
-  { name: "wakatake",       main: "#5DAA80", light: "#CFE6BE", dark: "#E07F52" },
-  { name: "momo shippo",    main: "#F0A97A", light: "#FFF0D8", dark: "#D0603F" },
-  { name: "asagi dots",     main: "#5B8ED6", light: "#C4DBF2", dark: "#2C487A" },
-  { name: "yamabuki",       main: "#EDC34E", light: "#FFF3C6", dark: "#C86A34" },
-  { name: "akane asanoha",  main: "#8E3236", light: "#D98C6A", dark: "#4A1D22" },
-  { name: "sumire",         main: "#7C5AA6", light: "#D9C8EE", dark: "#E3A64E" },
-  { name: "byakuroku",      main: "#9FD3B8", light: "#F2FAEF", dark: "#3F8A74" },
+  { name: "wine",   main: "#941E43", light: "#FFD03B", dark: "#38194C" },
+  { name: "ember",  main: "#E54F29", light: "#FFF4E3", dark: "#941E43" },
+  { name: "flame",  main: "#F88F05", light: "#FFF4E3", dark: "#E54F29" },
+  { name: "gold",   main: "#FFD03B", light: "#FFF4E3", dark: "#F88F05" },
+  { name: "plum",   main: "#6B3A86", light: "#FFD03B", dark: "#941E43" },
+  { name: "teal",   main: "#3DBDB4", light: "#FFF4E3", dark: "#1D4F63" },
+  { name: "violet", main: "#7C5AA6", light: "#D9C8EE", dark: "#FFD03B" },
 ];
+const PALETTE_WEIGHTS = [5, 5, 5, 5, 5, 2, 2];
 
-export const GOLD = "#D9B45A";
+export const GOLD = "#FFD03B";
 
-export type PatternKind =
-  | "plain" | "ichimatsu" | "seigaiha" | "asanoha" | "shippo" | "plaid" | "stripes" | "dots";
+/** Solid only on rays and beads (too thin for a pattern) and the small accents. */
+export type PatternKind = "plain" | "shippo" | "seigaiha" | "asanoha" | "ichimatsu";
 
 export interface Fill {
   pattern: PatternKind;
@@ -115,7 +117,7 @@ export interface AccentSpec {
 
 export interface FireworkSpec {
   seed: number;
-  /** Which of the CLASSIC_DESIGNS catalogue entries this is. */
+  /** Which design this is (0 … DESIGN_COUNT − 1). */
   designIndex: number;
   center: CenterSpec;
   rings: RingSpec[];
@@ -127,16 +129,15 @@ export interface FireworkSpec {
   endAt: number;
 }
 
-/** Size of the generator's design catalogue (indices into it name designs). */
-export const CLASSIC_DESIGNS = 7_500;
+const CENTERS: readonly CenterKind[] = ["disc", "rosette", "asanohaStar"];
+const SHAPES: readonly RingShape[] = ["petal", "blade", "dot", "ray", "beads", "drop"];
 
 /**
- * The designs in play, hand-picked from the catalogue (by index): clean,
- * readable ones across shapes and palettes. Left out on purpose: stepped fans
- * with clashing patterns, sparse rings round an empty middle, and overstuffed
- * patterned outer rings.
+ * The designs: every centre with every ring shape, 18 in all (design i =
+ * centre ⌊i / 6⌋ + ring i mod 6). Each one's layout and patterns are fixed;
+ * its colour set is rolled per firework.
  */
-export const DESIGN_POOL: readonly number[] = [0, 2, 3, 4, 5, 16, 19, 24, 43, 45, 53, 57, 62, 69, 75, 84];
+export const DESIGN_COUNT = CENTERS.length * SHAPES.length;
 
 export interface FireworkOptions {
   /** Outer radius in world units. */
@@ -151,13 +152,14 @@ const FADE = 0.7;
 // ─── Generator ────────────────────────────────────────────────────────────────
 
 const RING_PATTERNS: Record<RingShape, readonly PatternKind[]> = {
-  petal:  ["plain", "plain", "stripes", "asanoha", "seigaiha"],
-  blade:  ["ichimatsu", "seigaiha", "asanoha", "plaid", "stripes"],
-  dot:    ["shippo", "asanoha", "plain", "dots", "seigaiha"],
+  petal:  ["shippo", "asanoha", "seigaiha"],
+  blade:  ["ichimatsu", "seigaiha", "asanoha"],
+  dot:    ["shippo", "asanoha", "seigaiha"],
   ray:    ["plain"],
   beads:  ["plain"],
-  drop:   ["plain", "seigaiha", "stripes"],
+  drop:   ["seigaiha", "shippo"],
 };
+const CENTER_PATTERNS: readonly PatternKind[] = ["shippo", "seigaiha", "asanoha", "ichimatsu"];
 
 function makeFill(r: Rng, p: Palette, kinds: readonly PatternKind[], invert = false): Fill {
   const pattern = pick(r, kinds);
@@ -197,31 +199,39 @@ function makeRing(
 }
 
 /**
- * Build a firework. The seed only picks a DESIGN_POOL entry, so there are
- * exactly that many designs; `rotation` (from gameplay) turns it.
+ * Build a firework. The seed picks one of the DESIGN_COUNT designs and rolls
+ * its colour set; `rotation` (from gameplay) turns it.
  */
 export function generateFirework(seed: number, opts: FireworkOptions = {}): FireworkSpec {
-  return generateDesign(DESIGN_POOL[(seed >>> 0) % DESIGN_POOL.length], seed, opts);
+  return generateDesign((seed >>> 0) % DESIGN_COUNT, seed, opts);
 }
 
-/** Build catalogue design `designIndex` (any of CLASSIC_DESIGNS — for browsing the catalogue). */
+/** A colour set, weighted (warm 5 each, cool 2 each). */
+function pickPalette(seed: number): Palette {
+  const r = mulberry32(hashSeed(`colour:${seed >>> 0}`));
+  return weighted(r, PALETTES.map((p, i) => [p, PALETTE_WEIGHTS[i]] as [Palette, number]));
+}
+
+/**
+ * Build design `designIndex` (0 … DESIGN_COUNT − 1). The layout and patterns
+ * come from the design; the colour set from `seed`.
+ */
 export function generateDesign(designIndex: number, seed = designIndex, opts: FireworkOptions = {}): FireworkSpec {
   const size = opts.size ?? 7;
-  const r = mulberry32(hashSeed(`classic:${designIndex}`));
-  const palette = pick(r, PALETTES);
-  const second = r() < 0.55 ? palette : pick(r, PALETTES);
+  designIndex = ((designIndex % DESIGN_COUNT) + DESIGN_COUNT) % DESIGN_COUNT;
+  const r = mulberry32(hashSeed(`design:${designIndex}`));
+  const palette = pickPalette(seed);
+  const second = palette;
 
-  const centerKind = weighted<CenterKind>(r, [["disc", 3], ["rosette", 2], ["asanohaStar", 1]]);
+  const centerKind = CENTERS[Math.floor(designIndex / SHAPES.length)];
   const center: CenterSpec = {
     kind: centerKind,
     radius: size * range(r, 0.11, 0.17),
-    fill: makeFill(r, second, ["asanoha", "shippo", "seigaiha", "plain"], r() < 0.4),
+    fill: makeFill(r, second, CENTER_PATTERNS, r() < 0.4),
     core: pick(r, [palette.dark, palette.light, GOLD]),
   };
 
-  const mainShape = weighted<RingShape>(r, [
-    ["petal", 3], ["blade", 3], ["dot", 2], ["ray", 2], ["beads", 1.5], ["drop", 1.5],
-  ]);
+  const mainShape = SHAPES[designIndex % SHAPES.length];
   const rings: RingSpec[] = [
     makeRing(r, mainShape, palette, center.radius * 1.4, size * range(r, 0.8, 1.0), size, 0.05),
   ];
@@ -302,7 +312,7 @@ export function fireworkFullness(spec: FireworkSpec, size = 7): number {
 let fullnessDist: number[] | null = null;
 function fullnessDistribution(): number[] {
   if (!fullnessDist) {
-    fullnessDist = DESIGN_POOL.map((d) => fireworkFullness(generateDesign(d)));
+    fullnessDist = Array.from({ length: DESIGN_COUNT }, (_, d) => fireworkFullness(generateDesign(d)));
     fullnessDist.sort((a, b) => a - b);
   }
   return fullnessDist;

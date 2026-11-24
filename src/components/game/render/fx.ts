@@ -10,6 +10,7 @@ import { EmberSystem, createEmbers, stepEmbers } from "../fx/embers";
 import { GlitterSystem, createGlitter, stepGlitter } from "../fx/glitter";
 import { WakeState, createWake, pushWake, speedFactor } from "../fx/wake";
 import { Vec } from "../silk/silkRope";
+import { CALM_EMIT, calm } from "../calm";
 import { energyGauge } from "../sim/flight";
 import { World } from "../sim/world";
 import { GameTuning } from "../tuning";
@@ -80,10 +81,11 @@ export function stepFx(fx: FxState, w: World, thrusting: boolean, t: GameTuning,
   // Fire: calm while perched, bright on the firing run; embers + smoke
   const firing = silk.phase === "firing";
   fx.bflyFire += ((firing ? 2 : perched ? 0.45 : 1) - fx.bflyFire) * (1 - Math.exp(-dt / 0.3));
+  const emit = calm() ? CALM_EMIT : 1;
   stepEmbers(fx.embers, dt,
     { x: b.x, y: b.y, vx: bvx, vy: bvy, radius: (t.bflySpan / pxPerUnit) * 0.35 },
-    3 + bsp * 0.5 + (firing ? 45 : 0) + (perched ? 0 : 2),
-    1 + (firing ? 6 : 0));
+    (3 + bsp * 0.5 + (firing ? 45 : 0) + (perched ? 0 : 2)) * emit,
+    (1 + (firing ? 6 : 0)) * emit);
 
   // Wake: 0.01 at rest → 1 at thruster top speed
   const sp = Math.hypot(f.vel.x, f.vel.y);
@@ -91,7 +93,7 @@ export function stepFx(fx: FxState, w: World, thrusting: boolean, t: GameTuning,
   // The trail is also the fuel gauge (free boost after a slingshot counts as full)
   stepGlitter(fx.glitter, dt,
     { x: f.moth.x, y: f.moth.y, vx: f.vel.x, vy: f.vel.y, speed01: speedFactor(sp, t.boostMaxSpeed) },
-    t.glitter ? t.glitterDensity : 0, t.wakeSeconds, energyGauge(f, t, w.time));
+    t.glitter ? t.glitterDensity * emit : 0, t.wakeSeconds, energyGauge(f, t, w.time));
 }
 
 /** Teleport (new sky, respawn): the butterfly's velocity and the wake shouldn't streak across. */

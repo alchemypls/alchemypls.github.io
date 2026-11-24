@@ -19,7 +19,8 @@ import { FlameLayer } from "../fx/flameLayer";
 import { drawGlitter } from "../fx/glitter";
 import { hexToRgb } from "../fx/util";
 import { drawLunaMoth } from "../fx/lunaMoth";
-import { shimmerPoint, type AvatarProjection } from "../fx/avatarProjection";
+import { calm } from "../calm";
+import { markDropout, shimmerPoint, traceProjectedCircle, type AvatarProjection } from "../fx/avatarProjection";
 import { mothPose } from "../fx/mothAnimator";
 import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
 import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
@@ -187,7 +188,7 @@ export function renderWarp(bg: ArtLayer, s: RenderScene) {
   const Y = (y: number) => -(y - v.cy) * v.scale + v.h / 2;
   const t = s.tuning;
   const sp = Math.hypot(f.vel.x, f.vel.y);
-  const on = t.warp;
+  const on = t.warp && !calm(); // calm: the art holds still
 
   // Newest samples last; keep the most recent MAX_WAKE
   const samples = s.fx.wake.samples.slice(-MAX_WAKE);
@@ -228,11 +229,14 @@ export function drawGuides(ctx: CanvasRenderingContext2D, s: RenderScene) {
     target = silk.targetStar;
   }
 
+  // Overlay, projected from the orb: the rings shimmer (and the pulse lights them)
+  const ring = projectedRing(ctx, s);
+
   if (silk.phase === "follow" && latchRange > 0) {
     ctx.setLineDash([3, 5]);
     ctx.strokeStyle = inReach ? "rgba(255,170,80,0.35)" : "rgba(255,255,255,0.12)";
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(X(f.moth.x), Y(f.moth.y), R(latchRange), 0, Math.PI * 2); ctx.stroke();
+    ring(X(f.moth.x), Y(f.moth.y), R(latchRange)); ctx.stroke();
     ctx.setLineDash([]);
   }
 
@@ -241,9 +245,21 @@ export function drawGuides(ctx: CanvasRenderingContext2D, s: RenderScene) {
     ctx.setLineDash([4, 5]);
     ctx.strokeStyle = inReach ? "rgba(255,170,80,0.75)" : "rgba(255,170,80,0.25)";
     ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), R(st.r), 0, Math.PI * 2); ctx.stroke();
+    ring(X(st.x), Y(st.y), nodeRadius(R(st.r))); ctx.stroke();
     ctx.setLineDash([]);
   }
+}
+
+/** A star's node ring sits just outside the star (the star is real; the ring is overlay). */
+const nodeRadius = (r: number) => r * 1.15 + 3;
+
+/** Path a ring: shimmered when the scene is projected (the game), a plain arc otherwise (sandboxes). */
+function projectedRing(ctx: CanvasRenderingContext2D, s: RenderScene) {
+  const pl = s.proj?.line, span = Math.hypot(s.view.w, s.view.h);
+  return (x: number, y: number, r: number) => {
+    if (pl) traceProjectedCircle(ctx, x, y, r, pl, span);
+    else { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  };
 }
 
 /**
@@ -266,32 +282,38 @@ function starCue(s: RenderScene, i: number, knotted: Set<number>): { prox: numbe
 }
 
 /**
- * Without WebGL, stars not lit yet are a thin ring (with it, the suns' own rim
- * carries these cues). Faint and pale far off, it brightens and takes the
- * star's colour as the moth nears; while tying, other constellations' stars
- * are a faint grey dashed ring that never warms up.
+ * The star nodes (overlay, projected from the orb): a thin ring around each
+ * star not lit yet. The star is real sky and stays untouched; the node asks
+ * for attention. Faint and pale far off, it brightens and takes the star's
+ * colour as the moth nears; while tying, other constellations' stars get a
+ * faint grey dashed ring that never warms up. Shimmers, lights with the
+ * pulse, and now and then drops out like the UI's lines.
  */
-export function drawOutlines(ctx: CanvasRenderingContext2D, s: RenderScene) {
-  if (s.flames) return;
+export function drawNodes(ctx: CanvasRenderingContext2D, s: RenderScene) {
   const { w, v, X, Y, R } = frame(s);
   const knotted = knottedStars(w);
+  const ring = projectedRing(ctx, s);
+  const pl = s.proj?.line;
   ctx.save();
   ctx.lineWidth = 1;
   w.stars.forEach((st, i) => {
-    if (!onScreen(v, st.x, st.y, st.r)) return;
+    const r = nodeRadius(R(st.r));
+    if (!onScreen(v, st.x, st.y, st.r * 1.5)) return;
     const cue = starCue(s, i, knotted);
     if (!cue) return;
+    const there = pl ? markDropout(1000 + i, pl.time, pl.still) : 1;
+    if (!there) return;
     if (cue.muted) {
       ctx.setLineDash([2, 4]);
       ctx.strokeStyle = "rgba(200,200,210,0.16)";
-      ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), R(st.r), 0, Math.PI * 2); ctx.stroke();
+      ring(X(st.x), Y(st.y), r); ctx.stroke();
       ctx.setLineDash([]);
       return;
     }
-    const [r, g, b] = hexToRgb(FLAME_COLORS[s.starClass[i] ?? "G"][1]);
+    const [cr, cg, cb] = hexToRgb(FLAME_COLORS[s.starClass[i] ?? "G"][1]);
     const mix = (c: number) => Math.round(220 + (c - 220) * cue.prox);
-    ctx.strokeStyle = `rgba(${mix(r)},${mix(g)},${mix(b)},${(0.14 + 0.5 * cue.prox).toFixed(3)})`;
-    ctx.beginPath(); ctx.arc(X(st.x), Y(st.y), R(st.r), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `rgba(${mix(cr)},${mix(cg)},${mix(cb)},${((0.14 + 0.5 * cue.prox) * 0.9).toFixed(3)})`;
+    ring(X(st.x), Y(st.y), r); ctx.stroke();
   });
   ctx.restore();
 }
@@ -366,7 +388,8 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       const at = revealTime(w.run, group);
       const reveal = at === null ? 0 : Math.max(0, Math.min(1, (w.time - at) / 1.2));
       const ease = reveal * reveal * (3 - 2 * reveal);
-      const alpha = s.tuning.lineHint + (1 - s.tuning.lineHint) * ease;
+      // Projected: 90% like the UI's overlay, and now and then one drops out
+      const alpha = (s.tuning.lineHint + (1 - s.tuning.lineHint) * ease) * (pl ? 0.9 * markDropout(k, pl.time, pl.still) : 1);
       const a = w.stars[i], b = w.stars[j];
       if (!a || !b || !segmentOnScreen(v, a, b, R(Math.hypot(b.x - a.x, b.y - a.y)) * s.tuning.lineSag)) return;
       // End just inside each flame's bright core so the star sits on top
@@ -475,7 +498,8 @@ export function drawFlames(ctx: CanvasRenderingContext2D, s: RenderScene) {
   // A quiet ball that wakes as the tie completes; a flare + swell on the chain
   // pop; finished stars (a firework in the art) stay active. Drawn above the
   // fireworks so the swell shows over the burst, under the butterfly / moth.
-  // Needs WebGL; without it the stars are just their outlines (drawOutlines).
+  // Needs WebGL; without it the stars are just their nodes (drawNodes).
+  // The star is real sky: the overlay's cues (near, muted) are on its node, not on it.
   if (!s.flames) return;
   {
     const flames = s.flames;
@@ -504,10 +528,8 @@ export function drawFlames(ctx: CanvasRenderingContext2D, s: RenderScene) {
       if (!onScreen(v, st.x, st.y, st.r * 3)) return;
       const cls = s.starClass[i] ?? "G";
       const seed = hashSeed(st.id);
-      const cue = starCue(s, i, knotted);
       flames.draw({
         x: X(st.x), y: Y(st.y), radius: R(st.r), cls, state, seed: (seed % 1000) / 10, time: s.fx.flameClock[i],
-        rim: cue?.prox ?? 0, muted: cue?.muted ? 1 : 0,
       });
     });
     if (!flames.direct) ctx.drawImage(flames.canvas, 0, 0, v.w, v.h);

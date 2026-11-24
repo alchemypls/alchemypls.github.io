@@ -45,7 +45,7 @@ import {
 } from "../sim/sky";
 import { FxState, createFx, resetFxAt, stepFx } from "../render/fx";
 import {
-  View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawOutlines, drawSilk,
+  View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawNodes, drawSilk,
   drawSlingshot, drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
 } from "../render/skyRender";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
@@ -481,12 +481,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (!g.warp && g.art.canvas) ctx.drawImage(g.art.canvas, 0, 0, v.w, v.h);
     }
     if (playing) drawGuides(ctx, scene);
+    // The star nodes are the game's overlay: in play (and always without WebGL, where they're the stars)
+    if (playing || !scene.flames) drawNodes(ctx, scene);
     drawStrings(ctx, scene);
     drawSilk(ctx, scene);
     // The pulse lights the overlay's lines as it passes (fireworks keep their colours)
     pulseBand(ctx, scene.proj.line, v.w, v.h);
     drawLiveFireworks(ctx, scene);
-    drawOutlines(ctx, scene);
     drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers
     // On the site Cori is her own (home/cori, over the page); her game self
     // and her glitter only fly in play

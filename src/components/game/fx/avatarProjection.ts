@@ -160,3 +160,33 @@ export function dropoutWing(c: DropoutClock, now: number, still: boolean): numbe
   }
   return now < c.until ? c.wing : -1;
 }
+
+/**
+ * Dropouts for the overlay's marks on the canvas (a red string, a star's
+ * node): now and then one flickers out for about a second and comes back,
+ * like a Frame's side. `id` keeps each mark on its own schedule. Returns the
+ * mark's alpha factor (1 = there). Calm: always there.
+ */
+export function markDropout(id: number, time: number, still: boolean): number {
+  if (still) return 1;
+  const u = time / 1.2 + (Math.abs(id) % 11) * 0.09;
+  const slot = Math.floor(u);
+  const h = Math.sin(id * 12.9898 + slot * 78.233) * 43758.5453;
+  if (h - Math.floor(h) > 0.01) return 1; // ~1 window in 100 per mark
+  const k = u - slot;
+  return k < 0.06 ? 0 : k < 0.12 ? 1 : k < 0.7 ? 0 : 1;
+}
+
+/** Trace a circle as a shimmered polyline (the overlay's rings on the canvas). */
+export function traceProjectedCircle(
+  ctx: CanvasRenderingContext2D, x: number, y: number, r: number, p: AvatarProjection, span: number,
+) {
+  const n = Math.max(20, Math.min(72, Math.round(r * 0.9)));
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const [px, py] = shimmerPoint(x + Math.cos(a) * r, y + Math.sin(a) * r, p, span);
+    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}

@@ -226,3 +226,18 @@ Still not projected, on purpose:
 - The settled art layer.
 - Fireworks (the owner's rework).
 - The rail has no rings: it has no surface. It gets shimmer, pulse and its dots, but no dropouts.
+
+## 2026-11-23 — apply 8: fireworks + game calm, the rail's moons, the game's nodes
+
+Owner's calls this step: all 18 firework designs instead of picking 8 (they'll cut what they don't like while playing); the red string and the star nodes projected, the stars themselves not; the rail redesigned as a projected line with gaps for lunar-phase pips.
+
+What changed:
+- `fireworkSpec.ts`: the 7 colour sets, weighted warm 5 / cool 2, rolled per firework; GOLD #FFD03B; patterns shippo / seigaiha / asanoha / ichimatsu (plain only on rays, beads, accents) per the brief's RING_PATTERNS, centres from the four. `DESIGN_COUNT` = 18: design i = centre ⌊i/6⌋ × ring i mod 6, its layout and patterns fixed per design. `DESIGN_POOL` / `CLASSIC_DESIGNS` gone. `drawFirework.ts`: plaid, stripes, dots draw code removed.
+- Game calm (`game/calm.ts`): fireworks open at settleAt with a 300 ms fade; warp off; glitter and embers × 0.25.
+- Star nodes (`drawNodes`, was `drawOutlines`): a projected ring outside each star not lit yet, carrying the near / still-needed / other-constellation cues; in play only (always without WebGL). The flame shader's rim and muted cues are no longer set. Guides' rings shimmer. Helpers in `fx/avatarProjection.ts`: `markDropout`, `traceProjectedCircle`.
+- Red string: 90% alpha and dropouts on top of the shimmer and pulse it had.
+- Rail (`NavBar.tsx`): line segments with gaps; `MoonPip` per section, a 12px projected surface (`<Projection/>`: rings, shimmer, pulse, dropouts on its outline) with the phase for its distance from the current section, lit toward it; it changes phase when the pulse reaches it (`useRewrite`). The sliding gold dot is gone.
+
+Checked: tsc, lint (0 errors), build; headless: the rail at 1440 (About current: full gold moon, then gibbous → new), the game with nodes, five forced pops in the new colours, no exceptions; a script over 6,000 seeds: 18 distinct centre+ring pairs, only the four patterns, cool ≈ 1 in 6.
+
+Left: Step 9 content (URLs, Cori lines), step 10 docs.

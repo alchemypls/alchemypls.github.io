@@ -1,10 +1,11 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/components/shared/lib/utils";
+import { useRewrite } from "@/components/shared/lib/useRewrite";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 import { ProjLine } from "@/components/shared/ui/effects/ProjLine";
+import { Projection } from "@/components/shared/ui/effects/Projection";
 import { SECTIONS } from "@/components/home/sections";
 import { goToSection } from "@/components/home/sectionNav";
 
@@ -33,10 +34,61 @@ const stemClass = (active: boolean) =>
     active ? "bg-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "bg-text-faint/40",
   );
 
+// ── The pips: lunar phases ────────────────────────────────────────────────
+// The current section is the full moon; the others wane with distance from it
+// (gibbous, quarter, crescent, then new: the outline alone), each lit on the
+// side facing the current section, as the Moon is lit from the Sun.
+
+const PIP_R = 4.25; // the lit part, inside the 12px outline with a hairline between
+const LIT = [1, 0.75, 0.5, 0.25, 0]; // by distance from the current section
+
+/** The lit part of a moon, lit on the right; `k` = lit fraction (0 new … 1 full). */
+function phasePath(k: number, r = PIP_R): string | null {
+  if (k <= 0) return null;
+  if (k >= 1) return `M0,${-r} A${r},${r} 0 1 1 0,${r} A${r},${r} 0 1 1 0,${-r} Z`;
+  // The bright limb on the right, the terminator (a half ellipse) back up:
+  // bulging right for a crescent, left for a gibbous moon
+  const rx = Math.abs(1 - 2 * k) * r;
+  return `M0,${-r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${k < 0.5 ? 0 : 1} 0,${-r} Z`;
+}
+
+/**
+ * One pip on the rail: a moon in the phase for its distance from the current
+ * section. A projected surface (rings, shimmer, the pulse, dropouts on its
+ * outline); its phase changes when the pulse reaches it.
+ */
+function MoonPip({ index, active }: { index: number; active: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = useRewrite(active, ref);
+  const d = Math.abs(index - shown);
+  const isActive = d === 0;
+  const path = phasePath(LIT[Math.min(d, LIT.length - 1)]);
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-cori-spot={index === active ? "rail" : undefined}
+      className={cn(
+        "relative isolate mx-[3px] size-3 shrink-0 rounded-full border transition-colors duration-(--duration-base)",
+        isActive ? "border-gold text-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "border-text-faint/50 text-text/45",
+      )}
+    >
+      <Projection />
+      {path && (
+        <svg viewBox="-6 -6 12 12" className="absolute -inset-px size-3 overflow-visible">
+          {/* lit on the side facing the current section */}
+          <path d={path} fill="currentColor" transform={index > shown ? "scale(-1 1)" : undefined} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
 /**
  * The rail (Shell): one tab per section, controlling <main id="content">.
  * Arrow keys / Home / End move between sections (selection follows focus);
- * only the current tab is in the tab order.
+ * only the current tab is in the tab order. Projected from the orb like the
+ * rest of the overlay: a line with gaps for its lunar-phase pips.
  */
 export default function StarRail({ activeSection }: StarRailProps) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -78,6 +130,8 @@ export default function StarRail({ activeSection }: StarRailProps) {
     );
   };
 
+  const activeIndex = Math.max(0, SECTIONS.findIndex((x) => x.id === activeSection));
+
   return (
     <nav aria-label="Sections" data-draw-in="" className="projected fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
       <div className="relative w-[320px] tablet:w-[420px]">
@@ -102,21 +156,11 @@ export default function StarRail({ activeSection }: StarRailProps) {
                   <div className="h-[calc(0.5rem+15px)] mb-1" />
                 )}
 
-                {/* Dot on the line */}
-                <div aria-hidden="true" data-cori-spot={isActive ? "rail" : undefined} className="relative my-1">
-                  <ProjLine
-                    className={cn(
-                      "w-1.5 h-1.5 rounded-full",
-                      isActive ? "bg-gold" : "bg-text/35",
-                    )}
-                  />
-                  {isActive && (
-                    <motion.div
-                      layoutId="active-dot"
-                      className="absolute inset-0 w-1.5 h-1.5 rounded-full bg-gold scale-125 shadow-glow-active [--glow-color:var(--color-gold)]"
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    />
-                  )}
+                {/* The line, broken round this section's pip */}
+                <div aria-hidden="true" className="my-1 flex w-full items-center">
+                  <ProjLine className="h-px flex-1 bg-line" />
+                  <MoonPip index={i} active={activeIndex} />
+                  <ProjLine className="h-px flex-1 bg-line" />
                 </div>
 
                 {/* Bottom stem + label (only for below items) */}
@@ -132,9 +176,6 @@ export default function StarRail({ activeSection }: StarRailProps) {
             );
           })}
         </div>
-
-        {/* Horizontal line connecting all dots */}
-        <ProjLine aria-hidden="true" className="absolute left-0 right-0 h-px bg-line" style={{ top: "50%" }} />
 
       </div>
     </nav>
