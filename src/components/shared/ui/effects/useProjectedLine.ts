@@ -2,13 +2,21 @@
 
 import { useEffect, type RefObject } from "react";
 import { onPulse, onProjection, orbCenter, PULSE_SPEED } from "@/components/shared/lib/projection";
+import { prefersReducedMotion } from "@/components/shared/lib/motion";
+import { flickerKeyframes, pickFlicker } from "@/components/shared/lib/flicker";
+import { crackLine, healHost } from "./debris";
+
+/** How many line dropouts crack (the rest flicker); the same share as surfaces. */
+const CRACK_SHARE = 0.75;
 
 /**
  * The projection on a line or a mark (Projection): leaders, the rail's line,
  * dots and stems, the info readout's rule, Cori's pointers. They have no
  * surface for rings, so they get the rest: the shimmer by distance from the
  * orb (`data-far` → the .proj-line filters) and the pulse lighting them as the
- * ring reaches them (`data-lit` for a moment). Pair with the `proj-line` class.
+ * ring reaches them (`data-lit` for a moment). Now and then one drops out:
+ * mostly it cracks and spills code until the pulse rebuilds it (./debris),
+ * otherwise it flickers. Pair with the `proj-line` class.
  */
 export function useProjectedLine(ref: RefObject<Element | null>, on = true) {
   useEffect(() => {
@@ -36,6 +44,27 @@ export function useProjectedLine(ref: RefObject<Element | null>, on = true) {
         timers.push(window.setTimeout(() => el.removeAttribute("data-lit"), 320));
       }, d / PULSE_SPEED));
     };
+    // Dropouts: every 8–24 s (sooner far from the orb; lines are many)
+    let drop = 0;
+    const dropout = () => {
+      if (prefersReducedMotion() || document.hidden) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      if (Math.random() < CRACK_SHARE && crackLine(el)) return;
+      const visible = (el as HTMLElement).checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true;
+      if (!visible) return; // a hidden pointer mustn't flicker into view
+      const { kind, dur } = pickFlicker();
+      el.animate(flickerKeyframes(kind, false), { duration: dur });
+    };
+    const schedule = () => {
+      const far = Number(el.getAttribute("data-far") ?? 1);
+      drop = window.setTimeout(() => {
+        dropout();
+        schedule();
+      }, (8000 + Math.random() * 16000) / (1 + far * 0.3));
+    };
+    schedule();
+
     measure();
     const offMove = onProjection(measure);
     const offPulse = onPulse(light);
@@ -45,6 +74,8 @@ export function useProjectedLine(ref: RefObject<Element | null>, on = true) {
       offPulse();
       window.removeEventListener("resize", measure);
       timers.forEach(clearTimeout);
+      clearTimeout(drop);
+      healHost(el);
       el.removeAttribute("data-lit");
     };
   }, [ref, on]);

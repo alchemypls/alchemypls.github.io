@@ -110,7 +110,7 @@ function avatarProjection(
   return {
     moth: { ...base, amp: playing ? at(moth) : 0.25, ...dropoutWing(g.mothDrop, time, still) },
     bfly: { ...base, amp: at(bfly), ...dropoutWing(g.bflyDrop, time, still) },
-    line: { ...base, amp: 0, drop: -1, dropA: 1, dropDx: 0 },
+    line: { ...base, amp: 0, drop: -1, dropA: 1, dropDx: 0, crack: null },
   };
 }
 

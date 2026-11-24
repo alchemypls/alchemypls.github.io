@@ -9,6 +9,7 @@
  */
 
 import { flickerAt, pickFlicker, type FlickerKind } from "@/components/shared/lib/flicker";
+import { crackFrame, crackMark, crackOf, randomStretch, type CanvasCrack } from "./canvasCracks";
 
 /** Per-frame projection state for one avatar, in canvas CSS px. */
 export interface AvatarProjection {
@@ -26,6 +27,8 @@ export interface AvatarProjection {
   /** That rim's opacity (0–1) and sideways jump (px) this frame. */
   dropA: number;
   dropDx: number;
+  /** A wing's rim cracked open (./canvasCracks), or null. */
+  crack: { wing: number; c: CanvasCrack } | null;
   /** Calm: rings and rim hold still. */
   still: boolean;
 }
@@ -107,7 +110,34 @@ export function projectWing(ctx: CanvasRenderingContext2D, pts: ArrayLike<ArrayL
   ctx.globalAlpha = flicking ? p.dropA : 1;
   if (flicking && p.dropDx) ctx.translate(p.dropDx, 0);
   ctx.lineJoin = "round";
-  trace(p.still ? 0 : p.amp);
+  const cracked = p.crack && p.crack.wing === id ? p.crack.c : null;
+  let gapPts: { x: number; y: number }[] | null = null;
+  if (cracked) {
+    // The rim with a stretch gone; its code spills, then the pulse rebuilds it
+    const amp = p.still ? 0 : p.amp;
+    const at = (i: number): [number, number] => {
+      const q = pts[((i % n) + n) % n];
+      let x = q[0], y = q[1];
+      if (amp) {
+        x += noise(x, y, p.time) * amp;
+        y += noise(y + 37, x - 11, p.time) * amp;
+      }
+      return [x, y];
+    };
+    const i0 = Math.floor(cracked.t0 * n), i1 = Math.ceil(cracked.t1 * n);
+    ctx.beginPath();
+    for (let i = i1; i <= i0 + n; i++) {
+      const [x, y] = at(i);
+      if (i === i1) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    const gap: { x: number; y: number }[] = [];
+    for (let i = i0; i <= i1; i++) {
+      const [x, y] = at(i);
+      gap.push({ x, y });
+    }
+    gapPts = gap;
+  } else trace(p.still ? 0 : p.amp);
   ctx.strokeStyle = lit ? `rgba(${SIGNAL},1)` : `rgba(${SIGNAL},0.9)`;
   ctx.lineWidth = lit ? 1.5 : 1;
   if (lit) {
@@ -116,6 +146,8 @@ export function projectWing(ctx: CanvasRenderingContext2D, pts: ArrayLike<ArrayL
   }
   ctx.stroke();
   ctx.restore();
+  // Its code: spilled, then rebuilt by the pulse (drawn after the rim's path is stroked)
+  if (cracked && gapPts) crackFrame(ctx, cracked, gapPts);
 }
 
 /**
@@ -151,6 +183,8 @@ export function pulseBand(ctx: CanvasRenderingContext2D, p: AvatarProjection, w:
 
 /** Dropout clock per avatar: every 5–18 s one wing's rim flickers (a stutter, a waver or a fade). */
 export interface DropoutClock {
+  /** Names this avatar's cracks. */
+  id: string;
   next: number;
   start: number;
   dur: number;
@@ -158,54 +192,104 @@ export interface DropoutClock {
   wing: number;
 }
 export const newDropoutClock = (now: number): DropoutClock =>
-  ({ next: now + 5 + Math.random() * 13, start: 0, dur: 0, kind: "stutter", wing: -1 });
+  ({ id: `av${Math.random().toString(36).slice(2, 8)}`, next: now + 5 + Math.random() * 13, start: 0, dur: 0, kind: "stutter", wing: -1 });
 
-const NO_DROP = { drop: -1, dropA: 1, dropDx: 0 };
+/** How many dropouts crack (the rest flicker), as on the UI. */
+const CRACK_SHARE = 0.75;
+const SIGNAL_RGB = "61,189,180";
 
-/** The wing flickering at `now` (seconds) and how it looks; advances the clock. */
-export function dropoutWing(c: DropoutClock, now: number, still: boolean): { drop: number; dropA: number; dropDx: number } {
+type Drop = { drop: number; dropA: number; dropDx: number; crack: { wing: number; c: CanvasCrack } | null };
+const NO_DROP: Drop = { drop: -1, dropA: 1, dropDx: 0, crack: null };
+
+/** The wing flickering or cracked at `now` (seconds) and how it looks; advances the clock. */
+export function dropoutWing(c: DropoutClock, now: number, still: boolean): Drop {
   if (still) return NO_DROP;
   if (now >= c.next) {
-    const f = pickFlicker();
-    c.wing = Math.floor(Math.random() * 4);
-    c.kind = f.kind;
-    c.start = now;
-    c.dur = f.dur / 1000;
     c.next = now + 5 + Math.random() * 13;
+    const wing = Math.floor(Math.random() * 4);
+    const [t0, t1] = randomStretch();
+    if (Math.random() < CRACK_SHARE && crackMark(`${c.id}:${wing}`, SIGNAL_RGB, t0, t1, still)) c.wing = -1;
+    else {
+      const f = pickFlicker();
+      c.wing = wing;
+      c.kind = f.kind;
+      c.start = now;
+      c.dur = f.dur / 1000;
+    }
+  }
+  let crack: Drop["crack"] = null;
+  for (let w = 0; w < 4 && !crack; w++) {
+    const cc = crackOf(`${c.id}:${w}`);
+    if (cc) crack = { wing: w, c: cc };
   }
   const k = (now - c.start) / (c.dur || 1);
-  if (c.wing < 0 || k >= 1) return NO_DROP;
+  if (c.wing < 0 || k >= 1) return crack ? { ...NO_DROP, crack } : NO_DROP;
   const { a, dx } = flickerAt(c.kind, k);
-  return { drop: c.wing, dropA: a, dropDx: dx };
+  return { drop: c.wing, dropA: a, dropDx: dx, crack };
 }
+
+/** The slot each mark last cracked in (so one dropout cracks once). */
+const crackedSlot = new Map<string, number>();
 
 /**
  * Dropouts for the overlay's marks on the canvas (a red string, a star's
- * node): now and then one flickers (a stutter, a waver or a fade; see
- * shared/lib/flicker), like a Frame's side. `id` keeps each mark on its own
- * schedule. Returns the mark's alpha factor (1 = there). Calm: always there.
+ * node): now and then one drops out, like a Frame's side. Mostly it cracks
+ * (./canvasCracks): the drawer gets the crack and leaves its stretch out;
+ * otherwise it flickers (shared/lib/flicker). `key` names the mark and keeps
+ * it on its own schedule; `color` ("r,g,b") is what its code spills in.
+ * Calm: always there.
  */
-export function markDropout(id: number, time: number, still: boolean): number {
-  if (still) return 1;
+export function markDrop(key: string, id: number, time: number, still: boolean, color: string): { a: number; crack: CanvasCrack | null } {
+  if (still) return { a: 1, crack: null };
+  const open = crackOf(key);
+  if (open) return { a: 1, crack: open };
   const SLOT = 1.6; // s; the longest flicker fits in one
   const u = time / SLOT + (Math.abs(id) % 11) * 0.09;
   const slot = Math.floor(u);
   const hash = (n: number) => { const h = Math.sin(id * 12.9898 + slot * 78.233 + n) * 43758.5453; return h - Math.floor(h); };
-  if (hash(0) > 0.012) return 1; // ~1 slot in 80 per mark
+  if (hash(0) > 0.012) return { a: 1, crack: null }; // ~1 slot in 80 per mark
+  if (hash(3) < CRACK_SHARE && crackedSlot.get(key) !== slot) {
+    crackedSlot.set(key, slot);
+    const [t0, t1] = randomStretch();
+    const c = crackMark(key, color, t0, t1, still);
+    if (c) return { a: 1, crack: c };
+  }
+  if (crackedSlot.get(key) === slot) return { a: 1, crack: null }; // it cracked this slot and is mended
   const { kind, dur } = pickFlicker(hash(1), hash(2));
-  return flickerAt(kind, ((u - slot) * SLOT * 1000) / dur).a;
+  return { a: flickerAt(kind, ((u - slot) * SLOT * 1000) / dur).a, crack: null };
 }
 
-/** Trace a circle as a shimmered polyline (the overlay's rings on the canvas). */
+/**
+ * Trace a circle as a shimmered polyline (the overlay's rings on the canvas).
+ * With `gap` (t0 … t1, fractions of the turn) it leaves that stretch out and
+ * returns the stretch's points, for a crack.
+ */
 export function traceProjectedCircle(
   ctx: CanvasRenderingContext2D, x: number, y: number, r: number, p: AvatarProjection, span: number,
-) {
+  gap?: [number, number],
+): { x: number; y: number }[] {
   const n = Math.max(20, Math.min(72, Math.round(r * 0.9)));
+  const pt = (t: number) => shimmerPoint(x + Math.cos(t * Math.PI * 2) * r, y + Math.sin(t * Math.PI * 2) * r, p, span);
   ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const [px, py] = shimmerPoint(x + Math.cos(a) * r, y + Math.sin(a) * r, p, span);
+  if (!gap) {
+    for (let i = 0; i < n; i++) {
+      const [px, py] = pt(i / n);
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    return [];
+  }
+  const [t0, t1] = gap;
+  const steps = Math.max(4, Math.round(n * (1 - (t1 - t0))));
+  for (let i = 0; i <= steps; i++) {
+    const [px, py] = pt(t1 + (i / steps) * (1 - (t1 - t0)));
     if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
   }
-  ctx.closePath();
+  const out: { x: number; y: number }[] = [];
+  const m = Math.max(3, Math.round(n * (t1 - t0)));
+  for (let i = 0; i <= m; i++) {
+    const [px, py] = pt(t0 + (i / m) * (t1 - t0));
+    out.push({ x: px, y: py });
+  }
+  return out;
 }

@@ -261,3 +261,12 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Bits 7 px (was 10), elements drawn at 2.4 px; a 3 px glow, jitter, noisy alpha, binary flipping as it falls. Falling code no longer flies back: it falls and fades.
 - Repair in two passes: the pulse rebuilds the gap in scrambling code; `echoPulse()` (projection.ts, `--pulse-r2`, a thinner fainter ring in the scan layer) follows 400 ms behind and restores the line. The echo only goes out when something's cracked. A crack stays open at least 1.5 s.
 - Checked: tsc, lint, build; headless (prod, test hook removed after): the spill, the coded gap (frozen to shoot it) and the restore.
+
+## 2026-11-24 — cracks everywhere + the code trail (owner's direction)
+
+- `shared/lib/glyphs.ts`: the code's glyphs and soft drawing, shared by the page and the game.
+- `debris.ts`: `crackLine` (bars and SVG paths), `spillBits` for the game; cracks mend when their owner hides.
+- `useProjectedLine`: dropouts (8–24 s): crack 75%, else flicker; a hidden pointer never flickers into view.
+- `game/fx/canvasCracks.ts`: canvas crack registry, two-pass repair on the pulse + echo; `markDrop` (strings, nodes), `dropoutWing` (rims) crack 75%; `fateString` and `traceProjectedCircle` leave the stretch out.
+- `fx/glitter.ts`: the trail draws teal code over a halo.
+- Checked: tsc, lint, build; headless in play (test hooks on a temp build, removed): nodes and Cori's plate cracked and spilled, the nodes rebuilt on the pulse, the trail is code; a stale crack from the site no longer lingers in play.

@@ -31,6 +31,9 @@ export function drawFateString(
   knot: FateKnot | null = null, knotSize = 10, knotAlpha = 0,
   /** The projection's shimmer on the curve's points (screen px → px). */
   jitter?: (x: number, y: number) => [number, number],
+  /** A crack (game/fx/canvasCracks): the stretch t0 … t1 is left out, and
+   *  `frame` gets its points (to spill and rebuild its code). */
+  crack?: { t0: number; t1: number; frame: (pts: { x: number; y: number }[]) => void },
 ) {
   if (alpha <= 0.002) return;
   const len = Math.hypot(bx - ax, by - ay);
@@ -88,15 +91,26 @@ export function drawFateString(
     }
   }
 
+  // A crack takes a stretch out (both the glow and the thread)
+  const c0 = crack ? crack.t0 * total : total, c1 = crack ? crack.t1 * total : total;
+  const strokeCut = (from: number, to: number) => {
+    stroke(from, Math.min(to, c0));
+    stroke(Math.max(from, c1), to);
+  };
   // Faint glow under the thread
   ctx.strokeStyle = rgba(0.18 * alpha);
   ctx.lineWidth = width * 3.5;
-  stroke(0, total);
+  strokeCut(0, total);
   // The thread (cut where an in-line knot takes over)
   ctx.strokeStyle = rgba(0.95 * alpha);
   ctx.lineWidth = width;
-  if (gap) { stroke(0, gap[0]); stroke(gap[1], total); } else stroke(0, total);
+  if (gap) { strokeCut(0, gap[0]); strokeCut(gap[1], total); } else strokeCut(0, total);
   ctx.restore();
+  if (crack) {
+    const out: { x: number; y: number }[] = [];
+    for (let s = c0; s <= c1; s += 4) out.push(at(s));
+    crack.frame(out);
+  }
 
   if (knot && place) {
     drawKnot(ctx, knot, {

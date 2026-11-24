@@ -20,7 +20,8 @@ import { drawGlitter } from "../fx/glitter";
 import { hexToRgb } from "../fx/util";
 import { drawLunaMoth } from "../fx/lunaMoth";
 import { calm } from "../calm";
-import { markDropout, shimmerPoint, traceProjectedCircle, type AvatarProjection } from "../fx/avatarProjection";
+import { markDrop, shimmerPoint, traceProjectedCircle, type AvatarProjection } from "../fx/avatarProjection";
+import { crackFrame } from "../fx/canvasCracks";
 import { mothPose } from "../fx/mothAnimator";
 import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
 import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
@@ -256,9 +257,11 @@ const nodeRadius = (r: number) => r * 1.15 + 3;
 /** Path a ring: shimmered when the scene is projected (the game), a plain arc otherwise (sandboxes). */
 function projectedRing(ctx: CanvasRenderingContext2D, s: RenderScene) {
   const pl = s.proj?.line, span = Math.hypot(s.view.w, s.view.h);
-  return (x: number, y: number, r: number) => {
-    if (pl) traceProjectedCircle(ctx, x, y, r, pl, span);
-    else { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  return (x: number, y: number, r: number, gap?: [number, number]): { x: number; y: number }[] => {
+    if (pl) return traceProjectedCircle(ctx, x, y, r, pl, span, gap);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    return [];
   };
 }
 
@@ -301,19 +304,26 @@ export function drawNodes(ctx: CanvasRenderingContext2D, s: RenderScene) {
     if (!onScreen(v, st.x, st.y, st.r * 1.5)) return;
     const cue = starCue(s, i, knotted);
     if (!cue) return;
-    const there = pl ? markDropout(1000 + i, pl.time, pl.still) : 1;
-    if (!there) return;
-    if (cue.muted) {
-      ctx.setLineDash([2, 4]);
-      ctx.strokeStyle = "rgba(200,200,210,0.16)";
-      ring(X(st.x), Y(st.y), r); ctx.stroke();
-      ctx.setLineDash([]);
-      return;
-    }
     const [cr, cg, cb] = hexToRgb(FLAME_COLORS[s.starClass[i] ?? "G"][1]);
     const mix = (c: number) => Math.round(220 + (c - 220) * cue.prox);
-    ctx.strokeStyle = `rgba(${mix(cr)},${mix(cg)},${mix(cb)},${((0.14 + 0.5 * cue.prox) * 0.9).toFixed(3)})`;
-    ring(X(st.x), Y(st.y), r); ctx.stroke();
+    const rgb = cue.muted ? "200,200,210" : `${mix(cr)},${mix(cg)},${mix(cb)}`;
+    // Dropouts: mostly a crack (a stretch of the ring goes, its code spills), else a flicker
+    const drop = pl ? markDrop(`node:${i}`, 1000 + i, pl.time, pl.still, rgb) : { a: 1, crack: null };
+    if (drop.a <= 0.01) return;
+    ctx.globalAlpha = drop.a;
+    const gap = drop.crack ? ([drop.crack.t0, drop.crack.t1] as [number, number]) : undefined;
+    let pts: { x: number; y: number }[];
+    if (cue.muted) {
+      ctx.setLineDash([2, 4]);
+      ctx.strokeStyle = `rgba(${rgb},0.16)`;
+      pts = ring(X(st.x), Y(st.y), r, gap); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = `rgba(${rgb},${((0.14 + 0.5 * cue.prox) * 0.9).toFixed(3)})`;
+      pts = ring(X(st.x), Y(st.y), r, gap); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (drop.crack) crackFrame(ctx, drop.crack, pts);
   });
   ctx.restore();
 }
@@ -373,6 +383,9 @@ export function drawTieProgress(ctx: CanvasRenderingContext2D, s: RenderScene, n
   ctx.restore();
 }
 
+/** The red string's colour (fateKnots RED #A4101C), for its spilled code. */
+const STRING_RGB = "164,16,28";
+
 /** Constellation lines — red string of fate, per constellation. */
 export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
   const { w, v, X, Y, R } = frame(s);
@@ -389,7 +402,9 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       const reveal = at === null ? 0 : Math.max(0, Math.min(1, (w.time - at) / 1.2));
       const ease = reveal * reveal * (3 - 2 * reveal);
       // Projected: 90% like the UI's overlay, and now and then one drops out
-      const alpha = (s.tuning.lineHint + (1 - s.tuning.lineHint) * ease) * (pl ? 0.9 * markDropout(k, pl.time, pl.still) : 1);
+      // (mostly a crack: a stretch goes and its code spills; else a flicker)
+      const drop = pl ? markDrop(`string:${k}`, k, pl.time, pl.still, STRING_RGB) : { a: 1, crack: null };
+      const alpha = (s.tuning.lineHint + (1 - s.tuning.lineHint) * ease) * (pl ? 0.9 * drop.a : 1);
       const a = w.stars[i], b = w.stars[j];
       if (!a || !b || !segmentOnScreen(v, a, b, R(Math.hypot(b.x - a.x, b.y - a.y)) * s.tuning.lineSag)) return;
       // End just inside each flame's bright core so the star sits on top
@@ -399,7 +414,8 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       drawFateString(ctx,
         X(a.x + (dx / d) * ea), Y(a.y + (dy / d) * ea), X(b.x - (dx / d) * eb), Y(b.y - (dy / d) * eb),
         alpha, w.time, k, s.tuning.lineSag, width,
-        pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease, jitter);
+        pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease, jitter,
+        drop.crack ? { t0: drop.crack.t0, t1: drop.crack.t1, frame: (pts) => crackFrame(ctx, drop.crack!, pts) } : undefined);
     });
   }
 }

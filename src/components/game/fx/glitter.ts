@@ -1,7 +1,9 @@
 /**
- * Glitter along the moth's wake — world-space sparkle particles.
- *
- * Colour: luminous violet / lavender, matching the luna moth's purple edges.
+ * The moth's trail — world-space particles of code (owner's direction
+ * 2026-11-24: the glitter becomes part of the projection). Each is a small
+ * soft glyph in the projection's teal: mostly 0s and 1s that flip now and
+ * then, the "glints" an alchemical element or a planetary metal
+ * (shared/lib/glyphs), over a faint teal halo.
  *
  * Shed from the moth at a rate that scales with its speed factor (0.01–1),
  * they start tight on the path and slowly drift outward, twinkling, and fade
@@ -26,6 +28,8 @@ export interface Glint {
   glow: boolean;
   /** Brightness at spawn (dimmer when the thruster energy was low). */
   bright: number;
+  /** What it shows (picked when first drawn). */
+  glyph?: Glyph;
 }
 
 export interface GlitterSystem {
@@ -36,6 +40,10 @@ export interface GlitterSystem {
 }
 
 import { compactInPlace, drawGlow, glowSprite } from "./util";
+import { binary, drawGlyph, glyphFont, isBinary, pickSymbol, type Glyph } from "@/components/shared/lib/glyphs";
+
+/** The projection's signal teal. */
+const TEAL = "61,189,180";
 
 export function createGlitter(): GlitterSystem {
   return { list: [], debt: 0, sputterT: 0 };
@@ -126,36 +134,25 @@ export function drawGlitter(
   X: (x: number) => number, Y: (y: number) => number, time: number,
 ) {
   if (g.list.length === 0) return;
-  // Cached glow sprites instead of a new gradient per sparkle per frame
-  const halo = glowSprite(150, 100, 240), core = glowSprite(240, 228, 255);
+  // A cached teal halo sprite instead of a glow per glyph
+  const halo = glowSprite(61, 189, 180);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
+  ctx.font = glyphFont();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   for (const p of g.list) {
     const t = p.age / p.life;
     const fade = t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9;
     const twinkle = 0.45 + 0.55 * Math.max(0, Math.sin(time * p.tw * Math.PI * 2 + p.ph));
     const a = fade * twinkle * p.bright;
     if (a < 0.03) continue;
+    p.glyph ??= p.star ? pickSymbol() : binary();
+    if (isBinary(p.glyph) && Math.random() < 0.02) p.glyph = binary(); // flips now and then
     const x = X(p.x), y = Y(p.y);
-    // Luminous violet → lavender (echoes the moth's purple edges; additive, so it glows)
-    const v = (p.ph * 7) % 40 | 0;
-    const col = `rgba(${170 + v},${120 + v},255,${(0.95 * a).toFixed(3)})`;
-    ctx.fillStyle = col;
-    if (p.star) {
-      // Glint: soft core + a thin 4-point cross
-      const r = p.size * 4 * a;
-      drawGlow(ctx, core, x, y, r, 0.9 * a);
-      ctx.strokeStyle = `rgba(236,224,255,${(0.8 * a).toFixed(3)})`;
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.moveTo(x - r * 1.8, y); ctx.lineTo(x + r * 1.8, y);
-      ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x, y + r * 1.8);
-      ctx.stroke();
-    } else {
-      const r = Math.max(0.5, p.size * (0.7 + 0.3 * twinkle));
-      if (p.glow) drawGlow(ctx, halo, x, y, r * 4, 0.35 * a);
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    }
+    const scale = Math.min(1.25, 0.55 + p.size * 0.35) * (p.star ? 1.15 : 1);
+    if (p.glow || p.star) drawGlow(ctx, halo, x, y, 7 * scale, 0.3 * a);
+    drawGlyph(ctx, p.glyph, x, y, 0, TEAL, 0.9 * a, scale, false);
   }
   ctx.restore();
 }
