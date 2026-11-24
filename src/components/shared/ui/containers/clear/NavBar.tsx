@@ -36,10 +36,10 @@ const stemClass = (active: boolean) =>
 
 // ── The pips: lunar phases ────────────────────────────────────────────────
 // The current section is the full moon; the others wane with distance from it
-// (gibbous, quarter, crescent, then new: the outline alone), each lit on the
-// side facing the current section, as the Moon is lit from the Sun.
+// (gibbous, quarter, crescent, then new: only the faint dark disc), each lit
+// on the side facing the current section, as the Moon is lit from the Sun.
 
-const PIP_R = 4.25; // the lit part, inside the 12px outline with a hairline between
+const PIP_R = 5.5; // in a 12px box
 const LIT = [1, 0.75, 0.5, 0.25, 0]; // by distance from the current section
 
 /** The lit part of a moon, lit on the right; `k` = lit fraction (0 new … 1 full). */
@@ -54,8 +54,9 @@ function phasePath(k: number, r = PIP_R): string | null {
 
 /**
  * One pip on the rail: a moon in the phase for its distance from the current
- * section. A projected surface (rings, shimmer, the pulse, dropouts on its
- * outline); its phase changes when the pulse reaches it.
+ * section, no outline (its dark side a faint disc, so a new moon still shows).
+ * A projected surface (rings, shimmer, the pulse; the moon itself flickers in
+ * a dropout); its phase changes when the pulse reaches it.
  */
 function MoonPip({ index, active }: { index: number; active: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -69,17 +70,16 @@ function MoonPip({ index, active }: { index: number; active: number }) {
       aria-hidden="true"
       data-cori-spot={index === active ? "rail" : undefined}
       className={cn(
-        "relative isolate mx-[3px] size-3 shrink-0 rounded-full border transition-colors duration-(--duration-base)",
-        isActive ? "border-gold text-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "border-text-faint/50 text-text/45",
+        "relative isolate mx-[3px] size-3 shrink-0 rounded-full transition-colors duration-(--duration-base)",
+        isActive ? "text-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "text-text/50",
       )}
     >
-      <Projection />
-      {path && (
-        <svg viewBox="-6 -6 12 12" className="absolute -inset-px size-3 overflow-visible">
-          {/* lit on the side facing the current section */}
-          <path d={path} fill="currentColor" transform={index > shown ? "scale(-1 1)" : undefined} />
-        </svg>
-      )}
+      <Projection edge={false} />
+      <svg data-flicker="" viewBox="-6 -6 12 12" className="absolute inset-0 size-3 overflow-visible">
+        <circle r={PIP_R} fill="currentColor" opacity={0.14} />
+        {/* lit on the side facing the current section */}
+        {path && <path d={path} fill="currentColor" transform={index > shown ? "scale(-1 1)" : undefined} />}
+      </svg>
     </div>
   );
 }

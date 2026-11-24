@@ -13,9 +13,14 @@ import { flickerAt, flickerKeyframes, pickFlicker } from "@/components/shared/li
  *
  * Drop it inside a `relative isolate` element (Frame, Button, the orb ring);
  * it measures its parent against the orb (--ox / --oy) and flickers the
- * parent's own border sides and [data-tick] corners.
+ * parent's own border sides, [data-tick] corners and [data-flicker] marks.
  */
-export function Projection({ surface = true, dropouts = true }: { surface?: boolean; dropouts?: boolean }) {
+export function Projection({ surface = true, dropouts = true, edge = true }: {
+  surface?: boolean;
+  dropouts?: boolean;
+  /** The shimmering copy of the host's line; off for a host without one (the rail's moons). */
+  edge?: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -49,7 +54,7 @@ export function Projection({ surface = true, dropouts = true }: { surface?: bool
     const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
     const dropout = () => {
       if (prefersReducedMotion() || document.hidden) return;
-      const ticks = Array.from(host.querySelectorAll<HTMLElement>(":scope > [data-tick]"));
+      const ticks = Array.from(host.querySelectorAll<HTMLElement>(":scope > [data-tick], :scope > [data-flicker]"));
       const hasLine = getComputedStyle(host).borderTopWidth !== "0px";
       const sides = hasLine ? SIDES : [];
       const n = sides.length + ticks.length;
@@ -100,7 +105,7 @@ export function Projection({ surface = true, dropouts = true }: { surface?: bool
   return (
     <>
       {surface && <span aria-hidden="true" className="projection-scan pointer-events-none absolute inset-0 -z-10 rounded-[inherit]" />}
-      <span aria-hidden="true" className="projection-edge pointer-events-none absolute inset-0 -z-10 rounded-[inherit]" />
+      {edge && <span aria-hidden="true" className="projection-edge pointer-events-none absolute inset-0 -z-10 rounded-[inherit]" />}
       <span ref={ref} aria-hidden="true" className="projection-lit pointer-events-none absolute -inset-px z-20 rounded-[inherit]" />
     </>
   );
