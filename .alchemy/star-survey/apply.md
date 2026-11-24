@@ -249,3 +249,9 @@ Left: Step 9 content (URLs, Cori lines), step 10 docs.
 - Canvas: `dropoutWing` returns the rim's opacity and jump per frame (moth, butterfly, Cori on the site); `markDropout` plays a hashed curve for strings and star nodes.
 
 Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail's moons, frames, ticks and the orb, none stuck partway.
+
+## 2026-11-24 — prototype: the projection cracks (owner's direction)
+
+- `shared/ui/effects/debris.ts`: crack a side (`crackSide`) or a mark (`crackMark`); the bits spill, fall, fade; `onPulse` sends each crack's rebuild when the ring reaches it (15 s fallback); `healHost` on unmount. One canvas, loop only while cracked; max 3 open.
+- `Projection.tsx`: 75% of dropouts try a crack first, else flicker. Ticks and `[data-flicker]` marks (the rail moons) can crack.
+- Checked: tsc, lint, build; headless (sky GL dropped for speed): a frame's bottom side, a tick and a moon cracked, spilled in their colours, rebuilt on the timed pulse and came back whole.

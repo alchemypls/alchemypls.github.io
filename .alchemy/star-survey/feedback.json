@@ -313,5 +313,12 @@
     "kind": "evidence",
     "text": "Dropouts flicker instead of vanishing. One shared set (shared/lib/flicker.ts), picked at random each time, weighted 5 / 4 / 2: stutter (260–420 ms, blinks in and out and jumps 1–2 px), waver (0.7–1.1 s, dims to ~0.2–0.5 and back with trembles), fade (1–1.5 s, fades to nothing, holds, flicks back in two blinks). The same curves on frame sides, corner ticks, the rail's moons, the orb, the avatars' rims (with the jump), red strings and star nodes. Timing unchanged: every 5–18 s per surface, sooner far from the orb.",
     "why": "Owner (2026-11-23): the dropout 'erases parts of the object and then comes back'; it should read as 'oh, it's like a projection', not 'something's wrong with the UI'."
+  },
+  {
+    "id": "projection-cracks",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "Owner's direction (2026-11-24), prototyped on the DOM overlay: most dropouts (75%) now crack instead of flicker. A stretch of a frame's side (16–90 px), a corner tick or a rail moon breaks out, and its 'code' spills from the gap and tumbles down fading: 0/1 mostly, sometimes the four alchemical elements (drawn: △ fire, ▽ water, barred △ air, barred ▽ earth) or the planetary metals ☉ ☽ ☿ ♀ ♂ ♃ ♄ with ⊕ ⊖ ✶, in the colour of what broke. The gap stays open until the pulse ring reaches it; then the code streams back from where it fell and each bit rebuilds its piece of the line. At most 3 cracks open at once (past that a dropout flickers); round sides (the orb ring) still flicker; text never cracks; calm has none. One fixed canvas (shared/ui/effects/debris.ts, z 45) draws it, running only while something's cracked.",
+    "why": "Owner: instead of just flicking, parts 'crack and code falls out, and when the pulse comes it rebuilds'. Colour = the object it fell from; alchemy symbols welcome. Not yet: leaders and rail line, the game's canvas marks (strings, nodes, wing rims), and the moth's glitter as falling code."
   }
 ]

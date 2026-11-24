@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { onProjection, orbCenter, pulse, SHIMMER_SCALE, startProjectionClock } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
 import { flickerAt, flickerKeyframes, pickFlicker } from "@/components/shared/lib/flicker";
+import { crackMark, crackSide, healHost } from "./debris";
 
 /**
  * The projection on one surface (Projection), from the orb: fine scanline
@@ -15,6 +16,9 @@ import { flickerAt, flickerKeyframes, pickFlicker } from "@/components/shared/li
  * it measures its parent against the orb (--ox / --oy) and flickers the
  * parent's own border sides, [data-tick] corners and [data-flicker] marks.
  */
+/** How many dropouts crack (the rest flicker). */
+const CRACK_SHARE = 0.75;
+
 export function Projection({ surface = true, dropouts = true, edge = true }: {
   surface?: boolean;
   dropouts?: boolean;
@@ -48,8 +52,10 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
     window.addEventListener("resize", later);
 
     // Dropouts: every 5–18 s (sooner far from the orb) a side or a corner
-    // tick loses the signal and flickers (shared/lib/flicker: a quick
-    // stutter, a waver, or a fade to nothing that flicks back on)
+    // tick loses the signal. Mostly it cracks: its code spills out and the
+    // next pulse rebuilds it (./debris). Otherwise, and where a crack can't
+    // show (round sides), it flickers (shared/lib/flicker: a quick stutter,
+    // a waver, or a fade to nothing that flicks back on).
     let anim = 0, flick = 0;
     const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
     const dropout = () => {
@@ -60,6 +66,10 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
       const n = sides.length + ticks.length;
       if (!n) return;
       const k = Math.floor(Math.random() * n);
+      if (Math.random() < CRACK_SHARE) {
+        const cracked = k < sides.length ? crackSide(host, sides[k]) : crackMark(host, ticks[k - sides.length]);
+        if (cracked) return;
+      }
       const { kind, dur } = pickFlicker();
       if (k < sides.length) {
         // A side: its colour fades with the curve (the shimmer copy inherits it)
@@ -98,6 +108,7 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
       window.removeEventListener("resize", later);
       clearTimeout(flick);
       cancelAnimationFrame(anim);
+      healHost(host);
       for (const s of SIDES) host.style[`border${s}Color`] = "";
     };
   }, [dropouts]);
