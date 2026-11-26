@@ -19,6 +19,7 @@ import { CoriMemory, createScriptedCori, loadMemory, saveMemory } from "./script
 import { coriAnchor, useCoriStore } from "./store";
 import { StarInfoTable, loadStarInfo } from "./starInfo";
 import { useSurveyStore } from "@/store/surveyStore";
+import { useSurveyLog } from "@/store/surveyLog";
 import { CoriContext, CoriEvent, CoriProvider, Heading, Sight, StarRef, Vec2 } from "./types";
 
 /** No input for this long (s) → an idle nudge. */
@@ -81,6 +82,8 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
   loadStarInfo().then((t) => { c.info = t; }).catch((err) => console.warn("C.O-R.I: no star info", err));
   // The star log carries over from earlier visits
   if (memory.stars.length) useSurveyStore.getState().addInspectedStars(memory.stars);
+  // …and into the Index's log (undated: Cori kept what, not when)
+  useSurveyLog.getState().seed(memory.stars, memory.sights);
   return c;
 }
 
@@ -228,6 +231,7 @@ export function stepCori(
           const first = !c.memory.stars.map(String).includes(key);
           if (first) { c.memory.stars.push(star.gameId); saveMemory(c.memory); }
           useSurveyStore.getState().addInspectedStars([star.gameId]);
+          useSurveyLog.getState().scanStar(star.gameId);
           events.push({ type: "inspect", star, info, first });
         } else {
           events.push({ type: "latched", star, finished });
@@ -254,6 +258,8 @@ export function stepCori(
       case "complete": {
         // The chain fires now; it's "charted" once the fireworks are done (below)
         const g = n.group;
+        // Into the log with your silk's figure (it's whole now, as the butterfly runs it)
+        if (g) useSurveyLog.getState().chart(g, w.silk.frozen);
         if (!g || c.done.has(g)) break;
         c.done.add(g);
         c.charting.set(g, c.time);
@@ -308,7 +314,9 @@ export function stepCori(
       if (c.seen.has(s.id)) continue;
       if (Math.hypot(s.at.x - view.cx, s.at.y - view.cy) < r) {
         c.seen.add(s.id);
-        events.push({ type: "sight", sight: s, visits: c.memory.sights[s.id] ?? 0 });
+        const visits = c.memory.sights[s.id] ?? 0;
+        events.push({ type: "sight", sight: s, visits });
+        useSurveyLog.getState().seeSight(s.id, visits + 1);
         break; // one at a time
       }
     }
