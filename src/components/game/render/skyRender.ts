@@ -28,7 +28,7 @@ import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
 import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
 import { MAX_WAKE, WarpLayer } from "../fx/warpLayer";
 import { Vec, inGroup, nearestStar, silkPath, slingshotTier } from "../silk/silkRope";
-import { isFinished, revealTime } from "../sim/run";
+import { isStarDone, revealTime } from "../sim/run";
 import { World, knottedStars } from "../sim/world";
 import { GameTuning } from "../tuning";
 import { FxState, wakeLength } from "./fx";
@@ -277,7 +277,7 @@ function projectedRing(ctx: CanvasRenderingContext2D, s: RenderScene) {
 function starCue(s: RenderScene, i: number, knotted: Set<number>): { prox: number; muted: boolean } | null {
   const { w, f } = frame(s);
   const st = w.stars[i], silk = w.silk;
-  if (knotted.has(i) || w.run.popAt.has(i) || isFinished(w.run.art, st)) return null;
+  if (knotted.has(i) || isStarDone(w.run, st, i)) return null;
   if (silk.phase === "anchored" && !inGroup(silk, w.stars, i)) return { prox: 0, muted: true };
   const near = s.tuning.silk.latchRange * 2.5;
   const gap = Math.max(0, Math.hypot(f.moth.x - st.x, f.moth.y - st.y) - st.r);
@@ -529,8 +529,8 @@ export function drawFlames(ctx: CanvasRenderingContext2D, s: RenderScene) {
     const dtFlame = Math.max(0, w.time - s.fx.flameLastT);
     s.fx.flameLastT = w.time;
     w.stars.forEach((st, i) => {
-      // Finished = its firework is in the art; knotted = tied, not yet popped
-      const finished = isFinished(w.run.art, st);
+      // Finished = popped this run, charted before or kept in the art; knotted = tied, not yet popped
+      const finished = isStarDone(w.run, st, i);
       const popped = w.run.popAt.get(i);
       const knotAt = w.run.knotAt.get(i);
       const state = flameState({
@@ -538,8 +538,7 @@ export function drawFlames(ctx: CanvasRenderingContext2D, s: RenderScene) {
         // Knotted this run: hold as plasma filling the circle until the chain
         sinceKnot: knotted.has(i) ? (knotAt === undefined ? 1e6 : w.time - knotAt) : undefined,
         sincePop: popped === undefined ? undefined : w.time - popped,
-        // Tied = popped by the chain this run, or kept in the art
-        finished: finished || w.run.popAt.has(i),
+        finished,
         blaze: s.tuning.tiedBlaze,
       });
       s.fx.flameClock[i] = (s.fx.flameClock[i] ?? 0) + dtFlame * state.speed;

@@ -32,6 +32,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
+import { useSurveyLog } from "@/store/surveyLog";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
@@ -201,6 +202,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // Keep the player's seed; their kept pieces only while art is on
     const art = loadArt(ART_KEY);
     restoreArt(g.world.run, TUNING.persistent ? art : { ...art, pieces: [] });
+    // Constellations charted in earlier visits come back lit (the survey log),
+    // and count in the HUD's progress
+    const charted = Object.keys(useSurveyLog.getState().constellations).filter((k) => sky.groups.has(k));
+    g.world.run.charted = new Set(charted);
+    for (const k of charted) for (const i of sky.groups.get(k) ?? []) useSurveyStore.getState().addScannedNode(sky.stars[i].gameId);
     resetFxAt(g.fx, g.world.flight.moth);
     // Straight to the homepage view, so nothing swings into place on load
     camera.position.set(home.x * K, home.y * K, HOME_Z);
@@ -294,11 +300,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     };
   }, [layers]);
 
-  // Progress reset from the HUD clears the player's art too
+  // Progress reset from the HUD (a dev tool) clears the player's art and the
+  // survey log too, so charted constellations don't come back on reload
   useEffect(() => useSurveyStore.subscribe((state, prev) => {
     const g = game.current;
     if (state.scannedNodeIds.length === 0 && prev.scannedNodeIds.length > 0) {
       clearArt(g.world.run);
+      useSurveyLog.getState().reset();
       g.world.run.knotAt.clear();
       recall(g.world, TUNING);
     }

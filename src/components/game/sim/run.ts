@@ -55,6 +55,13 @@ export interface RunState {
   artDirty: boolean;
   /** Scheduled test pops: sim time → star index. */
   chain: { at: number; star: number }[];
+  /**
+   * Constellations charted in earlier visits (group keys; the caller fills it
+   * from the survey log). They come back lit: their stars finished (so
+   * slingshots) and their red strings showing. Kept by `resetRun`; cleared
+   * with the art.
+   */
+  charted: Set<string>;
 }
 
 export function emptyArt(playerSeed = randomSeed()): Art {
@@ -80,6 +87,7 @@ export function createRun(art: Art = emptyArt()): RunState {
     balance: { run: -1, previous: [] },
     art,
     artDirty: false,
+    charted: new Set(),
     chain: [],
   };
 }
@@ -122,7 +130,7 @@ export function groupOf(stars: SilkStar[], i: number): number[] {
 
 /** When a constellation's red strings start to fade in, or null if not yet. */
 export function revealTime(run: RunState, group = ""): number | null {
-  return run.revealAt.get(group) ?? null;
+  return run.revealAt.get(group) ?? (run.charted.has(group) ? -Infinity : null);
 }
 
 /** A star is finished when its firework is kept in the art. */
@@ -130,13 +138,18 @@ export function isFinished(art: Art, st: SilkStar): boolean {
   return art.pieces.some((p) => Math.abs(p.x - st.x) < 1e-3 && Math.abs(p.y - st.y) < 1e-3);
 }
 
+/** Star `i` is done: popped by a chain this session, charted in an earlier visit, or kept in the art. */
+export function isStarDone(run: RunState, st: SilkStar, i: number): boolean {
+  return run.popAt.has(i) || run.charted.has(groupKey(st)) || isFinished(run.art, st);
+}
+
 /**
- * Indices of the finished stars — popped by a chain this session, or kept in
- * the art. They're slingshots, not knots.
+ * Indices of the finished stars (see `isStarDone`). They're slingshots, not
+ * knots.
  */
 export function finishedStars(run: RunState, stars: SilkStar[]): number[] {
   const out: number[] = [];
-  stars.forEach((st, i) => { if (run.popAt.has(i) || isFinished(run.art, st)) out.push(i); });
+  stars.forEach((st, i) => { if (isStarDone(run, st, i)) out.push(i); });
   return out;
 }
 
@@ -221,6 +234,7 @@ export function testChain(run: RunState, stars: SilkStar[], time: number, group 
 
 export function clearArt(run: RunState) {
   run.popAt.clear();
+  run.charted.clear();
   run.revealAt.clear();
   run.art = { ...run.art, pieces: [] };
   run.fireworks = [];
