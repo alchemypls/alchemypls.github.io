@@ -43,7 +43,8 @@ function ownsKeys(t: EventTarget | null, key: string, dy: number): boolean {
  * the URL hash; rail, keys, a wheel / swipe step (one per gesture, then quiet
  * for a scene's length) and the orb stick (outside this shell: it stays in
  * the game) all move it. Launching the game fades the
- * whole shell out over DUR.scene (calm: DUR.base); Disengage brings it back.
+ * whole shell out over DUR.scene, zooming a touch past you (calm: DUR.base,
+ * no zoom); Disengage brings it back, settling in from that zoom.
  */
 export default function OrreryNavigation({ hidden = false }: { hidden?: boolean }) {
   useHashSection();
@@ -115,7 +116,9 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
     <motion.div
       className="absolute inset-0 z-50 pointer-events-none"
       initial={false}
-      animate={{ opacity: hidden ? 0 : 1 }}
+      // A slight zoom: launching pushes through the UI into the sky; back from
+      // the game it settles in from a touch larger (calm: a fade only)
+      animate={{ opacity: hidden ? 0 : 1, scale: hidden && !calm ? 1.04 : 1 }}
       transition={{ duration: calm ? DUR.base : DUR.scene, ease: hidden ? EASE.exit : EASE.enter }}
       inert={hidden}
       aria-hidden={hidden || undefined}

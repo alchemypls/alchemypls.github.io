@@ -59,6 +59,7 @@ import { buildSights } from "../cori/sights";
 import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
+import { Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -179,6 +180,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     /** Where play resumes: the start constellation, then wherever the player left off. */
     resumeAt: null as { x: number; y: number } | null,
     wasPlaying: false,
+    /** The moth beaming between the sky and his tank (launch / disengage). */
+    beam: null as Beam | null,
+    /** Where the site's sky sits: the start constellation, then wherever play was left (no swing back). */
+    homeAt: null as { x: number; y: number } | null,
     /** C.O-R.I, the buddy on the butterfly. */
     cori: null as CoriWatch | null,
   });
@@ -376,8 +381,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       : { x: home.x, y: home.y };
 
     // The homepage parks the moth, so launching puts it back where play is:
-    // the start constellation the first time, after that where it left off
+    // the start constellation the first time, after that where it left off.
+    // Either way he goes as code: bursts into bits that fly to where he's
+    // going, and digitizes there (fx/beam)
     if (playing !== g.wasPlaying) {
+      const from = toScreen(vw);
+      g.beam = startBeam(playing ? "out" : "home", from.X(f.moth.x), from.Y(f.moth.y), nowS, prefersReducedMotion());
       if (playing && g.resumeAt) {
         f.moth = { ...g.resumeAt };
         f.vel = { x: 0, y: 0 };
@@ -385,9 +394,16 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         resetFxAt(g.fx, g.resumeAt);
       } else if (!playing) {
         g.resumeAt = { ...f.moth };
+        // The site's sky stays where you were: the camera only pulls back
+        g.homeAt = { x: cam.position.x / K, y: cam.position.y / K };
         pulse(); // recall: the field comes up with a pulse as he beams into his tank
       }
       g.wasPlaying = playing;
+    }
+    // Still arriving on launch: he takes the stick once he's whole
+    if (playing && g.beam?.kind === "out" && mothBuilt(g.beam, nowS) < 1) {
+      input.ix = 0; input.iy = 0; input.boost = false; input.hold = false;
+      f.vel = { x: 0, y: 0 };
     }
 
     g.acc += Math.min(0.1, delta);
@@ -464,8 +480,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       cam.position.y += ((f.moth.y + g.fx.lead.y) * K - cam.position.y) * ease(CAMERA_FOLLOW);
       cam.position.z += (z - cam.position.z) * ease(3);
     } else {
-      cam.position.x += (home.x * K - cam.position.x) * ease(1.8);
-      cam.position.y += (home.y * K - cam.position.y) * ease(1.8);
+      const at = g.homeAt ?? home;
+      cam.position.x += (at.x * K - cam.position.x) * ease(1.8);
+      cam.position.y += (at.y * K - cam.position.y) * ease(1.8);
       cam.position.z += (HOME_Z - cam.position.z) * ease(3);
     }
     // Never look past the play field (centred on it once it's all in view)
@@ -539,7 +556,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost
       drawTieProgress(top, scene, CONSTELLATION_NAMES);
     }
-    drawMoth(top, scene);
+    // The moth, as much of him as has digitized; the bits still flying to him
+    {
+      const ts = toScreen(v), mx = ts.X(f.moth.x), my = ts.Y(f.moth.y);
+      const span = TUNING.mothSpan * (scene.mothScale ?? scene.spriteScale);
+      drawBuilt(top, mothBuilt(g.beam, nowS), mx, my, span, prefersReducedMotion(), () => drawMoth(top, scene));
+      if (beamRunning(g.beam, nowS)) drawBeam(top, g.beam, mx, my, nowS);
+      else g.beam = null;
+    }
     // LOGGED stamps rising off the moth
     if (playing && g.cori) {
       const ts = toScreen(v);

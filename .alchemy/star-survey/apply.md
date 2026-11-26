@@ -326,3 +326,12 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Step 4: Nearby (Cori's menu, game): for 6 s she rings every star and sight within about 1.5 screens. Logged ones get a solid faint ring, new ones a bright dashed ring. Off-screen ones get an arrow on the screen edge (filled = new).
 - Step 4: a "LOGGED · <name>" stamp rises off the moth in mono teal when something enters the log.
 - Step 4: a signal dot sits on the ?'s top-left corner (in play) while there are entries newer than the last time the Index was opened. The ?'s label says so too.
+
+## 2026-11-26 — Spawn / pause transitions (owner's backlog todo 5, first pass)
+
+- Launch: the moth bursts out of the orb's tank as projection code (glyphs: mostly 0/1, some elements and metals, signal teal). The bits arc up to where he left off, and he digitizes there in the projection's 3 px scanlines, rows in a scattered order with a faint teal line on the rows being written. He takes the stick once he's whole (about 1 s).
+- Disengage: he bursts where he was flying, the bits arc down into the orb, and he digitizes back in the tank.
+- No jump: the site's sky now stays where play was left (the camera only pulls back to the site height) instead of swinging back to the start constellation. A fresh load still opens on Triangulum.
+- The shell: launching fades it out while it zooms to 104% (you push through the UI into the sky). Disengage brings it back settling from 104% to 100%.
+- Calm (reduced motion): no bits and no zoom. The moth fades out and in.
+- Checked in headless Chrome, with the page clock slowed to catch the beam mid-flight, in both directions. No page errors; tsc and lint pass.

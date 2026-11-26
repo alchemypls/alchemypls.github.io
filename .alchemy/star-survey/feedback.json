@@ -362,5 +362,12 @@
     "kind": "evidence",
     "text": "The section Menu list + Detail layout carried over unchanged to a game overlay (the survey Index): a header Frame with text tabs (found/total counts) above it, at z-50 over the live game, closed by Esc or the orb's button 2. On phones the panel stops 176 px above the bottom to clear the orb.",
     "why": "The owner asked for a lore index of what's been charted, scanned and seen; the design had no game-side reading screen."
+  },
+  {
+    "id": "beam-transitions",
+    "topic": "motion",
+    "kind": "evidence",
+    "text": "Game ↔ site transition: the moth goes as projection code (the crack glyphs) between the sky and the orb's tank and digitizes in 3 px scanlines; the shell fades with a 1.04 → 1 scale; the site's sky stays where play was left. Calm: fades only.",
+    "why": "Owner's backlog todo 5: no jump between game and site, a slight zoom then settle, the moth bursting into bits that regenerate in the tank and digitize back at its last spot."
   }
 ]
