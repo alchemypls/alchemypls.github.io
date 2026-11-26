@@ -286,3 +286,11 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Moth callsign "Townsperson#B" (for now) is recorded in the sheet; the tag itself waits on todo 5.
 - Drafts in the sheet for review: the five remaining landing lines and all 63 game lines in Cori's site voice. Code keeps the current lines until they're marked Done.
 - Checked: tsc, lint, build. The enabled Contact path is untested until an address exists.
+
+## 2026-11-25 — Cori's hold menu (owner's backlog, not in the handoff)
+
+- The orb's ? now has a tap and a hold. Tap: site = Cori flies to the section's spot (NEXT during the tour), game = ask her (as C). Hold past 350 ms: a fan of plates on a quarter arc up-left of the ?, slide and let go to pick; let go in the middle and it stays open as a plain menu. Keyboard: hold Enter/Space, ↑ or the menu key; arrows, Enter, Esc.
+- Items: site = Replay tour, Index, Hush; game = Hint, Nearby, Index, Hush. Index and Nearby are disabled until the lore index (todo 2).
+- Hush: site speaks only on the tour or when called; game drops lines under priority 3.
+- First version had a label plus a hint line per item; four items overlapped on the arc, so items are one-line labels with the hint as tooltip and screen-reader text.
+- Checked in headless Chrome: tap, hold, pick by direction, release-in-middle, Esc, keyboard, game items and Hint.

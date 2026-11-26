@@ -341,5 +341,12 @@
     "kind": "evidence",
     "text": "Owner's eyebrows applied; Contact is a copy-to-clipboard button that assembles a site-only address from parts at click time, disabled until the owner sets it. Landing and game lines drafted in Cori's new voice, in the sheet for review.",
     "why": "Owner chose a dedicated address plus browser assembly over a form service; the game lines read as a different character from the site tour."
+  },
+  {
+    "id": "cori-hold-menu",
+    "topic": "orb",
+    "kind": "evidence",
+    "text": "Cori's ? button: tap = her contextual action, hold = a radial fan menu (quarter arc, one-line plates). Two-line plates collided at four items on a 92 px arc; one-line labels on a 104 px arc fit.",
+    "why": "The owner asked for a hold-and-select menu for Cori on the orb's left gold button; the design had only a single press."
   }
 ]
