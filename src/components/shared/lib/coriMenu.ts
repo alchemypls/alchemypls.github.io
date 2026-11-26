@@ -25,6 +25,9 @@ interface CoriMenuState {
   /** Counts the site taps of ?; SiteCori answers each one (flies to the spot, says its line). */
   summons: number;
   summon: () => void;
+  /** The survey Index (game only): open over the sky, the game keeps running. */
+  indexOpen: boolean;
+  setIndexOpen: (open: boolean) => void;
 }
 
 export const useCoriMenu = create<CoriMenuState>((set, get) => ({
@@ -38,6 +41,8 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   },
   summons: 0,
   summon: () => set((s) => ({ summons: s.summons + 1 })),
+  indexOpen: false,
+  setIndexOpen: (indexOpen) => set({ indexOpen }),
 }));
 
 export interface CoriMenuItem {

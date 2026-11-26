@@ -313,3 +313,13 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - A numbers run: coasting from 20 bleeds to cruise in 3 s, where it used to take 0.5 s.
   - tsc, lint and build.
   - Headless Chrome at the thruster's speed and, on a temporary 26 top speed, at full rush.
+
+## 2026-11-26 — The survey Index (owner's backlog, not in the handoff)
+
+- A new game-only screen, opened from Cori's hold menu (Index). It's built from the section parts: a header Frame (title, tabs with found/total, Close), then Menu list + alive Detail with the gold leader from 1280 wide, and the accordion below.
+- Tabs: Constellations (with the figure the player's silk made, drawn as an SVG line in signal), Stars (Cori's readout), Sights (her facts so far, "1 of 2 facts"), and Field notes once the owner writes them.
+- Only found entries are listed (the owner chose hidden until found).
+- No pause: it sits over the sky at z-50. Esc (capture phase, so it doesn't disengage) or the orb's button 2 closes it. Arrows inside it don't steer the moth.
+- In the sky: unlogged sights draw at 30%. The nearest unlogged thing pings with projection rings that quicken as you close in. In range, Cori scans it with a beam and an arc, which logs it.
+- One piece of UI copy needs the owner's wording: the empty tab says "Nothing logged yet."
+- Checked in headless Chrome at 1440 and 390: tabs, the detail, the accordion, mark-read, Esc, and arrow keys kept from the game. tsc, lint and build pass.

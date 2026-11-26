@@ -114,7 +114,7 @@ export default function OrbStick() {
     if (refocus) sideRef.current?.focus({ preventScroll: true });
   }, []);
   // Leaving or entering the game closes it (its items change)
-  useEffect(() => useCoriMenu.getState().setOpen(false), [playing]);
+  useEffect(() => { const m = useCoriMenu.getState(); m.setOpen(false); m.setIndexOpen(false); }, [playing]);
 
   // The projection's source: tell it where the orb is
   useEffect(() => {

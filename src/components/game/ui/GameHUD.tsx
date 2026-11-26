@@ -7,6 +7,10 @@ import { Button } from '@/components/shared/ui/Button';
 import { Plate } from '@/components/shared/ui/containers/Frame';
 import CoriBubble from '@/components/game/cori/CoriBubble';
 import { DUR, EASE } from '@/components/shared/lib/motion';
+import dynamic from 'next/dynamic';
+
+// The survey Index (opened from Cori's menu); loaded with the game, not the site
+const IndexScreen = dynamic(() => import('@/components/game/index/IndexScreen'), { ssr: false });
 
 // Dev controls (dev builds only, not designed): quiet sm Buttons on a Plate
 /** Dev-only HUD (not part of the design): only in `next dev`. */
@@ -101,6 +105,9 @@ export default function GameHUD() {
 
       {/* C.O-R.I, riding on the butterfly */}
       <CoriBubble />
+
+      {/* The survey Index, over the sky (the game keeps running) */}
+      <IndexScreen />
 
       {DEV && <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
         {/* Controls hint */}

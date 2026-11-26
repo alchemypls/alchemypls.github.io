@@ -12,7 +12,7 @@ import { pressOrb } from "@/components/game/play/orbInput";
 /** The fan: items on a quarter arc from straight up (−90°) round to left, this far out (px). */
 const ARC_FROM = -90, ARC_TO = -180, RADIUS = 104;
 
-/** The menu's items, by where you are. Index and Nearby wait on the lore index (todo 2). */
+/** The menu's items, by where you are. The Index is game only; Nearby waits on Index step 4. */
 export function coriMenuItems(playing: boolean, hushed: boolean): CoriMenuItem[] {
   const hush: CoriMenuItem = {
     id: "hush",
@@ -20,15 +20,18 @@ export function coriMenuItems(playing: boolean, hushed: boolean): CoriMenuItem[]
     hint: hushed ? "She talks again" : "Only when asked",
     run: () => useCoriMenu.getState().toggleHush(),
   };
-  const index: CoriMenuItem = { id: "index", label: "Index", hint: "Coming soon" };
   if (playing)
     return [
       { id: "hint", label: "Hint", hint: "Where to next", run: () => pressOrb("side") },
       { id: "nearby", label: "Nearby", hint: "Coming soon" },
-      index,
+      { id: "index", label: "Index", hint: "The survey log", run: () => useCoriMenu.getState().setIndexOpen(true) },
       hush,
     ];
-  return [{ id: "tour", label: "Replay tour", hint: "From the welcome", run: () => useCoriSite.getState().start() }, index, hush];
+  return [
+    { id: "tour", label: "Replay tour", hint: "From the welcome", run: () => useCoriSite.getState().start() },
+    { id: "index", label: "Index", hint: "Launch to open it" },
+    hush,
+  ];
 }
 
 /** Each item's angle (deg, screen: y down). */

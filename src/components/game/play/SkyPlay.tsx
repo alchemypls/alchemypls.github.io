@@ -33,6 +33,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
 import { useSurveyLog } from "@/store/surveyLog";
+import { useCoriMenu } from "@/components/shared/lib/coriMenu";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
@@ -332,7 +333,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (p === "button1") {
         if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
         else if (holdStart(g.world, TUNING) === "release") g.stickHold = true;
-      } else if (p === "button2") { g.stickHold = false; recall(g.world, TUNING); }
+      } else if (p === "button2") {
+        // With the Index open, button 2 closes it rather than recalling
+        if (useCoriMenu.getState().indexOpen) useCoriMenu.getState().setIndexOpen(false);
+        else { g.stickHold = false; recall(g.world, TUNING); }
+      }
       else if (p === "side" && g.cori) askCori(g.cori);
     }
 

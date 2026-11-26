@@ -355,5 +355,12 @@
     "kind": "evidence",
     "text": "The live game's speed warp: the wake is drawn as the projection's scanlines (1px every 3px, signal teal, rim-style dropouts) along the path. It grows with rush (speed past cruise) and is off at cruise. The art warp shader has no background to bend in play.",
     "why": "The owner wanted the wake and warp to grow at top speed, in the projection effect; the design's warp assumed washi art behind the moth."
+  },
+  {
+    "id": "survey-index",
+    "topic": "layout",
+    "kind": "evidence",
+    "text": "The section Menu list + Detail layout carried over unchanged to a game overlay (the survey Index): a header Frame with text tabs (found/total counts) above it, at z-50 over the live game, closed by Esc or the orb's button 2. On phones the panel stops 176 px above the bottom to clear the orb.",
+    "why": "The owner asked for a lore index of what's been charted, scanned and seen; the design had no game-side reading screen."
   }
 ]
