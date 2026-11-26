@@ -278,3 +278,11 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Avatar rim 80%; orb tap 350 ms.
 - Pending on the owner: Contact, four landing lines, the game lines' voice, the new entries (drafts in the sheet), the callsign.
 - Checked: tsc, lint, build.
+
+## 2026-11-25 — step 9, second pass
+
+- Projects: the owner's eyebrows (Housing, IsItWalkTime, Star-Survey).
+- Contact: the owner chose a site-only address, assembled in the browser, with a copy button. Built: `CONTACT_EMAIL` in parts in `sections.ts`; the button joins and copies the address (mailto if the clipboard is blocked). Disabled until the address is set.
+- Moth callsign "Townsperson#B" (for now) is recorded in the sheet; the tag itself waits on todo 5.
+- Drafts in the sheet for review: the five remaining landing lines and all 63 game lines in Cori's site voice. Code keeps the current lines until they're marked Done.
+- Checked: tsc, lint, build. The enabled Contact path is untested until an address exists.

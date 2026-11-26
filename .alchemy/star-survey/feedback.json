@@ -334,5 +334,12 @@
     "kind": "evidence",
     "text": "Step 9, first pass from the owner's sheet (2026-11-25): Cori's tour lines and the About landing are the owner's (light typo fixes only: vibrant, than, creator, 'it seems', important). The orb stop is split into two beats, orb then avatar. Her name is Celestial Operations everywhere. Links: GitHub, résumé (Google Doc, tracking query stripped), repos and PRs. CiviForm left Work: the owner didn't work there; it's under Open Source as PR contributions with Scrapy (PR #6904). Housing Assistant and IsItWalkTime moved to Projects only. Eyebrows: Justice Through Code, L&L Hawaiian Barbecue, civiform/civiform, scrapy/scrapy. Avatar rim 90% → 80%; orb tap window 250 → 350 ms.",
     "why": "Owner's answers in the lines & content sheet. Pending: Contact (email approach), four landing lines, game lines in her new voice, new entries' text (drafts in the sheet), callsign."
+  },
+  {
+    "id": "step9-second-pass",
+    "topic": "content",
+    "kind": "evidence",
+    "text": "Owner's eyebrows applied; Contact is a copy-to-clipboard button that assembles a site-only address from parts at click time, disabled until the owner sets it. Landing and game lines drafted in Cori's new voice, in the sheet for review.",
+    "why": "Owner chose a dedicated address plus browser assembly over a form service; the game lines read as a different character from the site tour."
   }
 ]

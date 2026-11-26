@@ -1,9 +1,10 @@
 import type { Entry, SectionConfig } from "./types";
 
-// Links from the owner (2026-11-25); eyebrows (kind · year) and the new entries' text wait on the owner
-const PROJECTS: { name: string; description: string; tech: string; repo?: string }[] = [
+// Links and eyebrows from the owner (2026-11-25)
+const PROJECTS: { name: string; eyebrow: string; description: string; tech: string; repo?: string }[] = [
   {
     name: "Housing Application Assistant",
+    eyebrow: "Ollama Powered Application Assistant",
     description:
       "Developed an LLM-powered chatbot (Ollama PHI-3) to address a 90% user drop-off rate on a complex housing application.",
     tech: "TypeScript, React, LLMs, AWS",
@@ -11,6 +12,7 @@ const PROJECTS: { name: string; description: string; tech: string; repo?: string
   },
   {
     name: "IsItWalkTime Classifier",
+    eyebrow: "\"Pet\" Project for Model Training",
     description:
       "Engineered an end-to-end ML model using Python and scikit-learn to classify sky images and determine optimal dog walking times.",
     tech: "Python, scikit-learn, ML",
@@ -18,6 +20,7 @@ const PROJECTS: { name: string; description: string; tech: string; repo?: string
   },
   {
     name: "Star-Survey Portfolio",
+    eyebrow: "My very own Portfolio Site (first site ever)",
     description:
       "This site — an interactive star-chart portfolio with ship navigation and constellation scanning.",
     tech: "Next.js, Three.js, Zustand",
@@ -28,7 +31,7 @@ const PROJECTS: { name: string; description: string; tech: string; repo?: string
 const ENTRIES: Entry[] = PROJECTS.map((p) => {
   const tags = p.tech.split(", ");
   return {
-    title: p.name, meta: tags.join(" · "), body: p.description, tags,
+    eyebrow: p.eyebrow, title: p.name, meta: tags.join(" · "), body: p.description, tags,
     ...(p.repo ? { links: [{ label: "Repo", href: p.repo }] } : {}),
   };
 });
