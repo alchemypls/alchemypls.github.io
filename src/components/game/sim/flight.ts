@@ -5,9 +5,21 @@
  * thruster's energy (drains while boosting, locks out when dry until Shift is
  * let go, recharges after a pause). A slingshot off a finished star gives a
  * speed burst, a raised top speed and a few seconds of free thruster.
+ *
+ * Momentum (owner's pick from the momentum doc, 2026-11-26: "gain and then
+ * maintain", Tribes skiing):
+ * - Glide: light drag while coasting or thrusting; the old heavy drag only
+ *   when steering against your motion (that's the brake).
+ * - Soft top speed: thrust can't push past it, but speed you gained some
+ *   other way (a star's gravity, a knot, a slingshot) isn't clipped: it
+ *   bleeds off at a steady `overspeedBleed`, so a fast run stays fast.
+ * - Knot kick: each knot pushes you on along your heading and lifts top
+ *   speed for a moment.
+ * - Swing keep: on the knot you leave at (most of) the fastest you went
+ *   while circling that star, along the tangent, so the silk's pull on the
+ *   way round doesn't cost you the swing.
  */
 
-import { stepMovement } from "../physics/movement";
 import { GravityParams, applyStarGravity, starGravityAccel } from "../physics/gravity";
 import { SilkState, SilkStar, Vec, slingshotTier } from "../silk/silkRope";
 
@@ -32,8 +44,20 @@ export const BOUNCE = 0.4;
 
 export interface FlightTuning {
   accel: number;
+  /** Glide: drag per 1/60 s while coasting or thrusting along (1 = none). */
   drag: number;
+  /** Drag while steering against your motion: the brake. */
+  brakeDrag: number;
   maxSpeed: number;
+  /** Soft top speed: speed above the cap in force bleeds off at this rate (units/s²) instead of being clipped. */
+  softCap: boolean;
+  overspeedBleed: number;
+  /** Knot kick: speed added along your heading on each knot, top speed lifted by `knotKickCap` for `knotKickSeconds`. */
+  knotKick: number;
+  knotKickCap: number;
+  knotKickSeconds: number;
+  /** Swing keep: on a knot, leave at least this fraction of the fastest you went while tying that star (0 = off). */
+  swingKeep: number;
   /** Thruster (Shift): top speed and thrust multiplier while held. */
   boostMaxSpeed: number;
   boostAccel: number;
@@ -67,6 +91,10 @@ export interface FlightState {
   freeBoostUntil: number;
   /** Top speed in force (eases down after boosting / a slingshot). */
   speedCapNow: number;
+  /** Sim time until which a knot kick lifts top speed. */
+  kickUntil: number;
+  /** Fastest the moth has gone while tying the current star (for swing keep); 0 when not tying. */
+  tiePeak: number;
 }
 
 export interface FlightInput {
@@ -87,7 +115,39 @@ export function createFlight(at: Vec, t: FlightTuning): FlightState {
     boostLocked: false,
     freeBoostUntil: 0,
     speedCapNow: t.maxSpeed,
+    kickUntil: 0,
+    tiePeak: 0,
   };
+}
+
+/** Steering against your motion by more than this (cosine) brakes. */
+const BRAKE_DOT = -0.3;
+
+/**
+ * Thrust → drag → top speed → move (see the header's Momentum). Under the
+ * cap: light glide drag, or the brake drag when steering against the motion.
+ * Over it: thrust can turn you but not add speed, and the excess bleeds off
+ * at `overspeedBleed` (with `softCap` off it's clipped, as before).
+ */
+function stepGlide(
+  pos: Vec, vel: Vec, ix: number, iy: number, accel: number, t: FlightTuning, cap: number, dt: number,
+) {
+  const s0 = Math.hypot(vel.x, vel.y);
+  const brake = s0 > 0.1 && (ix * vel.x + iy * vel.y) / s0 < BRAKE_DOT;
+  vel.x += ix * accel * dt;
+  vel.y += iy * accel * dt;
+  const keep = Math.pow(brake ? Math.min(t.brakeDrag, t.drag) : t.drag, dt * 60);
+  const sp = Math.hypot(vel.x, vel.y);
+  let want = sp * keep;
+  if (want > cap) {
+    want = t.softCap ? Math.max(cap, Math.min(sp, s0) * (brake ? keep : 1) - t.overspeedBleed * dt) : cap;
+  }
+  if (sp > 1e-9) {
+    vel.x *= want / sp;
+    vel.y *= want / sp;
+  }
+  pos.x += vel.x * dt;
+  pos.y += vel.y * dt;
 }
 
 /**
@@ -100,7 +160,7 @@ export function stepMoth(
   stars: SimStar[], knotted: ReadonlySet<number>, t: FlightTuning, dt: number,
   cap = t.maxSpeed, accelMul = 1,
 ): boolean {
-  stepMovement(moth, vel, ix, iy, t.accel * accelMul, t.drag, cap, dt);
+  stepGlide(moth, vel, ix, iy, t.accel * accelMul, t, cap, dt);
   if (t.gravityOn) {
     applyStarGravity(vel, moth, stars, (i) => knotted.has(i), dt, massesOf(stars), t.gravity);
   }
@@ -152,9 +212,25 @@ export function stepFlight(
   }
   // Top speed eases down toward its target (a slingshot can lift it above
   // the thruster's for a moment)
-  f.speedCapNow = Math.max(f.boosting ? t.boostMaxSpeed : t.maxSpeed, f.speedCapNow - t.boostFalloff * dt);
+  const kick = time < f.kickUntil ? t.knotKickCap : 0;
+  f.speedCapNow = Math.max((f.boosting ? t.boostMaxSpeed : t.maxSpeed) + kick, f.speedCapNow - t.boostFalloff * dt);
 
   stepMoth(f.moth, f.vel, input.ix, input.iy, stars, knotted, t, dt, f.speedCapNow, f.boosting ? t.boostAccel : 1);
+}
+
+/**
+ * A knot just tied: swing keep (leave at least `swingKeep` × the fastest you
+ * went round that star), then the knot kick on top, along your heading.
+ */
+export function knotMomentum(f: FlightState, t: FlightTuning, time: number) {
+  const sp = Math.hypot(f.vel.x, f.vel.y);
+  if (sp > 0.1) {
+    const want = Math.max(sp, t.swingKeep * f.tiePeak) + t.knotKick;
+    f.vel.x *= want / sp;
+    f.vel.y *= want / sp;
+  }
+  if (t.knotKickCap > 0 && t.knotKickSeconds > 0) f.kickUntil = time + t.knotKickSeconds;
+  f.tiePeak = 0;
 }
 
 /** Thruster gauge: energy fraction, free (after a slingshot), dry (empty / locked out). */

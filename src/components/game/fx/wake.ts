@@ -14,6 +14,8 @@ export interface WakeSample {
   dy: number;
   /** Speed factor 0.01–1 when the sample was taken. */
   s: number;
+  /** Rush (0–1, past cruise speed) when it was taken. */
+  r: number;
   t: number;
 }
 
@@ -34,13 +36,18 @@ export function speedFactor(speed: number, topSpeed: number): number {
   return Math.max(MIN_SPEED_FACTOR, Math.min(1, speed / Math.max(1e-6, topSpeed)));
 }
 
+/** Rush: 0 at cruise speed (`cruise`) → 1 at `top`; how far past cruising you are. */
+export function rushOf(speed: number, cruise: number, top: number): number {
+  return Math.max(0, Math.min(1, (speed - cruise) / Math.max(1e-6, top - cruise)));
+}
+
 /** Record the moth (throttled to WAKE_SAMPLE_DT) and drop samples older than `seconds`. */
 export function pushWake(
-  w: WakeState, x: number, y: number, vx: number, vy: number, s: number, t: number, seconds: number,
+  w: WakeState, x: number, y: number, vx: number, vy: number, s: number, t: number, seconds: number, r = 0,
 ) {
   if (t - w.lastT >= WAKE_SAMPLE_DT) {
     const sp = Math.hypot(vx, vy);
-    w.samples.push({ x, y, dx: sp > 1e-6 ? vx / sp : 0, dy: sp > 1e-6 ? vy / sp : 0, s, t });
+    w.samples.push({ x, y, dx: sp > 1e-6 ? vx / sp : 0, dy: sp > 1e-6 ? vy / sp : 0, s, r, t });
     w.lastT = t;
   }
   while (w.samples.length && t - w.samples[0].t > seconds) w.samples.shift();

@@ -28,8 +28,24 @@ export interface LookTuning {
   /** Speed warp of the background art. */
   warp: boolean;
   warpStrength: number;
-  /** How long the wake lasts (seconds). */
+  /** How long the wake lasts (seconds) at cruise. */
   wakeSeconds: number;
+  /**
+   * Rush: how far past cruise speed (`maxSpeed`) you are, 0 → 1 at
+   * `rushSpeed`. The wake, the projection streaks, the rim's strain and the
+   * camera's pull-back grow with it, steeply near the top.
+   */
+  rushSpeed: number;
+  /** At full rush the wake lasts this many times longer. */
+  wakeStretch: number;
+  /** Projection streaks along the wake (the live game's speed warp), and how strong. */
+  streaks: boolean;
+  streakStrength: number;
+  /** Camera lead: looks this many seconds ahead along your velocity, at most this fraction of the screen's height. */
+  camLead: number;
+  camLeadMax: number;
+  /** At full rush the camera pulls back this much (0.15 = 15% more sky). */
+  camZoomOut: number;
   /** Glitter shed along the wake, and how much. */
   glitter: boolean;
   glitterDensity: number;
@@ -39,8 +55,17 @@ export interface GameTuning extends SimTuning, LookTuning {}
 
 export const DEFAULT_GAME_TUNING: GameTuning = {
   accel: 25,
-  drag: 0.97,
+  // Momentum pass (2026-11-26): glide 0.99 (was 0.97 everywhere; the doc's
+  // option A said 0.985, nudged for "maintain"), the old drag only as a brake
+  drag: 0.99,
+  brakeDrag: 0.97,
   maxSpeed: 8,
+  softCap: true,
+  overspeedBleed: 4,
+  knotKick: 2,
+  knotKickCap: 2,
+  knotKickSeconds: 1.5,
+  swingKeep: 0.9,
   boostMaxSpeed: 16,
   boostAccel: 1.6,
   boostFalloff: 5,
@@ -69,6 +94,13 @@ export const DEFAULT_GAME_TUNING: GameTuning = {
   warp: true,
   warpStrength: 0.8,
   wakeSeconds: 1.8,
+  rushSpeed: 24,
+  wakeStretch: 1.5,
+  streaks: true,
+  streakStrength: 1,
+  camLead: 0.5,
+  camLeadMax: 0.2,
+  camZoomOut: 0.15,
   glitter: true,
   glitterDensity: 1,
 };

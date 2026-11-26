@@ -12,7 +12,7 @@ import {
   createSilk, recallButterfly, releaseButterfly, stepSilk,
 } from "../silk/silkRope";
 import {
-  BOUNCE, FlightState, FlightTuning, MOTH_RADIUS, SimStar, createFlight, slingshot, stepFlight, stepMoth,
+  BOUNCE, FlightState, FlightTuning, MOTH_RADIUS, SimStar, createFlight, knotMomentum, slingshot, stepFlight, stepMoth,
 } from "./flight";
 import {
   Art, RunState, RunTuning, createRun, finishConstellation, finishedStars, popStar, resetRun, stepRun,
@@ -113,7 +113,10 @@ function drainSilk(w: World, t: SimTuning) {
       const note = popStar(w.run, w.stars, e.star, t, w.time, e.knot);
       if (note) w.out.push(note);
     }
-    if (e.type === "knot") w.run.knotAt.set(e.star, w.time);
+    if (e.type === "knot") {
+      w.run.knotAt.set(e.star, w.time);
+      knotMomentum(w.flight, t, w.time);
+    }
     if (e.type === "complete") finishConstellation(w.run);
   }
   w.silk.events = [];
@@ -138,6 +141,8 @@ export function stepWorld(w: World, input: WorldInput, t: SimTuning, dt: number,
   stepRun(w.run, w.stars, t, dt, w.time, notes);
   w.out.push(...notes);
   drainSilk(w, t);
+  // Swing keep: the fastest it's gone while tying this star (after the knot's been handled)
+  f.tiePeak = w.silk.tie ? Math.max(f.tiePeak, Math.hypot(f.vel.x, f.vel.y)) : 0;
 }
 
 /**

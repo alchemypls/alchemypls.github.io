@@ -8,11 +8,11 @@ import { speedFactor } from "../fx/wake";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { SpectralClass } from "../fx/starFlame";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
-import { FxState, createFx, stepFx } from "../render/fx";
+import { CAMERA_FOLLOW, FxState, createFx, stepCameraLead, stepFx } from "../render/fx";
 import {
   RenderScene, View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawNodes,
   drawSilk, drawSlingshot, drawStrings, drawTieProgress,
-  drawSwarm, renderWarp, toScreen, updateArt,
+  drawStreaks, drawSwarm, renderWarp, toScreen, updateArt,
 } from "../render/skyRender";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { MOTH_RADIUS, gravityAt } from "../sim/flight";
@@ -487,10 +487,9 @@ function SilkSandboxView() {
       // (sky presets: the camera follows instead, no walls)
       stepWorld(w, { ix, iy, boost: s.keys.has("shift"), hold: s.mouseHeld || s.keys.has(" ") }, t, dt,
         s.group ? undefined : { cx: v.cx, cy: v.cy, hw: v.w / 2 / v.scale, hh: v.h / 2 / v.scale });
-      if (s.group) followView(s.view, f.moth, f.vel, dt);
-
       // Animation, embers, wake, glitter
       stepFx(s.fx, w, il > 0, t, dt, s.view.scale);
+      if (s.group) followView(s.view, s.fx, f.moth, f.vel, t, dt);
       drain();
     };
 
@@ -608,7 +607,7 @@ function SilkSandboxView() {
               moth speed {hud.speed.toFixed(1)} / {hud.cap.toFixed(1)}
               {hud.boosting && <span className="text-orange-300"> · THRUST</span>}
               <span className="text-neutral-500"> · warp {hud.warpFactor.toFixed(2)}</span>
-              {hud.speed > tuning.maxSpeed + 0.05 && <span className="text-cyan-300"> · slingshot +{(hud.speed - tuning.maxSpeed).toFixed(1)}</span>}
+              {hud.speed > tuning.maxSpeed + 0.05 && <span className="text-cyan-300"> · momentum +{(hud.speed - tuning.maxSpeed).toFixed(1)}</span>}
             </div>
             {hud.phase === "anchored" && (hud.tie ? (
               <div>
@@ -704,8 +703,32 @@ function SilkSandboxView() {
           onChange={(v) => setTuning((t) => ({ ...t, slingFreeBoost: v }))} />
         <Slider label="Moth accel" value={tuning.accel} min={5} max={80} step={1}
           onChange={(v) => setTuning((t) => ({ ...t, accel: v }))} />
-        <Slider label="Moth drag" value={tuning.drag} min={0.85} max={0.995} step={0.005}
+        <div className="border-t border-neutral-800 pt-2 text-neutral-400">Momentum (0.97 / off / 0 = before)</div>
+        <Slider label="Glide drag (coasting)" value={tuning.drag} min={0.85} max={0.999} step={0.001}
           onChange={(v) => setTuning((t) => ({ ...t, drag: v }))} />
+        <Slider label="Brake drag (steer against)" value={tuning.brakeDrag} min={0.85} max={0.999} step={0.001}
+          onChange={(v) => setTuning((t) => ({ ...t, brakeDrag: v }))} />
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.softCap}
+            onChange={(e) => setTuning((t) => ({ ...t, softCap: e.target.checked }))} />
+          Soft top speed (keep momentum past it)
+        </label>
+        <Slider label="Over-top-speed bleed (/s²)" value={tuning.overspeedBleed} min={0} max={30} step={0.5}
+          onChange={(v) => setTuning((t) => ({ ...t, overspeedBleed: v }))} />
+        <Slider label="Knot kick (speed)" value={tuning.knotKick} min={0} max={8} step={0.25}
+          onChange={(v) => setTuning((t) => ({ ...t, knotKick: v }))} />
+        <Slider label="Knot kick top speed +" value={tuning.knotKickCap} min={0} max={8} step={0.25}
+          onChange={(v) => setTuning((t) => ({ ...t, knotKickCap: v }))} />
+        <Slider label="Knot kick lasts (s)" value={tuning.knotKickSeconds} min={0} max={5} step={0.25}
+          onChange={(v) => setTuning((t) => ({ ...t, knotKickSeconds: v }))} />
+        <Slider label="Swing keep (× peak on knot)" value={tuning.swingKeep} min={0} max={1.2} step={0.05}
+          onChange={(v) => setTuning((t) => ({ ...t, swingKeep: v }))} />
+        <Slider label="Camera lead (s)" value={tuning.camLead} min={0} max={1.5} step={0.05}
+          onChange={(v) => setTuning((t) => ({ ...t, camLead: v }))} />
+        <Slider label="Camera lead max (× screen)" value={tuning.camLeadMax} min={0} max={0.4} step={0.01}
+          onChange={(v) => setTuning((t) => ({ ...t, camLeadMax: v }))} />
+        <Slider label="Camera pull-back at rush" value={tuning.camZoomOut} min={0} max={0.5} step={0.01}
+          onChange={(v) => setTuning((t) => ({ ...t, camZoomOut: v }))} />
 
         <div className="border-t border-neutral-800 pt-2">
           <label className="flex items-center gap-2">
@@ -792,6 +815,17 @@ function SilkSandboxView() {
           onChange={(v) => setTuning((t) => ({ ...t, warpStrength: v }))} />
         <Slider label="Wake length (s)" value={tuning.wakeSeconds} min={0.2} max={5} step={0.1}
           onChange={(v) => setTuning((t) => ({ ...t, wakeSeconds: v }))} />
+        <Slider label="Full rush at speed" value={tuning.rushSpeed} min={10} max={50} step={1}
+          onChange={(v) => setTuning((t) => ({ ...t, rushSpeed: v }))} />
+        <Slider label="Wake stretch at rush ×" value={tuning.wakeStretch} min={0} max={4} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, wakeStretch: v }))} />
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={tuning.streaks}
+            onChange={(e) => setTuning((t) => ({ ...t, streaks: e.target.checked }))} />
+          Projection streaks (live speed warp)
+        </label>
+        <Slider label="Streak strength" value={tuning.streakStrength} min={0} max={3} step={0.1}
+          onChange={(v) => setTuning((t) => ({ ...t, streakStrength: v }))} />
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={tuning.glitter}
             onChange={(e) => setTuning((t) => ({ ...t, glitter: e.target.checked }))} />
@@ -874,12 +908,13 @@ const bg = createArtLayer();
 /** Sky presets: px per world unit — the zoom the shape presets play at. */
 const SKY_VIEW_SCALE = 24;
 
-/** Sky presets: the camera eases after the moth, leading a little along its travel. */
-function followView(v: View, moth: Vec, vel: Vec, dt: number) {
-  const k = 1 - Math.exp(-dt * 3);
-  v.scale = SKY_VIEW_SCALE;
-  v.cx += (moth.x + vel.x * 0.3 - v.cx) * k;
-  v.cy += (moth.y + vel.y * 0.3 - v.cy) * k;
+/** Sky presets: the camera eases after the moth, leading along its travel and pulling back past cruise (as the game does). */
+function followView(v: View, fx: FxState, moth: Vec, vel: Vec, t: Tuning, dt: number) {
+  const zoom = stepCameraLead(fx, vel, t, v.h / SKY_VIEW_SCALE, dt);
+  const k = 1 - Math.exp(-dt * CAMERA_FOLLOW);
+  v.scale += (SKY_VIEW_SCALE / zoom - v.scale) * (1 - Math.exp(-dt * 3));
+  v.cx += (moth.x + fx.lead.x - v.cx) * k;
+  v.cy += (moth.y + fx.lead.y - v.cy) * k;
 }
 
 function fitView(v: View, stars: SilkStar[]) {
@@ -1023,6 +1058,7 @@ function draw(ctx: CanvasRenderingContext2D, s: Sim) {
   drawLiveFireworks(ctx, s);
   drawNodes(ctx, s);
   drawFlames(ctx, s);
+  drawStreaks(ctx, s);
   drawSwarm(ctx, s);
   drawSlingshot(ctx, s);
   drawTieProgress(ctx, s, CONSTELLATION_NAMES);

@@ -17,6 +17,7 @@ import { drawFateString } from "../fx/fateString";
 import { pickKnot } from "../fx/fateKnots";
 import { FlameLayer } from "../fx/flameLayer";
 import { drawGlitter } from "../fx/glitter";
+import { drawSpeedStreaks } from "../fx/speedStreaks";
 import { hexToRgb } from "../fx/util";
 import { drawLunaMoth } from "../fx/lunaMoth";
 import { calm } from "../calm";
@@ -30,7 +31,7 @@ import { Vec, inGroup, nearestStar, silkPath, slingshotTier } from "../silk/silk
 import { isFinished, revealTime } from "../sim/run";
 import { World, knottedStars } from "../sim/world";
 import { GameTuning } from "../tuning";
-import { FxState } from "./fx";
+import { FxState, wakeLength } from "./fx";
 import { gameDpr } from "./pixelRatio";
 
 // ── Canvas text: the site's tokens (Type, Color) ────────────────────────────
@@ -191,13 +192,14 @@ export function renderWarp(bg: ArtLayer, s: RenderScene) {
   const sp = Math.hypot(f.vel.x, f.vel.y);
   const on = t.warp && !calm(); // calm: the art holds still
 
+  const len = wakeLength(s.fx, t);
   // Newest samples last; keep the most recent MAX_WAKE
   const samples = s.fx.wake.samples.slice(-MAX_WAKE);
   samples.forEach((sm, i) => {
     wakeBuf[i * 4] = X(sm.x);
     wakeBuf[i * 4 + 1] = Y(sm.y);
-    wakeBuf[i * 4 + 2] = on ? sampleStrength(sm, w.time, t.wakeSeconds) : 0;
-    wakeBuf[i * 4 + 3] = bendHalfWidth(sm, tailTaper(sm, w.time, t.wakeSeconds));
+    wakeBuf[i * 4 + 2] = on ? sampleStrength(sm, w.time, len) : 0;
+    wakeBuf[i * 4 + 3] = bendHalfWidth(sm, tailTaper(sm, w.time, len));
   });
 
   s.warp.render({
@@ -205,7 +207,7 @@ export function renderWarp(bg: ArtLayer, s: RenderScene) {
     mothX: X(f.moth.x), mothY: Y(f.moth.y),
     dirX: sp > 1e-6 ? f.vel.x / sp : 0, dirY: sp > 1e-6 ? -f.vel.y / sp : -1,
     speed: on ? speedFactor(sp, t.boostMaxSpeed) : 1,
-    strength: on ? t.warpStrength : 0,
+    strength: on ? t.warpStrength * (1 + 1.5 * s.fx.rush * s.fx.rush) : 0, // bigger past cruise
     time: w.time,
     wake: wakeBuf,
     wakeCount: samples.length,
@@ -550,6 +552,13 @@ export function drawFlames(ctx: CanvasRenderingContext2D, s: RenderScene) {
     });
     if (!flames.direct) ctx.drawImage(flames.canvas, 0, 0, v.w, v.h);
   }
+}
+
+/** The live game's speed warp: projection streaks along the wake (fx/speedStreaks). */
+export function drawStreaks(ctx: CanvasRenderingContext2D, s: RenderScene) {
+  if (!s.tuning.streaks) return;
+  const { w, X, Y } = frame(s);
+  drawSpeedStreaks(ctx, s.fx.wake.samples, X, Y, w.time, wakeLength(s.fx, s.tuning), s.tuning.streakStrength, w.time, calm());
 }
 
 /** Glitter trail, embers and the fire butterfly. */

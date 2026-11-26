@@ -294,3 +294,22 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Hush: site speaks only on the tour or when called; game drops lines under priority 3.
 - First version had a label plus a hint line per item; four items overlapped on the arc, so items are one-line labels with the hint as tooltip and screen-reader text.
 - Checked in headless Chrome: tap, hold, pick by direction, release-in-middle, Esc, keyboard, game items and Hint.
+
+## 2026-11-26 — Momentum, first pass (owner's backlog, not in the handoff)
+
+- The owner picked A (glide), C (knot kick), E (swing release), the camera lead, and a wake and warp that grow at top speed, all in the projection's look. They want to "gain and then maintain" momentum, like Tribes skiing.
+- Sim (`sim/flight.ts`, tunable in `tuning.ts` and on the sandbox sliders):
+  - Glide drag 0.99 while coasting or thrusting; the old 0.97 only when steering against the motion (the brake).
+  - Soft top speed: thrust can't pass it, but speed from gravity, knots or slingshots bleeds off at 4 units/s² instead of being clipped.
+  - Knot kick: +2 speed along the heading, top speed +2 for 1.5 s.
+  - Swing keep: on a knot you leave at no less than 90% of the fastest you went circling that star. This is option E for this silk model, where the tie already lets go on the knot.
+- Look:
+  - Rush: 0 at cruise (8), 1 at 24.
+  - Camera: leads by 0.5 s of travel (at most 20% of the screen), makes up its own follow lag, and pulls back up to 15% at full rush.
+  - Wake: up to 2.5× longer and denser at full rush.
+  - Projection streaks: the live game's speed warp. The art warp has no background to bend in play, so the wake is drawn as the projection's 1px-every-3px teal scanlines along the path, dropping out like the rims. Nothing shows at cruise.
+  - The moth's rim strains (more shimmer) with rush.
+- Checked:
+  - A numbers run: coasting from 20 bleeds to cruise in 3 s, where it used to take 0.5 s.
+  - tsc, lint and build.
+  - Headless Chrome at the thruster's speed and, on a temporary 26 top speed, at full rush.

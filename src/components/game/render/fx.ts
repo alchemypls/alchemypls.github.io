@@ -8,7 +8,7 @@
 import { MothAnimator, createMothAnimator, stepMothAnimator } from "../fx/mothAnimator";
 import { EmberSystem, createEmbers, stepEmbers } from "../fx/embers";
 import { GlitterSystem, createGlitter, stepGlitter } from "../fx/glitter";
-import { WakeState, createWake, pushWake, speedFactor } from "../fx/wake";
+import { WakeState, createWake, pushWake, rushOf, speedFactor } from "../fx/wake";
 import { Vec } from "../silk/silkRope";
 import { CALM_EMIT, calm } from "../calm";
 import { energyGauge } from "../sim/flight";
@@ -25,6 +25,10 @@ export interface FxState {
   embers: EmberSystem;
   glitter: GlitterSystem;
   wake: WakeState;
+  /** Rush (0–1, how far past cruise speed), eased: quick to build, slower to fade. */
+  rush: number;
+  /** Camera lead (world units), eased so turns swing the view rather than snap it. */
+  lead: Vec;
   /** Per-star flame clocks (advance at each flame's own speed) + last sim time seen. */
   flameClock: number[];
   flameLastT: number;
@@ -39,6 +43,8 @@ export function createFx(): FxState {
     embers: createEmbers(),
     glitter: createGlitter(),
     wake: createWake(),
+    rush: 0,
+    lead: { x: 0, y: 0 },
     flameClock: [],
     flameLastT: 0,
   };
@@ -87,13 +93,47 @@ export function stepFx(fx: FxState, w: World, thrusting: boolean, t: GameTuning,
     (3 + bsp * 0.5 + (firing ? 45 : 0) + (perched ? 0 : 2)) * emit,
     (1 + (firing ? 6 : 0)) * emit);
 
-  // Wake: 0.01 at rest → 1 at thruster top speed
+  // Rush: builds in about 0.25 s, fades over about 0.8 s
   const sp = Math.hypot(f.vel.x, f.vel.y);
-  pushWake(fx.wake, f.moth.x, f.moth.y, f.vel.x, f.vel.y, speedFactor(sp, t.boostMaxSpeed), w.time, t.wakeSeconds);
-  // The trail is also the fuel gauge (free boost after a slingshot counts as full)
+  const rush = rushOf(sp, t.maxSpeed, t.rushSpeed);
+  fx.rush += (rush - fx.rush) * (1 - Math.exp(-dt / (rush > fx.rush ? 0.25 : 0.8)));
+
+  // Wake: 0.01 at rest → 1 at thruster top speed; kept as long as it can
+  // ever get (full rush), each sample fading by the length in force now
+  pushWake(fx.wake, f.moth.x, f.moth.y, f.vel.x, f.vel.y, speedFactor(sp, t.boostMaxSpeed), w.time,
+    t.wakeSeconds * (1 + t.wakeStretch), rush);
+  // The trail is also the fuel gauge (free boost after a slingshot counts as
+  // full); past cruise it grows denser and longer, steeply near the top
   stepGlitter(fx.glitter, dt,
     { x: f.moth.x, y: f.moth.y, vx: f.vel.x, vy: f.vel.y, speed01: speedFactor(sp, t.boostMaxSpeed) },
-    t.glitter ? t.glitterDensity * emit : 0, t.wakeSeconds, energyGauge(f, t, w.time));
+    t.glitter ? t.glitterDensity * emit * (1 + 1.5 * fx.rush * fx.rush) : 0, wakeLength(fx, t), energyGauge(f, t, w.time));
+}
+
+/** The wake's length in force (s): `wakeSeconds` at cruise, × (1 + `wakeStretch`) at full rush. */
+export function wakeLength(fx: FxState, t: GameTuning): number {
+  return t.wakeSeconds * (1 + t.wakeStretch * fx.rush * fx.rush);
+}
+
+/** How fast the play camera eases after its target (per s); the lead makes up the lag this leaves. */
+export const CAMERA_FOLLOW = 4;
+
+/**
+ * Camera lead: ease `fx.lead` toward `camLead` seconds of travel, capped at
+ * `camLeadMax` of the view's height (`viewH`, world units), plus the distance
+ * a camera easing at CAMERA_FOLLOW trails a moving moth by (so at speed it
+ * really sits ahead instead of catching up). Returns the zoom-out factor for
+ * the current rush (1 = none). Call once per drawn frame.
+ */
+export function stepCameraLead(fx: FxState, vel: Vec, t: GameTuning, viewH: number, dt: number): number {
+  let lx = vel.x * t.camLead, ly = vel.y * t.camLead;
+  const l = Math.hypot(lx, ly), max = t.camLeadMax * viewH;
+  if (l > max) { lx *= max / l; ly *= max / l; }
+  lx += vel.x / CAMERA_FOLLOW;
+  ly += vel.y / CAMERA_FOLLOW;
+  const k = 1 - Math.exp(-Math.min(0.1, dt) * 2);
+  fx.lead.x += (lx - fx.lead.x) * k;
+  fx.lead.y += (ly - fx.lead.y) * k;
+  return 1 + t.camZoomOut * fx.rush;
 }
 
 /** Teleport (new sky, respawn): the butterfly's velocity and the wake shouldn't streak across. */
@@ -101,5 +141,7 @@ export function resetFxAt(fx: FxState, at: Vec) {
   fx.bflyPrev = { ...at };
   fx.wake = createWake();
   fx.glitter = createGlitter();
+  fx.rush = 0;
+  fx.lead = { x: 0, y: 0 };
   fx.embers = createEmbers();
 }

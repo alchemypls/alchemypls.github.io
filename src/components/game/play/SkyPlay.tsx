@@ -43,10 +43,10 @@ import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAb
 import {
   CONSTELLATION_NAMES, ConstellationFeature, DEFAULT_SKY, GAME_UNITS_PER_DEGREE, Sky, SkyField, buildSky, groupBounds,
 } from "../sim/sky";
-import { FxState, createFx, resetFxAt, stepFx } from "../render/fx";
+import { CAMERA_FOLLOW, FxState, createFx, resetFxAt, stepCameraLead, stepFx } from "../render/fx";
 import {
   View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawNodes, drawSilk,
-  drawSlingshot, drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
+  drawSlingshot, drawStreaks, drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
 } from "../render/skyRender";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
 import { gameDpr } from "../render/pixelRatio";
@@ -97,7 +97,7 @@ const ART_KEY = "star-survey-art";
  */
 function avatarProjection(
   g: { view: { cx: number; cy: number; scale: number; w: number; h: number }; mothDrop: ReturnType<typeof newDropoutClock>; bflyDrop: ReturnType<typeof newDropoutClock> },
-  moth: { x: number; y: number }, bfly: { x: number; y: number }, playing: boolean,
+  moth: { x: number; y: number }, bfly: { x: number; y: number }, playing: boolean, rush = 0,
 ): { moth: AvatarProjection; bfly: AvatarProjection; line: AvatarProjection } {
   const o = orbCenter(), v = g.view, now = performance.now();
   const time = now / 1000, still = prefersReducedMotion(), pulseR = pulseRadius(now);
@@ -108,7 +108,8 @@ function avatarProjection(
   };
   const base = { ox: o.x, oy: o.y, pulseR, time, still };
   return {
-    moth: { ...base, amp: playing ? at(moth) : 0.25, ...dropoutWing(g.mothDrop, time, still) },
+    // Past cruise the moth's rim strains too (+ up to 2.5 px at full rush)
+    moth: { ...base, amp: playing ? at(moth) + 2.5 * rush * rush : 0.25, ...dropoutWing(g.mothDrop, time, still) },
     bfly: { ...base, amp: at(bfly), ...dropoutWing(g.bflyDrop, time, still) },
     line: { ...base, amp: 0, drop: -1, dropA: 1, dropDx: 0, crack: null },
   };
@@ -433,11 +434,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       cam.position.y += ((b.minY + b.maxY) / 2 * K - cam.position.y) * ease(2);
       cam.position.z += (halfH / tanHalf - cam.position.z) * ease(2);
     } else if (playing) {
-      // Height that gives PLAY_PX_PER_UNIT on screen (scaled by the HUD zoom)
-      const z = (size.height / 2) / (PLAY_PX_PER_UNIT / K * tanHalf) * (store.devZoom / 25);
-      cam.position.x += ((f.moth.x + f.vel.x * 0.3) * K - cam.position.x) * ease(3);
-      cam.position.y += ((f.moth.y + f.vel.y * 0.3) * K - cam.position.y) * ease(3);
-      cam.position.z += (z - cam.position.z) * ease(6);
+      // Height that gives PLAY_PX_PER_UNIT on screen (scaled by the HUD zoom),
+      // pulled back a little past cruise; the view leads along your velocity
+      const z0 = (size.height / 2) / (PLAY_PX_PER_UNIT / K * tanHalf) * (store.devZoom / 25);
+      const zoom = stepCameraLead(g.fx, f.vel, TUNING, 2 * tanHalf * z0 / K, delta);
+      const z = z0 * zoom;
+      cam.position.x += ((f.moth.x + g.fx.lead.x) * K - cam.position.x) * ease(CAMERA_FOLLOW);
+      cam.position.y += ((f.moth.y + g.fx.lead.y) * K - cam.position.y) * ease(CAMERA_FOLLOW);
+      cam.position.z += (z - cam.position.z) * ease(3);
     } else {
       cam.position.x += (home.x * K - cam.position.x) * ease(1.8);
       cam.position.y += (home.y * K - cam.position.y) * ease(1.8);
@@ -473,7 +477,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       spriteScale: v.scale / PLAY_PX_PER_UNIT,
       // In his tank the moth fits the disc (about 60% of it across)
       mothScale: playing ? undefined : Math.max(0.2, (discR * 2 * 0.6) / TUNING.mothSpan),
-      proj: avatarProjection(g, f.moth, w.silk.butterfly, playing),
+      proj: avatarProjection(g, f.moth, w.silk.butterfly, playing, g.fx.rush),
     };
     if (HAS_ART) {
       updateArt(g.art, scene);
@@ -491,6 +495,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers
     // On the site Cori is her own (home/cori, over the page); her game self
     // and her glitter only fly in play
+    if (playing) drawStreaks(top, scene); // the speed warp, under the glitter
     if (playing) drawSwarm(top, scene);
     if (playing) {
       drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost

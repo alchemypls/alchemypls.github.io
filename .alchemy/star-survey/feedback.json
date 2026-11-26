@@ -348,5 +348,12 @@
     "kind": "evidence",
     "text": "Cori's ? button: tap = her contextual action, hold = a radial fan menu (quarter arc, one-line plates). Two-line plates collided at four items on a 92 px arc; one-line labels on a 104 px arc fit.",
     "why": "The owner asked for a hold-and-select menu for Cori on the orb's left gold button; the design had only a single press."
+  },
+  {
+    "id": "momentum-streaks",
+    "topic": "projection",
+    "kind": "evidence",
+    "text": "The live game's speed warp: the wake is drawn as the projection's scanlines (1px every 3px, signal teal, rim-style dropouts) along the path. It grows with rush (speed past cruise) and is off at cruise. The art warp shader has no background to bend in play.",
+    "why": "The owner wanted the wake and warp to grow at top speed, in the projection effect; the design's warp assumed washi art behind the moth."
   }
 ]
