@@ -39,6 +39,12 @@ function massesOf(stars: SimStar[]): number[] | undefined {
   }
   return massCache.get(stars);
 }
+/** The moth hitting a star: which one, and how fast it was going into it. */
+export interface Bump {
+  star: number;
+  speed: number;
+}
+
 /** Fraction of speed kept when bouncing off a star (or a wall). */
 export const BOUNCE = 0.4;
 
@@ -95,6 +101,8 @@ export interface FlightState {
   kickUntil: number;
   /** Fastest the moth has gone while tying the current star (for swing keep); 0 when not tying. */
   tiePeak: number;
+  /** The star it hit this step, if any. */
+  bump: Bump | null;
 }
 
 export interface FlightInput {
@@ -117,6 +125,7 @@ export function createFlight(at: Vec, t: FlightTuning): FlightState {
     speedCapNow: t.maxSpeed,
     kickUntil: 0,
     tiePeak: 0,
+    bump: null,
   };
 }
 
@@ -152,30 +161,32 @@ function stepGlide(
 
 /**
  * One moth physics tick: thrust/drag/cap → star gravity → solid stars.
- * Shared by the live sim and the coasting-path prediction. Returns true if
- * the moth touched a star.
+ * Shared by the live sim and the coasting-path prediction. Returns the
+ * hardest star it hit this tick (its index and the speed it hit at, along the
+ * normal), or null.
  */
 export function stepMoth(
   moth: Vec, vel: Vec, ix: number, iy: number,
   stars: SimStar[], knotted: ReadonlySet<number>, t: FlightTuning, dt: number,
   cap = t.maxSpeed, accelMul = 1,
-): boolean {
+): Bump | null {
   stepGlide(moth, vel, ix, iy, t.accel * accelMul, t, cap, dt);
   if (t.gravityOn) {
     applyStarGravity(vel, moth, stars, (i) => knotted.has(i), dt, massesOf(stars), t.gravity);
   }
 
-  let hit = false;
-  for (const st of stars) {
+  let hit: Bump | null = null;
+  for (let i = 0; i < stars.length; i++) {
+    const st = stars[i];
     const dx = moth.x - st.x, dy = moth.y - st.y;
     const d = Math.hypot(dx, dy);
     const min = st.r + MOTH_RADIUS;
     if (d >= min || d < 1e-6) continue;
-    hit = true;
     const nx = dx / d, ny = dy / d;
     moth.x = st.x + nx * min;
     moth.y = st.y + ny * min;
     const vn = vel.x * nx + vel.y * ny;
+    if (!hit || -vn > hit.speed) hit = { star: i, speed: Math.max(0, -vn) };
     if (vn < 0) {
       vel.x -= (1 + BOUNCE) * vn * nx;
       vel.y -= (1 + BOUNCE) * vn * ny;
@@ -215,7 +226,7 @@ export function stepFlight(
   const kick = time < f.kickUntil ? t.knotKickCap : 0;
   f.speedCapNow = Math.max((f.boosting ? t.boostMaxSpeed : t.maxSpeed) + kick, f.speedCapNow - t.boostFalloff * dt);
 
-  stepMoth(f.moth, f.vel, input.ix, input.iy, stars, knotted, t, dt, f.speedCapNow, f.boosting ? t.boostAccel : 1);
+  f.bump = stepMoth(f.moth, f.vel, input.ix, input.iy, stars, knotted, t, dt, f.speedCapNow, f.boosting ? t.boostAccel : 1);
 }
 
 /**

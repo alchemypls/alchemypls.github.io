@@ -234,6 +234,9 @@ export function stepCori(
         }
         break;
       }
+      case "slam":
+        events.push({ type: "slam", star: starRef(sky, n.star), speed: n.speed });
+        break;
       case "miss":
         events.push({ type: "missed", star: starRef(sky, n.star) });
         break;

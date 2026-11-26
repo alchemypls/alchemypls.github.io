@@ -249,7 +249,9 @@ function SilkSandboxView() {
     for (const n of w.out) {
       s.log.unshift(typeof n === "string"
         ? (n.startsWith("SLINGSHOT") ? `${w.time.toFixed(2).padStart(6)}  ${n}` : `        ${n}`)
-        : `${w.time.toFixed(2).padStart(6)}  ${describe(n, w.stars)}`);
+        : n.type === "slam"
+          ? `${w.time.toFixed(2).padStart(6)}  SLAM star ${n.star} at ${n.speed.toFixed(1)}`
+          : `${w.time.toFixed(2).padStart(6)}  ${describe(n, w.stars)}`);
     }
     w.out = [];
     if (s.log.length > 14) s.log.length = 14;

@@ -108,6 +108,10 @@ const LINES: Partial<Record<CoriEventType, Variant[]>> = {
   all_complete: [
     () => "That's every constellation in the autumn sky. Survey complete — it's been a pleasure, partner.",
   ],
+  // The moth slamming into a star: she laughs (owner, 2026-11-26: no HP to
+  // lose, so it's a joke). Waiting on the owner's lines: drafts are in the
+  // sheet (Cori · Game, "Slam"); until one's marked Done she says nothing.
+  slam: [],
   slingshot: [
     () => "Wheee— ahem. Slingshot logged.",
     () => "Nice throw.",
@@ -127,15 +131,15 @@ const LINES: Partial<Record<CoriEventType, Variant[]>> = {
 
 /** Minimum seconds between two lines for the same event type (0 = always). */
 const COOLDOWN: Partial<Record<CoriEventType, number>> = {
-  near_star: 40, latched: 12, missed: 15, dropped: 20, knot: 6, slingshot: 25, chatter: 60, idle: 25,
+  near_star: 40, latched: 12, missed: 15, dropped: 20, knot: 6, slingshot: 25, chatter: 60, idle: 25, slam: 10,
 };
 /** Chance a routine event gets a line at all, once its tutorial line is done. */
 const CHANCE: Partial<Record<CoriEventType, number>> = {
-  near_star: 0.35, latched: 0.6, missed: 0.6, dropped: 0.5, knot: 0.55, slingshot: 0.5,
+  near_star: 0.35, latched: 0.6, missed: 0.6, dropped: 0.5, knot: 0.55, slingshot: 0.5, slam: 0.8,
 };
 const PRIORITY: Record<CoriEventType, number> = {
   chain_fired: 4, session_start: 3, inspect: 3, near_star: 1, latched: 2, missed: 2, dropped: 1, knot: 1,
-  constellation_complete: 3, all_complete: 3, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0,
+  constellation_complete: 3, all_complete: 3, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0, slam: 2,
 };
 
 function fill(text: string, c: CoriContext, e: CoriEvent): string {
@@ -217,7 +221,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
     const [v, i] = pick(vs, (_, k) => k === lastVariant.get(e.type) || c.recent.includes(`${e.type}:${k}`));
     lastVariant.set(e.type, i);
     return line(`${e.type}:${i}`, fill(v(e, c), c, e), PRIORITY[e.type],
-      { mood: e.type === "constellation_complete" || e.type === "all_complete" ? "happy" : "neutral" });
+      { mood: e.type === "constellation_complete" || e.type === "all_complete" || e.type === "slam" ? "happy" : "neutral" });
   }
 
   const provider = {

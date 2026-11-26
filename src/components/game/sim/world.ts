@@ -43,8 +43,18 @@ export interface ConstellationLine {
   group?: string;
 }
 
-/** Something that happened, for the log: a silk event or a note. */
-export type WorldNote = SilkEvent | string;
+/** The moth slammed into a star (at `speed` or more into it, see `SLAM_SPEED`). */
+export interface SlamNote {
+  type: "slam";
+  star: number;
+  speed: number;
+}
+
+/** Hitting a star at least this fast (units/s, into it) is a slam, not a graze. */
+export const SLAM_SPEED = 6;
+
+/** Something that happened, for the log: a silk event, a slam, or a note. */
+export type WorldNote = SilkEvent | SlamNote | string;
 
 export interface World {
   /** Sim time (s). */
@@ -125,6 +135,7 @@ function drainSilk(w: World, t: SimTuning) {
 export function stepWorld(w: World, input: WorldInput, t: SimTuning, dt: number, bounds?: Bounds) {
   const f = w.flight;
   stepFlight(f, input, w.stars, knottedStars(w), t, dt, w.time);
+  if (f.bump && f.bump.speed >= SLAM_SPEED) w.out.push({ type: "slam", star: f.bump.star, speed: f.bump.speed });
 
   if (bounds) {
     const hw = bounds.hw - MOTH_RADIUS, hh = bounds.hh - MOTH_RADIUS;

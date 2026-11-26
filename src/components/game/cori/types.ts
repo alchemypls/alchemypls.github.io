@@ -70,6 +70,8 @@ export type CoriEvent =
   | { type: "all_complete" }
   /** Flung off a finished star. */
   | { type: "slingshot" }
+  /** The moth slammed into a star (no damage in this game: she laughs). `speed` = how hard, into it. */
+  | { type: "slam"; star?: StarRef; speed: number }
   /** No input for a while. */
   | { type: "idle"; seconds: number }
   /** The player asked (C key). */
