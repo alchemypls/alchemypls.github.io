@@ -47,7 +47,7 @@ import {
 import { CAMERA_FOLLOW, FxState, createFx, resetFxAt, stepCameraLead, stepFx } from "../render/fx";
 import {
   View, createArtLayer, drawFlames, drawGuides, drawLiveFireworks, drawMoth, drawNodes, drawSilk,
-  drawSlingshot, drawStreaks, drawStrings, drawSwarm, drawTieProgress, renderWarp, updateArt,
+  drawSlingshot, drawStreaks, drawStrings, drawSwarm, toScreen, drawTieProgress, renderWarp, updateArt,
 } from "../render/skyRender";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
 import { gameDpr } from "../render/pixelRatio";
@@ -55,6 +55,8 @@ import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
 import { CoriWatch, askCori, createCoriWatch, stepCori } from "../cori/watch";
 import { buildSights } from "../cori/sights";
+import { drawScan } from "../fx/scanPing";
+import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -147,6 +149,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   const readyFrames = useRef(0);
   /** Nebulae, galaxies and clusters C.O-R.I can point out. */
   const sights = useMemo(() => buildSights(dsos), [dsos]);
+  const sightIds = useMemo(() => new Set(sights.map((s) => s.id)), [sights]);
 
   const game = useRef({
     world: createWorld(TUNING) as World,
@@ -426,6 +429,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const active = w.silk.phase === "anchored" || w.silk.phase === "firing" ? w.silk.group : null;
     if (store.activeConstellation !== active) store.setActiveConstellation(active);
 
+    // Sights not yet in the survey log are drawn dim in play (Index step 2)
+    const logged = useSurveyLog.getState().sights;
+    stepSightLevels((id) => (playing && sightIds.has(id) && !logged[id] ? SIGHT_DIM : 1), delta);
+
     // ── Camera ────────────────────────────────────────────────────────────
     const ease = (rate: number) => 1 - Math.exp(-Math.min(0.1, delta) * rate);
     // Chain triggered: frame the whole constellation until its strings have shown
@@ -493,6 +500,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (!g.warp && g.art.canvas) ctx.drawImage(g.art.canvas, 0, 0, v.w, v.h);
     }
     if (playing) drawGuides(ctx, scene);
+    // The scanner: pings off the nearest unlogged thing, Cori's scan beam, the logged flash
+    if (playing && g.cori) {
+      const ts = toScreen(v), b = w.silk.butterfly;
+      drawScan(ctx, g.cori.scan, ts.X, ts.Y, ts.R, { x: ts.X(b.x), y: ts.Y(b.y) }, g.cori.time, prefersReducedMotion());
+    }
     // The star nodes are the game's overlay: in play (and always without WebGL, where they're the stars)
     if (playing || !scene.flames) drawNodes(ctx, scene);
     drawStrings(ctx, scene);

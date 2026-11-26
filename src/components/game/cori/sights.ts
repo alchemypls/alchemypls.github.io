@@ -4,7 +4,7 @@
  * a few true facts each. Distances are rounded, current best estimates.
  */
 
-import { NEBULAE } from "../universe/space/NebulaField";
+import { NEBULAE, bakeExtent } from "../universe/space/NebulaField";
 import { DSOData } from "../universe/space/DSOLayer";
 import { DEFAULT_SKY, projectSky } from "../sim/sky";
 import { Sight } from "./types";
@@ -113,17 +113,22 @@ export const SIGHT_FACTS: Record<string, string[]> = {
 /** Every sight in the field, at its sim position. */
 export function buildSights(dsos: DSOData[]): Sight[] {
   const u = DEFAULT_SKY.unitsPerDegree;
-  const out: Sight[] = NEBULAE.map((n) => ({
-    id: n.name,
-    name: n.name,
-    at: (({ x, y }) => ({ x, y }))(projectSky(n.ra / 15, n.dec, u)),
-  }));
+  const out: Sight[] = NEBULAE.map((n) => {
+    // The baked box is padded well past the glow; its body is about half the short side
+    const { ex, ey } = bakeExtent(n);
+    return {
+      id: n.name,
+      name: n.name,
+      at: (({ x, y }) => ({ x, y }))(projectSky(n.ra / 15, n.dec, u)),
+      r: 0.5 * Math.min(ex, ey) * u,
+    };
+  });
   for (const d of dsos) {
     if (d.messier == null) continue;
     const id = `M${d.messier}`;
     if (!SIGHT_FACTS[id]) continue;
     const p = projectSky(d.ra, d.dec, u);
-    out.push({ id, name: d.common[0] ?? id, at: { x: p.x, y: p.y } });
+    out.push({ id, name: d.common[0] ?? id, at: { x: p.x, y: p.y }, r: (((d.maj_ax ?? 5) / 2) / 60) * u });
   }
   return out.filter((s) => SIGHT_FACTS[s.id]);
 }

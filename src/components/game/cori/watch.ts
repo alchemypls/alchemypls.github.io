@@ -26,14 +26,49 @@ import { CoriContext, CoriEvent, CoriProvider, Heading, Sight, StarRef, Vec2 } f
 const IDLE_AFTER = 18;
 /** Free flight with C.O-R.I quiet this long (s) → small talk. */
 const CHATTER_AFTER = 50;
-/** A sight counts as "in view" within this fraction of the screen's half-height of the centre. */
-const SIGHT_RADIUS = 0.75;
 /** Longest wait for a constellation's fireworks before calling it charted anyway (s). */
 const CHART_MAX = 30;
 /** How often to look for sights (s). */
 const SIGHT_EVERY = 0.5;
-/** Only point out a sight after C.O-R.I has been quiet this long (s) — one at a time, never over guidance. */
+/** A logged sight's next fact (a revisit) waits until C.O-R.I has been quiet this long (s). */
 const SIGHT_QUIET = 2.5;
+
+// ─── Scanning (Index step 2) ─────────────────────────────────────────────────
+/** How long C.O-R.I takes to scan something in range (s). */
+export const SCAN_TIME = 1.5;
+/** Pings start this far (sim units) past a target's scan range. */
+export const PING_RANGE = 30;
+/** Scan range: within this of a star's surface; within the sight's body (at least SIGHT_REACH_MIN, at most SIGHT_REACH_MAX). */
+const STAR_REACH = 3;
+const SIGHT_REACH_MIN = 5;
+const SIGHT_REACH_MAX = 18;
+
+/**
+ * Something not yet in the survey log that C.O-R.I can scan: a sight (its
+ * nebula or galaxy shows dim until then) or a star of a charted
+ * constellation she hasn't read out yet.
+ */
+export interface ScanTarget {
+  kind: "sight" | "star";
+  /** Sight id or star index. */
+  key: string;
+  name: string;
+  at: Vec2;
+  /** Scan range from `at` (sim units). */
+  reach: number;
+}
+
+/** What the scanner's doing (drawn by `drawScan`). */
+export interface ScanState {
+  /** Nearest unlogged target within ping range, or null. */
+  target: ScanTarget | null;
+  /** 0 = out of range or outside scan reach; 1 = right at the edge of scan reach (for the ping's pace). */
+  near: number;
+  /** Scan progress 0–1 (only while in range in free flight). */
+  progress: number;
+  /** Last thing logged, and when (Cori's clock), for the flash. */
+  logged: { at: Vec2; reach: number; time: number } | null;
+}
 
 export interface CoriWatch {
   director: Director;
@@ -58,6 +93,7 @@ export interface CoriWatch {
   info: StarInfoTable | null;
   /** Stars inspected this session. */
   inspected: Set<string>;
+  scan: ScanState;
 }
 
 export function createCoriWatch(provider?: CoriProvider): CoriWatch {
@@ -78,6 +114,7 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
     charting: new Map(),
     info: null,
     inspected: new Set(),
+    scan: { target: null, near: 0, progress: 0, logged: null },
   };
   loadStarInfo().then((t) => { c.info = t; }).catch((err) => console.warn("C.O-R.I: no star info", err));
   // The star log carries over from earlier visits
@@ -179,6 +216,75 @@ function context(c: CoriWatch, w: World, sky: Sky): CoriContext {
   };
 }
 
+/** Scan range of a sight: its body, within limits. */
+const sightReach = (s: Sight) => Math.min(SIGHT_REACH_MAX, Math.max(SIGHT_REACH_MIN, s.r));
+
+/**
+ * Read out star `i` (a finished star with star info) if she hasn't this
+ * session: logs it and queues the readout. False if there's nothing to read.
+ */
+function inspect(c: CoriWatch, sky: Sky, i: number, events: CoriEvent[]): boolean {
+  const star = starRef(sky, i);
+  const info = star && c.info?.[String(star.gameId)];
+  if (!star || !info) return false;
+  const key = String(star.gameId);
+  if (c.inspected.has(key)) return false;
+  c.inspected.add(key);
+  const first = !c.memory.stars.map(String).includes(key);
+  if (first) { c.memory.stars.push(star.gameId); saveMemory(c.memory); }
+  useSurveyStore.getState().addInspectedStars([star.gameId]);
+  useSurveyLog.getState().scanStar(star.gameId);
+  events.push({ type: "inspect", star, info, first });
+  return true;
+}
+
+/**
+ * The scanner (Index step 2): find the nearest unlogged sight, or star of a
+ * charted constellation, within ping range; in its scan range, in free flight,
+ * fill the scan over SCAN_TIME (it drains if you leave), then log it and let
+ * C.O-R.I say her piece.
+ */
+function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number, events: CoriEvent[]) {
+  const log = useSurveyLog.getState();
+  const m = w.flight.moth;
+  let best: ScanTarget | null = null, bestGap = PING_RANGE;
+  const consider = (t: ScanTarget) => {
+    const gap = Math.hypot(t.at.x - m.x, t.at.y - m.y) - t.reach;
+    if (gap < bestGap) { bestGap = gap; best = t; }
+  };
+  for (const s of sights) {
+    if (!log.sights[s.id]) consider({ kind: "sight", key: s.id, name: s.name, at: s.at, reach: sightReach(s) });
+  }
+  if (c.info) {
+    for (const i of w.silk.finished) {
+      const st = sky.stars[i];
+      if (!st || log.stars[String(st.gameId)] || !c.info[String(st.gameId)]) continue;
+      consider({ kind: "star", key: String(i), name: st.name ?? String(st.gameId), at: { x: st.x, y: st.y }, reach: st.r + STAR_REACH });
+    }
+  }
+  const sc = c.scan;
+  const target = best as ScanTarget | null;
+  if (target?.key !== sc.target?.key) sc.progress = 0;
+  sc.target = target;
+  sc.near = target ? Math.max(0, Math.min(1, 1 - bestGap / PING_RANGE)) : 0;
+  const inRange = !!target && bestGap <= 0 && w.silk.phase === "follow";
+  sc.progress = inRange ? sc.progress + dt / SCAN_TIME : Math.max(0, sc.progress - dt / SCAN_TIME * 2);
+  if (!target || sc.progress < 1) return;
+
+  // Scanned: into the log, and her line
+  sc.progress = 0;
+  sc.logged = { at: target.at, reach: target.reach, time: c.time };
+  if (target.kind === "star") {
+    if (!inspect(c, sky, Number(target.key), events)) useSurveyLog.getState().scanStar(sky.stars[Number(target.key)].gameId);
+  } else {
+    const s = sights.find((x) => x.id === target.key)!;
+    c.seen.add(s.id);
+    const visits = c.memory.sights[s.id] ?? 0;
+    events.push({ type: "sight", sight: s, visits });
+    log.seeSight(s.id, visits + 1);
+  }
+}
+
 // ─── Each frame ──────────────────────────────────────────────────────────────
 
 /**
@@ -224,18 +330,7 @@ export function stepCori(
         if (!star) break;
         const finished = w.silk.finished.includes(n.star);
         // Back on a tied star: inspect it (once a session — after that it's just a slingshot)
-        const info = finished ? c.info?.[String(star.gameId)] : undefined;
-        const key = String(star.gameId);
-        if (info && !c.inspected.has(key)) {
-          c.inspected.add(key);
-          const first = !c.memory.stars.map(String).includes(key);
-          if (first) { c.memory.stars.push(star.gameId); saveMemory(c.memory); }
-          useSurveyStore.getState().addInspectedStars([star.gameId]);
-          useSurveyLog.getState().scanStar(star.gameId);
-          events.push({ type: "inspect", star, info, first });
-        } else {
-          events.push({ type: "latched", star, finished });
-        }
+        if (!(finished && inspect(c, sky, n.star, events))) events.push({ type: "latched", star, finished });
         break;
       }
       case "slam":
@@ -303,21 +398,22 @@ export function stepCori(
     events.push({ type: "ask" });
   }
 
-  // Sights near the middle of the screen
+  // Scanning: the nearest unlogged thing pings; in range, in free flight, she scans it
+  stepScan(c, w, sky, opts.sights, dt, events);
+
+  // A logged sight's next fact, once a session, when you're at it again
   c.sightClock += dt;
-  // (Not while the camera is pulled back for a finished constellation — everything's "in view" then)
-  const zoomedOut = view.h / 2 / view.scale > 40;
-  if (c.sightClock >= SIGHT_EVERY && !zoomedOut && quietFor(c.director, c.time) >= SIGHT_QUIET && !c.director.queue.length) {
+  if (c.sightClock >= SIGHT_EVERY && quietFor(c.director, c.time) >= SIGHT_QUIET && !c.director.queue.length) {
     c.sightClock = 0;
-    const r = (view.h / 2 / view.scale) * SIGHT_RADIUS;
+    const logged = useSurveyLog.getState().sights;
     for (const s of opts.sights) {
-      if (c.seen.has(s.id)) continue;
-      if (Math.hypot(s.at.x - view.cx, s.at.y - view.cy) < r) {
+      if (c.seen.has(s.id) || !logged[s.id]) continue;
+      if (Math.hypot(s.at.x - w.flight.moth.x, s.at.y - w.flight.moth.y) <= sightReach(s)) {
         c.seen.add(s.id);
         const visits = c.memory.sights[s.id] ?? 0;
         events.push({ type: "sight", sight: s, visits });
         useSurveyLog.getState().seeSight(s.id, visits + 1);
-        break; // one at a time
+        break;
       }
     }
   }

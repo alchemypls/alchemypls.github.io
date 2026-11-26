@@ -5,6 +5,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { projectSky, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2_QUINTIC, ROT2 } from "../../render/glsl";
+import { sightLevel } from "./sightLevels";
 
 /**
  * The real nebulae of the autumn field, at their true places and sizes, drawn
@@ -399,6 +400,7 @@ uniform sampler2D uTex;
 uniform vec2 uCentre;   // ra, dec (degrees)
 uniform vec2 uExtent;
 uniform float uIntensity;
+uniform float uLevel; // dim until logged (sightLevels)
 varying vec2 vSky;
 void main() {
   float ra = -vSky.x, dec = vSky.y;
@@ -410,7 +412,7 @@ void main() {
   vec3 emit = t.rgb * t.rgb * (uIntensity / ${BAKE_GAIN.toFixed(2)});
   float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   // Premultiplied: rgb adds light, alpha dims what's behind
-  gl_FragColor = vec4(emit + dither, t.a);
+  gl_FragColor = vec4(emit + dither, t.a) * uLevel;
 }
 `;
 
@@ -475,6 +477,7 @@ function NebulaPatch({ neb, seed, intensity }: { neb: Nebula; seed: number; inte
     uCentre: { value: new THREE.Vector2(neb.ra, neb.dec) },
     uExtent: { value: new THREE.Vector2(ex, ey) },
     uIntensity: { value: intensity },
+    uLevel: sightLevel(neb.name),
   }), [target, neb, intensity, ex, ey]);
 
   // A world quad covering the baked box: the projection stretches RA by

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
 import { projectSky, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2, ROT2 } from "../../render/glsl";
+import { sightLevel } from "./sightLevels";
 
 /**
  * The Messier objects of the autumn field (public/data/autumn_dsos.json) at
@@ -110,10 +111,11 @@ void main() {
 const SHOW_FRAG = /* glsl */ `
 uniform sampler2D uTex;
 uniform float uReveal;
+uniform float uLevel; // dim until logged (sightLevels)
 varying vec2 vUv;
 void main() {
   vec3 t = texture2D(uTex, vUv).rgb;
-  vec3 rgb = t * t * uReveal;
+  vec3 rgb = t * t * uReveal * uLevel;
   // Break up 8-bit banding in the faint outskirts (only where there's light)
   float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(rgb + dither * step(1e-4, max(max(rgb.r, rgb.g), rgb.b)), 1.0);
@@ -307,6 +309,8 @@ const FRAG_BY_TYPE: Record<string, string> = {
 
 interface DSOItem {
   key: string;
+  /** Its sight id for C.O-R.I and the Index ("M31"), or its name. */
+  sight: string;
   x: number;
   y: number;
   sx: number;
@@ -347,7 +351,7 @@ function DSOPatch({ it }: { it: DSOItem }) {
   }, [gl, target, it]);
   useEffect(() => () => target.dispose(), [target]);
 
-  const uniforms = useMemo(() => ({ uTex: { value: target.texture }, uReveal: REVEAL }), [target]);
+  const uniforms = useMemo(() => ({ uTex: { value: target.texture }, uReveal: REVEAL, uLevel: sightLevel(it.sight) }), [target, it]);
 
   return (
     <mesh position={[it.x, it.y, DSO_Z]} scale={[it.sx, it.sy, 1]} renderOrder={-62}>
@@ -374,6 +378,7 @@ export default function DSOLayer({ dsos }: { dsos: DSOData[] }) {
     const size = sizeDeg * SCALE;
     return {
       key: dso.name,
+      sight: dso.messier != null ? `M${dso.messier}` : dso.name,
       x: p.x, y: p.y,
       // The map projection stretches RA by 1/cos(dec)
       sx: size / Math.max(0.05, Math.cos((dso.dec * Math.PI) / 180)),

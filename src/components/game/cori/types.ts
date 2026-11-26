@@ -41,6 +41,8 @@ export interface Sight {
   name: string;
   /** Sim-world position. */
   at: Vec2;
+  /** Rough radius of its bright body (sim units): how close counts as "at" it. */
+  r: number;
 }
 
 /** What happened, in C.O-R.I's terms. */
