@@ -29,7 +29,7 @@ export function sectionIndex(id: SectionId): number {
 
 /** Site-wide links for the comms plate. URLs come from the owner only: an empty href shows disabled. */
 export const SITE_LINKS: { label: string; href: string; external: boolean }[] = [
-  { label: "GitHub", href: "", external: true },
-  { label: "Résumé", href: "", external: true },
+  { label: "GitHub", href: "https://github.com/alchemypls", external: true },
+  { label: "Résumé", href: "https://docs.google.com/document/d/1w44cD122zzkPox6lM3REjoSlCgtTecn6/edit", external: true },
   { label: "Contact", href: "", external: false }, // mailto:
 ];

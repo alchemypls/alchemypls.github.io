@@ -1,21 +1,22 @@
 import type { Entry, SectionConfig } from "./types";
 
-// eyebrow (the repo) and links (the PRs) wait on the owner: never guessed
+// Contributions to other people's repos (owner, 2026-11-25). Scrapy's body waits on the owner
 const CONTRIBUTIONS: Entry[] = [
   {
+    eyebrow: "civiform/civiform",
     title: "CiviForm",
     meta: "Merged PRs #10769, #12601",
     body: "Contributed to an open-source civic tech platform streamlining government assistance applications. Authored major feature improvements.",
+    links: [
+      { label: "PR #10769", href: "https://github.com/civiform/civiform/pull/10769" },
+      { label: "PR #12601", href: "https://github.com/civiform/civiform/pull/12601" },
+    ],
   },
   {
-    title: "Housing App Assistant",
-    meta: "Reduced user drop-off",
-    body: "Collaborated on an open-source team project to successfully integrate AI and streamline complex housing applications.",
-  },
-  {
-    title: "IsItWalkTime",
-    meta: "Open Source ML Repo",
-    body: "Built an abstracted backend to process image data, serve predictions, and ensure maintainability for the ML classifier.",
+    eyebrow: "scrapy/scrapy",
+    title: "Scrapy",
+    meta: "Merged PR #6904",
+    links: [{ label: "PR #6904", href: "https://github.com/scrapy/scrapy/pull/6904" }],
   },
 ];
 

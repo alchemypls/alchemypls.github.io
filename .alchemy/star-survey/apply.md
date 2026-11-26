@@ -270,3 +270,11 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - `game/fx/canvasCracks.ts`: canvas crack registry, two-pass repair on the pulse + echo; `markDrop` (strings, nodes), `dropoutWing` (rims) crack 75%; `fateString` and `traceProjectedCircle` leave the stretch out.
 - `fx/glitter.ts`: the trail draws teal code over a halo.
 - Checked: tsc, lint, build; headless in play (test hooks on a temp build, removed): nodes and Cori's plate cracked and spilled, the nodes rebuilt on the pulse, the trail is code; a stale crack from the site no longer lingers in play.
+
+## 2026-11-25 — step 9, first pass (owner's sheet)
+
+- Cori: the owner's tour lines (orb → avatar → comms → rail → entry → mission) and the About landing; Celestial Operations everywhere.
+- Content: GitHub and résumé links; Work without CiviForm (not a job), eyebrows Justice Through Code and L&L Hawaiian Barbecue; Open Source is CiviForm (two PR links) and Scrapy (PR link, body pending); Projects link their repos.
+- Avatar rim 80%; orb tap 350 ms.
+- Pending on the owner: Contact, four landing lines, the game lines' voice, the new entries (drafts in the sheet), the callsign.
+- Checked: tsc, lint, build.

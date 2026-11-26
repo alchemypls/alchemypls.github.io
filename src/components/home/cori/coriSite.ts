@@ -13,7 +13,7 @@ import type { SectionId } from "@/components/home/sections";
 
 /** The welcome, as decided (Opening). */
 export const WELCOME =
-  "Welcome. I'm C.O-R.I, Cosmic Operations – Research and Information, steward of this sector. Let me show you the lay of the stars.";
+  "Welcome. I'm C.O-R.I, Celestial Operations – Research and Information, steward of this sector. Let me show you the lay of the stars.";
 
 export interface TourStop {
   id: string;
@@ -27,20 +27,44 @@ export interface TourStop {
 const ENTRY = "#content [role=tab][aria-selected=true], #content [aria-expanded=true]";
 const COMMS = "[data-cori-spot=résumé], [data-cori-spot=links]";
 
-/** The tour (Opening): welcome → orb → comms → rail → one entry → Play (the mission). */
+/** The tour (Opening; lines: the owner's, 2026-11-25): welcome → orb → avatar → comms → rail → one entry → Play (the mission). */
 export const TOUR: TourStop[] = [
   { id: "welcome", target: "[data-cori-spot=orb]", line: WELCOME },
-  { id: "orb", target: "[data-cori-spot=orb]", line: "" },
-  { id: "comms", target: COMMS, line: "" },
+  // The orb stop is two beats (the orb, then her avatar): one plate each
+  {
+    id: "orb",
+    target: "[data-cori-spot=orb]",
+    line: "Here we have your O.R.B (Orbital Reconnaissance Bureau). It's your all in one comms device, HUD, scanner, and even celestial recon simulation. It's also my link to you!",
+  },
+  {
+    id: "avatar",
+    target: "[data-cori-spot=orb]",
+    line: "I can display my ORB interface with you! How do you like my Avatar!? Ah, the fleeting beauty of life, and is there nothing short yet so vibrant with color than earth's Butterflies!",
+  },
+  {
+    id: "comms",
+    target: COMMS,
+    line: "Here we have the creator of this little device, I believe he is human, the data banks show rather little, but I did find some more of the important data links!",
+  },
   // The rail: on its current dot (on the line, not over the label)
-  { id: "rail", target: "[data-cori-spot=rail]", line: "" },
-  { id: "entry", section: "work", target: ENTRY, line: "" },
-  { id: "mission", section: "play", target: "[data-cori-spot=launch]", line: "" },
+  { id: "rail", target: "[data-cori-spot=rail]", line: "Ooo ooo, here we have our navigation rail, so if you are ever lost, look up(here). :D" },
+  {
+    id: "entry",
+    section: "work",
+    target: ENTRY,
+    line: "Ic, Ic.... I don't understand what any of this means but it seems the ORB's creator has had a few other projects and work build....I think they do.... things...",
+  },
+  {
+    id: "mission",
+    section: "play",
+    target: "[data-cori-spot=launch]",
+    line: "So I know I kinda just woke you up, and then bombarded you with text about some dude guy a few million light years away... but I kinda need help with something.... press the button? pls.... :*(",
+  },
 ];
 
 /** Landing spots per section: what matters there (lines from the owner). */
 export const SPOTS: Record<SectionId, { target: string; line: string; weight: number }[]> = {
-  about: [{ target: COMMS, line: "", weight: 1 }],
+  about: [{ target: COMMS, line: "Oh, look at these buttons, they look so important... so... pressable....", weight: 1 }],
   work: [{ target: ENTRY, line: "", weight: 1 }],
   skills: [{ target: "#content h1", line: "", weight: 1 }],
   projects: [{ target: ENTRY, line: "", weight: 1 }],

@@ -19,7 +19,7 @@ import { useCoriSite } from "@/components/home/cori/coriSite";
  * game, bottom-right on the page edge, 136 / 168 / 200 px.
  *
  * Where a pointer goes down picks the zone: inside 70% of the radius is the
- * stick (a tap = button 1: up within 250 ms and under 6 px; anything else
+ * stick (a tap = button 1: up within 350 ms and under 6 px; anything else
  * steers); the ring within ±50° of 12 o'clock is button 2; the rest of the
  * ring does nothing. The side button (?) left of the ring is Cori.
  *
@@ -29,7 +29,7 @@ import { useCoriSite } from "@/components/home/cori/coriSite";
  * ties the silk, again lets go · button 2 recalls · ? asks C.O-R.I.
  */
 
-const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 250, TAP_PX = 6;
+const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 350, TAP_PX = 6;
 type Zone = "stick" | "b2";
 type Lit = "b1" | "b2" | "side" | null;
 

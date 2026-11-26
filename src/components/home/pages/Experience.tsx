@@ -1,20 +1,16 @@
 import type { Entry, SectionConfig } from "./types";
 
-// eyebrow (the company) and links wait on the owner: never guessed
+// Eyebrows and links from the owner (2026-11-25); CiviForm moved to Open Source (contributions, not a job)
 const JOBS: Entry[] = [
   {
+    eyebrow: "Justice Through Code",
     title: "Teaching Team Assistant",
     meta: "Aug 2025 — Dec 2025",
     body: "Provided technical guidance, code reviews, and mentorship for a cohort of adult learners transitioning into software development and AI at Columbia Business School.",
     tags: ["Python", "APIs", "Databases", "Testing"],
   },
   {
-    title: "Software Engineer",
-    meta: "Jan 2026 — Present",
-    body: "Contributed to CiviForm, an open-source civic tech platform streamlining government assistance applications. Authored and merged major feature improvements.",
-    tags: ["CI/CD", "TypeScript", "React"],
-  },
-  {
+    eyebrow: "L&L Hawaiian Barbecue",
     title: "Lead Expediter & Pit Master",
     meta: "June 2021 — Present",
     body: "Led high-pressure kitchen operations at L&L Hawaiian Barbecue, optimizing workflows and quality control for over 200 orders daily.",

@@ -138,7 +138,7 @@ export function projectWing(ctx: CanvasRenderingContext2D, pts: ArrayLike<ArrayL
     }
     gapPts = gap;
   } else trace(p.still ? 0 : p.amp);
-  ctx.strokeStyle = lit ? `rgba(${SIGNAL},1)` : `rgba(${SIGNAL},0.9)`;
+  ctx.strokeStyle = lit ? `rgba(${SIGNAL},1)` : `rgba(${SIGNAL},0.8)`;
   ctx.lineWidth = lit ? 1.5 : 1;
   if (lit) {
     ctx.shadowColor = `rgba(${SIGNAL},0.8)`;
