@@ -7,6 +7,7 @@ import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 import { Projection } from "@/components/shared/ui/effects/Projection";
 import { setOrbCenter } from "@/components/shared/lib/projection";
 import { useSurveyStore } from "@/store/surveyStore";
+import { hasNewEntries, useSurveyLog } from "@/store/surveyLog";
 import { getSectionContent } from "@/components/home/pages";
 import { SECTIONS, sectionById, type SectionId } from "@/components/home/sections";
 import { entryIndex, goToSection, useSectionStore } from "@/components/home/sectionNav";
@@ -73,6 +74,7 @@ function Spin({ dur, reverse = false }: { dur: number; reverse?: boolean }) {
 
 export default function OrbStick() {
   const playing = useSurveyStore((s) => s.isGameActive);
+  const hasNew = useSurveyLog((s) => hasNewEntries(s)) && playing;
   const section = useSectionStore((s) => s.section);
   const calm = useReducedMotion();
   // The Opening: the transmitter, big in the middle, until it docks (calm: it waits in its corner)
@@ -489,7 +491,7 @@ export default function OrbStick() {
         type="button"
         data-orb-button=""
         data-cori-button=""
-        aria-label="Cori (hold for her menu)"
+        aria-label={hasNew ? "Cori (hold for her menu), new in the Index" : "Cori (hold for her menu)"}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onPointerDown={onSideDown}
@@ -518,6 +520,13 @@ export default function OrbStick() {
         <Projection />
         <PressBurst />
       </button>
+      {/* New in the Index (game): a dot on the ?'s corner, until the Index is opened */}
+      {hasNew && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[calc(50%-26px)] right-[calc(100%+48px)] size-2 rounded-full bg-signal shadow-[0_0_6px_var(--color-signal)]"
+        />
+      )}
       {/* Her menu, centred on the ? */}
       <div className="pointer-events-none absolute top-1/2 right-[calc(100%+30px)] size-0 [&_[role=menuitem]]:pointer-events-auto">
         <AnimatePresence>

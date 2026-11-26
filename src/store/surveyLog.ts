@@ -11,6 +11,8 @@ import { loadJson, saveJson } from "@/components/game/io";
  * (seeded from Cori's memory, which kept stars and sights but not when).
  * `unread` holds the keys of entries not yet opened in the Index (for the
  * orb's unread dot, step 4): "c:<group>", "s:<gameId>", "o:<sightId>".
+ * `noticed` holds the unread keys that were there when the Index was last
+ * opened: the dot on Cori's ? shows only for unread entries newer than that.
  */
 
 const LOG_KEY = "star-survey-log";
@@ -40,6 +42,7 @@ export interface SurveyLog {
   stars: Record<string, FoundEntry>;
   sights: Record<string, SightEntry>;
   unread: string[];
+  noticed: string[];
 }
 
 interface SurveyLogState extends SurveyLog {
@@ -50,6 +53,8 @@ interface SurveyLogState extends SurveyLog {
   seeSight: (id: string, visits: number) => void;
   /** Opened in the Index: no longer unread. */
   markRead: (key: string) => void;
+  /** The Index was opened: everything unread now has been noticed (the dot clears). */
+  notice: () => void;
   /** Carry over what Cori already remembered (stars scanned, sights visited) without dates. */
   seed: (stars: (string | number)[], sights: Record<string, number>) => void;
   reset: () => void;
@@ -57,7 +62,7 @@ interface SurveyLogState extends SurveyLog {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const empty = (): SurveyLog => ({ version: VERSION, constellations: {}, stars: {}, sights: {}, unread: [] });
+const empty = (): SurveyLog => ({ version: VERSION, constellations: {}, stars: {}, sights: {}, unread: [], noticed: [] });
 
 function load(): SurveyLog {
   const raw = loadJson(LOG_KEY) as Partial<SurveyLog> | null;
@@ -68,12 +73,16 @@ function load(): SurveyLog {
     stars: raw.stars ?? {},
     sights: raw.sights ?? {},
     unread: raw.unread ?? [],
+    noticed: raw.noticed ?? [],
   };
 }
 
 const pick = (s: SurveyLog): SurveyLog => ({
-  version: VERSION, constellations: s.constellations, stars: s.stars, sights: s.sights, unread: s.unread,
+  version: VERSION, constellations: s.constellations, stars: s.stars, sights: s.sights, unread: s.unread, noticed: s.noticed,
 });
+
+/** Is there anything unread the player hasn't seen the Index since? (the dot on Cori's ?) */
+export const hasNewEntries = (s: SurveyLog) => s.unread.some((k) => !s.noticed.includes(k));
 
 /** Minimum gap (world units) between kept figure points; arcs round stars come in very fine. */
 const FIGURE_STEP = 0.5;
@@ -132,7 +141,12 @@ export const useSurveyLog = create<SurveyLogState>((set, get) => {
 
     markRead: (key) => {
       if (!get().unread.includes(key)) return;
-      commit({ unread: get().unread.filter((k) => k !== key) });
+      commit({ unread: get().unread.filter((k) => k !== key), noticed: get().noticed.filter((k) => k !== key) });
+    },
+
+    notice: () => {
+      if (!hasNewEntries(get())) return;
+      commit({ noticed: [...get().unread] });
     },
 
     seed: (stars, sights) => {

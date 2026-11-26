@@ -323,3 +323,6 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - In the sky: unlogged sights draw at 30%. The nearest unlogged thing pings with projection rings that quicken as you close in. In range, Cori scans it with a beam and an arc, which logs it.
 - One piece of UI copy needs the owner's wording: the empty tab says "Nothing logged yet."
 - Checked in headless Chrome at 1440 and 390: tabs, the detail, the accordion, mark-read, Esc, and arrow keys kept from the game. tsc, lint and build pass.
+- Step 4: Nearby (Cori's menu, game): for 6 s she rings every star and sight within about 1.5 screens. Logged ones get a solid faint ring, new ones a bright dashed ring. Off-screen ones get an arrow on the screen edge (filled = new).
+- Step 4: a "LOGGED · <name>" stamp rises off the moth in mono teal when something enters the log.
+- Step 4: a signal dot sits on the ?'s top-left corner (in play) while there are entries newer than the last time the Index was opened. The ?'s label says so too.

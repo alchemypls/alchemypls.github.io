@@ -68,6 +68,16 @@ export interface ScanState {
   progress: number;
   /** Last thing logged, and when (Cori's clock), for the flash. */
   logged: { at: Vec2; reach: number; time: number } | null;
+  /** "LOGGED · Mirach" stamps rising off the moth (Cori's clock when logged). */
+  stamps: { text: string; time: number }[];
+}
+
+/** How long a LOGGED stamp shows (s). */
+export const STAMP_TIME = 1.8;
+
+function stamp(c: CoriWatch, name: string) {
+  c.scan.stamps = c.scan.stamps.filter((s) => c.time - s.time < STAMP_TIME);
+  c.scan.stamps.push({ text: `LOGGED · ${name}`, time: c.time });
 }
 
 export interface CoriWatch {
@@ -114,7 +124,7 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
     charting: new Map(),
     info: null,
     inspected: new Set(),
-    scan: { target: null, near: 0, progress: 0, logged: null },
+    scan: { target: null, near: 0, progress: 0, logged: null, stamps: [] },
   };
   loadStarInfo().then((t) => { c.info = t; }).catch((err) => console.warn("C.O-R.I: no star info", err));
   // The star log carries over from earlier visits
@@ -233,6 +243,7 @@ function inspect(c: CoriWatch, sky: Sky, i: number, events: CoriEvent[]): boolea
   const first = !c.memory.stars.map(String).includes(key);
   if (first) { c.memory.stars.push(star.gameId); saveMemory(c.memory); }
   useSurveyStore.getState().addInspectedStars([star.gameId]);
+  if (!useSurveyLog.getState().stars[key]) stamp(c, star.name ?? info.designation ?? key);
   useSurveyLog.getState().scanStar(star.gameId);
   events.push({ type: "inspect", star, info, first });
   return true;
@@ -275,8 +286,13 @@ function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number,
   sc.progress = 0;
   sc.logged = { at: target.at, reach: target.reach, time: c.time };
   if (target.kind === "star") {
-    if (!inspect(c, sky, Number(target.key), events)) useSurveyLog.getState().scanStar(sky.stars[Number(target.key)].gameId);
+    // (inspect stamps it)
+    if (!inspect(c, sky, Number(target.key), events)) {
+      stamp(c, target.name);
+      useSurveyLog.getState().scanStar(sky.stars[Number(target.key)].gameId);
+    }
   } else {
+    stamp(c, target.name);
     const s = sights.find((x) => x.id === target.key)!;
     c.seen.add(s.id);
     const visits = c.memory.sights[s.id] ?? 0;
@@ -354,7 +370,10 @@ export function stepCori(
         // The chain fires now; it's "charted" once the fireworks are done (below)
         const g = n.group;
         // Into the log with your silk's figure (it's whole now, as the butterfly runs it)
-        if (g) useSurveyLog.getState().chart(g, w.silk.frozen);
+        if (g) {
+          if (!useSurveyLog.getState().constellations[g]) stamp(c, CONSTELLATION_NAMES[g] ?? g);
+          useSurveyLog.getState().chart(g, w.silk.frozen);
+        }
         if (!g || c.done.has(g)) break;
         c.done.add(g);
         c.charting.set(g, c.time);

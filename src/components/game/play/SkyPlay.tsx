@@ -33,7 +33,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
 import { useSurveyLog } from "@/store/surveyLog";
-import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { NEARBY_MS, useCoriMenu } from "@/components/shared/lib/coriMenu";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
@@ -54,9 +54,10 @@ import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
 import { gameDpr } from "../render/pixelRatio";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
-import { CoriWatch, askCori, createCoriWatch, stepCori } from "../cori/watch";
+import { CoriWatch, STAMP_TIME, askCori, createCoriWatch, stepCori } from "../cori/watch";
 import { buildSights } from "../cori/sights";
 import { drawScan } from "../fx/scanPing";
+import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
@@ -509,6 +510,18 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     if (playing && g.cori) {
       const ts = toScreen(v), b = w.silk.butterfly;
       drawScan(ctx, g.cori.scan, ts.X, ts.Y, ts.R, { x: ts.X(b.x), y: ts.Y(b.y) }, g.cori.time, prefersReducedMotion());
+      // Nearby: Cori rings what's within about a screen and a half (logged solid, new dashed)
+      const age = performance.now() - useCoriMenu.getState().nearbyAt;
+      const fade = nearbyAlpha(age, NEARBY_MS);
+      if (fade > 0) {
+        const log = useSurveyLog.getState();
+        const reach = 1.5 * Math.hypot(v.w, v.h) / 2 / v.scale;
+        const near = (x: number, y: number) => Math.hypot(x - v.cx, y - v.cy) <= reach;
+        const things: NearbyThing[] = [];
+        for (const st of sky.stars) if (near(st.x, st.y)) things.push({ x: st.x, y: st.y, r: st.r, logged: !!log.stars[String(st.gameId)] });
+        for (const o of sights) if (near(o.at.x, o.at.y)) things.push({ x: o.at.x, y: o.at.y, r: Math.min(o.r, 8), logged: !!log.sights[o.id] });
+        drawNearby(ctx, things, ts.X, ts.Y, ts.R, v.w, v.h, fade, age / 1000, prefersReducedMotion());
+      }
     }
     // The star nodes are the game's overlay: in play (and always without WebGL, where they're the stars)
     if (playing || !scene.flames) drawNodes(ctx, scene);
@@ -527,6 +540,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       drawTieProgress(top, scene, CONSTELLATION_NAMES);
     }
     drawMoth(top, scene);
+    // LOGGED stamps rising off the moth
+    if (playing && g.cori) {
+      const ts = toScreen(v);
+      drawStamps(top, g.cori.scan.stamps, ts.X(f.moth.x), ts.Y(f.moth.y), g.cori.time, STAMP_TIME, prefersReducedMotion());
+    }
 
     // A few frames in (shaders compiled, everything drawn once): show the sky
     if (readyFrames.current < 3 && ++readyFrames.current === 3) onReady?.();

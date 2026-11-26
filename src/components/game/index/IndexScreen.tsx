@@ -166,10 +166,11 @@ function IndexPanel() {
     };
   }, []);
 
-  // Focus the open tab on arrival
+  // Focus the open tab on arrival; opening the Index clears the dot on Cori's ?
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     tabRefs.current[0]?.focus({ preventScroll: true });
+    useSurveyLog.getState().notice();
   }, []);
 
   const pickTab = (i: number) => {

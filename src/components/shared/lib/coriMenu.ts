@@ -28,7 +28,13 @@ interface CoriMenuState {
   /** The survey Index (game only): open over the sky, the game keeps running. */
   indexOpen: boolean;
   setIndexOpen: (open: boolean) => void;
+  /** Nearby (game): when Cori last ringed what's around (performance.now() ms), or −∞. */
+  nearbyAt: number;
+  showNearby: () => void;
 }
+
+/** How long Nearby's rings stay up (ms). */
+export const NEARBY_MS = 6000;
 
 export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   open: false,
@@ -43,6 +49,8 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   summon: () => set((s) => ({ summons: s.summons + 1 })),
   indexOpen: false,
   setIndexOpen: (indexOpen) => set({ indexOpen }),
+  nearbyAt: -Infinity,
+  showNearby: () => set({ nearbyAt: performance.now() }),
 }));
 
 export interface CoriMenuItem {
