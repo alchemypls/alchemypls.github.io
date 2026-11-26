@@ -13,6 +13,7 @@ import { CONSTELLATION_NAMES, Sky } from "../sim/sky";
 import { finishedStars, revealTime } from "../sim/run";
 import { nearestStar } from "../silk/silkRope";
 import { View } from "../render/skyRender";
+import { HUSHED_FLOOR, useCoriMenu } from "@/components/shared/lib/coriMenu";
 import { Director, createDirector, hush, quietFor, stepDirector, tell } from "./director";
 import { CoriMemory, createScriptedCori, loadMemory, saveMemory } from "./scripted";
 import { coriAnchor, useCoriStore } from "./store";
@@ -316,7 +317,8 @@ export function stepCori(
   }
 
   const clock = () => c.time;
-  for (const e of events) tell(c.director, c.provider, e, ctxNow(), c.time, clock);
+  const floor = useCoriMenu.getState().hushed ? HUSHED_FLOOR : 0;
+  for (const e of events) tell(c.director, c.provider, e, ctxNow(), c.time, clock, floor);
   // A line that got no answer still shouldn't trigger chatter straight away
   if (events.some((e) => e.type === "chatter")) c.director.quietSince = c.time;
 

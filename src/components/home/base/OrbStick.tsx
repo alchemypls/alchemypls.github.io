@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { AnimatePresence, useReducedMotion } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 import { Projection } from "@/components/shared/ui/effects/Projection";
@@ -13,6 +13,8 @@ import { entryIndex, goToSection, useSectionStore } from "@/components/home/sect
 import { orbInput, pressOrb, type OrbPress } from "@/components/game/play/orbInput";
 import { useOpening } from "@/components/home/opening/openingStore";
 import { useCoriSite } from "@/components/home/cori/coriSite";
+import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import CoriMenu, { coriMenuItems, itemAt } from "./CoriMenu";
 
 /**
  * The orb stick (Responsive, Orb): one round controller for the site and the
@@ -21,11 +23,14 @@ import { useCoriSite } from "@/components/home/cori/coriSite";
  * Where a pointer goes down picks the zone: inside 70% of the radius is the
  * stick (a tap = button 1: up within 350 ms and under 6 px; anything else
  * steers); the ring within ±50° of 12 o'clock is button 2; the rest of the
- * ring does nothing. The side button (?) left of the ring is Cori.
+ * ring does nothing. The side button (?) left of the ring is Cori: a tap
+ * is her action for where you are, holding it (past TAP_MS) opens her menu
+ * (CoriMenu; slide toward an item and let go to pick it).
  *
  * Site: the stick points at a section notch, release goes there · button 1 =
  * next entry (a Readout scrolls down a step; on Play, LAUNCH) · button 2 =
- * previous entry (up). Game: the stick steers (past 85% = thruster) · button 1
+ * previous entry (up) · ? = Cori flies to what matters here (on the tour:
+ * NEXT). Game: the stick steers (past 85% = thruster) · button 1
  * ties the silk, again lets go · button 2 recalls · ? asks C.O-R.I.
  */
 
@@ -84,6 +89,33 @@ export default function OrbStick() {
   const [lit, setLit] = useState<Lit>(null);
   const [steering, setSteering] = useState(false);
 
+  // Cori's ? button: tap or hold (her menu)
+  const menuOpen = useCoriMenu((s) => s.open);
+  const hushed = useCoriMenu((s) => s.hushed);
+  const sideRef = useRef<HTMLButtonElement>(null);
+  const hold = useRef<{ id: number; timer: number; opened: boolean } | null>(null);
+  const keyHeld = useRef(false);
+  const [hot, setHot] = useState<number | null>(null);
+  const [byKey, setByKey] = useState(false);
+  const items = coriMenuItems(playing, hushed);
+  const openMenu = (keyboard: boolean) => {
+    setHot(null);
+    setByKey(keyboard);
+    useCoriMenu.getState().setOpen(true);
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      /* not allowed */
+    }
+  };
+  const closeMenu = useCallback((refocus: boolean) => {
+    useCoriMenu.getState().setOpen(false);
+    setHot(null);
+    if (refocus) sideRef.current?.focus({ preventScroll: true });
+  }, []);
+  // Leaving or entering the game closes it (its items change)
+  useEffect(() => useCoriMenu.getState().setOpen(false), [playing]);
+
   // The projection's source: tell it where the orb is
   useEffect(() => {
     const el = orbRef.current;
@@ -129,7 +161,8 @@ export default function OrbStick() {
     flash(p === "button1" ? "b1" : p === "button2" ? "b2" : "side");
     const tour = useCoriSite.getState();
     if (useSurveyStore.getState().isGameActive) pressOrb(p);
-    else if (p === "side") tour.start(); // Cori, the site guide: her tour again
+    else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
+    else if (p === "side") useCoriMenu.getState().summon(); // Cori to what matters here
     else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
     else if (p === "button1") stepSite(1);
     else if (p === "button2") stepSite(-1);
@@ -222,6 +255,76 @@ export default function OrbStick() {
     const go = aimedRef.current;
     aim(null);
     if (go && !useSurveyStore.getState().isGameActive) goToSection(go);
+  };
+
+  // ── Cori's ? : a tap, or a hold that opens her menu ────────────────────
+  const sideCentre = () => {
+    const r = sideRef.current!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+  const onSideDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (hold.current || e.button > 0) return;
+    e.preventDefault();
+    // Open already (let go in the middle): a press on ? closes it
+    if (menuOpen) {
+      closeMenu(false);
+      return;
+    }
+    try {
+      sideRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      /* not capturable */
+    }
+    const h = { id: e.pointerId, opened: false, timer: 0 };
+    h.timer = window.setTimeout(() => {
+      h.opened = true;
+      openMenu(false);
+    }, TAP_MS);
+    hold.current = h;
+  };
+  const onSideMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const h = hold.current;
+    if (!h || e.pointerId !== h.id || !h.opened) return;
+    const c = sideCentre();
+    setHot(itemAt(items, e.clientX - c.x, e.clientY - c.y));
+  };
+  const onSideUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const h = hold.current;
+    if (!h || e.pointerId !== h.id) return;
+    hold.current = null;
+    clearTimeout(h.timer);
+    try {
+      sideRef.current?.releasePointerCapture(e.pointerId);
+    } catch {
+      /* already released */
+    }
+    const up = e.type === "pointerup";
+    if (!h.opened) {
+      if (up) press("side");
+      return;
+    }
+    // Let go on an item: pick it; in the middle: the menu stays open
+    const c = sideCentre();
+    const i = up ? itemAt(items, e.clientX - c.x, e.clientY - c.y) : null;
+    if (i !== null) {
+      flash("side");
+      closeMenu(false);
+      items[i].run?.();
+    } else if (!up) closeMenu(false);
+    else setHot(null);
+  };
+  // Keys: Enter / Space taps; holding one, ↑, or the menu key opens the menu
+  const onSideKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const tapKey = e.key === "Enter" || e.key === " ";
+    if ((tapKey && e.repeat) || e.key === "ArrowUp" || e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      e.preventDefault();
+      if (tapKey) keyHeld.current = true;
+      if (!menuOpen) openMenu(true);
+    }
+  };
+  const onSideKeyUp = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (keyHeld.current) e.preventDefault(); // the hold opened the menu: no tap
   };
 
   const ring = "rounded-full transition-[box-shadow,color,border-color] duration-(--duration-fast) ease-(--ease-standard)";
@@ -380,13 +483,28 @@ export default function OrbStick() {
         <PressBurst />
       </button>
 
-      {/* The side: Cori (the game: ask her; the site: her tour again) */}
+      {/* The side: Cori (a tap: the game asks her, the site calls her over; hold: her menu) */}
       <button
+        ref={sideRef}
         type="button"
         data-orb-button=""
-        aria-label="Cori, help"
-
-        onClick={() => press("side")}
+        data-cori-button=""
+        aria-label="Cori (hold for her menu)"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onPointerDown={onSideDown}
+        onPointerMove={onSideMove}
+        onPointerUp={onSideUp}
+        onPointerCancel={onSideUp}
+        onKeyDown={onSideKey}
+        onKeyUp={onSideKeyUp}
+        onContextMenu={(e) => e.preventDefault()} // a long press on touch: ours, not the browser's
+        onClick={(e) => {
+          // Pointers tap through onSideUp; this is the keyboard's tap
+          if (e.detail !== 0) return;
+          if (keyHeld.current) keyHeld.current = false;
+          else press("side");
+        }}
         className={cn(
           "absolute isolate top-[calc(50%-22px)] right-[calc(100%+8px)] size-11 overflow-hidden border bg-void/35 font-mono text-small backdrop-blur-xs [--glow-color:var(--color-flame)]",
           ring,
@@ -400,6 +518,12 @@ export default function OrbStick() {
         <Projection />
         <PressBurst />
       </button>
+      {/* Her menu, centred on the ? */}
+      <div className="pointer-events-none absolute top-1/2 right-[calc(100%+30px)] size-0 [&_[role=menuitem]]:pointer-events-auto">
+        <AnimatePresence>
+          {menuOpen && <CoriMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} />}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

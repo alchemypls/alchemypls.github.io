@@ -15,12 +15,13 @@ import { Button } from "@/components/shared/ui/Button";
 import { useSurveyStore } from "@/store/surveyStore";
 import { goToSection, useSectionStore } from "@/components/home/sectionNav";
 import { useOpening } from "@/components/home/opening/openingStore";
+import { useCoriMenu } from "@/components/shared/lib/coriMenu";
 import { SPOTS, lineOrMarker, tourDone, tourStops, useCoriSite } from "./coriSite";
 
 /**
  * Cori on the site (Story, Opening, Orb & Cori): the fire butterfly, flying
  * over the page as she does in the game. She sparks out of the orb once
- * space is on, gives her welcome and the tour (once; the orb's ? replays it),
+ * space is on, gives her welcome and the tour (once; the orb's ? menu replays it),
  * then lands on what matters in each section, and between times idles:
  * a loop (40%), a rest on a frame's corner (35%), a visit to the moth (25%).
  *
@@ -167,11 +168,13 @@ export default function SiteCori() {
   };
 
   // A spot in the section showing: land, pulse, speak its line if any
-  const goSpot = () => {
+  // (hushed, she only speaks when called: a tap of the orb's ?)
+  const goSpot = (called = false) => {
     const spots = SPOTS[useSectionStore.getState().section] ?? [];
+    const talk = called || !useCoriMenu.getState().hushed;
     for (const s of spots) {
       const el = find(s.target);
-      if (el && landOn(el, () => { pulse(); speak(s.line, false); })) return true;
+      if (el && landOn(el, () => { pulse(); if (talk) speak(s.line, false); })) return true;
     }
     return false;
   };
@@ -232,6 +235,14 @@ export default function SiteCori() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, stop]);
+
+  // A tap of the orb's ? calls her to what matters here (the tour has its own NEXT)
+  const summons = useCoriMenu((s) => s.summons);
+  useEffect(() => {
+    if (!active || !summons || useCoriSite.getState().stop !== null) return;
+    goSpot(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summons]);
 
   // A section change outside the tour sends her to what matters there
   useEffect(() => {

@@ -49,9 +49,9 @@ export function lineDuration(line: CoriLine): number {
   return typing + read;
 }
 
-function enqueueAll(d: Director, answer: CoriAnswer, now: number) {
+function enqueueAll(d: Director, answer: CoriAnswer, now: number, floor: number) {
   if (!answer) return;
-  const lines = Array.isArray(answer) ? answer : [answer];
+  const lines = (Array.isArray(answer) ? answer : [answer]).filter((l) => l.priority >= floor);
   // A sequence keeps its order: later lines queue a hair behind the first
   lines.forEach((l, i) => enqueue(d, l, now + i * 1e-3));
 }
@@ -76,8 +76,8 @@ function show(d: Director, line: CoriLine, now: number) {
   if (d.recent.length > RECENT_MAX) d.recent.shift();
 }
 
-/** Hand an event to the provider; its answer joins the queue. */
-export function tell(d: Director, provider: CoriProvider, event: CoriEvent, ctx: CoriContext, now: number, clock: () => number) {
+/** Hand an event to the provider; its answer joins the queue (lines under `floor` are dropped: she's hushed). */
+export function tell(d: Director, provider: CoriProvider, event: CoriEvent, ctx: CoriContext, now: number, clock: () => number, floor = 0) {
   const ctxWithRecent = { ...ctx, recent: [...d.recent] };
   const answer = provider.respond(event, ctxWithRecent);
   if (answer && typeof (answer as Promise<CoriAnswer>).then === "function") {
@@ -85,11 +85,11 @@ export function tell(d: Director, provider: CoriProvider, event: CoriEvent, ctx:
     (answer as Promise<CoriAnswer>).then((a) => {
       d.pending--;
       const t = clock();
-      if (t - now < ASYNC_TIMEOUT) enqueueAll(d, a, t);
+      if (t - now < ASYNC_TIMEOUT) enqueueAll(d, a, t, floor);
     }, () => { d.pending--; });
     return;
   }
-  enqueueAll(d, answer as CoriAnswer, now);
+  enqueueAll(d, answer as CoriAnswer, now, floor);
 }
 
 /** Advance: end the current line when it's done, start the next after a breath. */
