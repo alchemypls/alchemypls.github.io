@@ -162,7 +162,10 @@ export default function OrbStick() {
   const press = (p: OrbPress) => {
     flash(p === "button1" ? "b1" : p === "button2" ? "b2" : "side");
     const tour = useCoriSite.getState();
-    if (useSurveyStore.getState().isGameActive) pressOrb(p);
+    const menu = useCoriMenu.getState();
+    // A window opened from Cori's menu (the Index): tapping her again closes it
+    if (p === "side" && menu.indexOpen) menu.setIndexOpen(false);
+    else if (useSurveyStore.getState().isGameActive) pressOrb(p);
     else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
     else if (p === "side") useCoriMenu.getState().summon(); // Cori to what matters here
     else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
