@@ -21,6 +21,7 @@ import { StarInfoTable, loadStarInfo } from "./starInfo";
 import { useSurveyStore } from "@/store/surveyStore";
 import { useSurveyLog } from "@/store/surveyLog";
 import { playCue } from "@/components/shared/lib/sound";
+import { songUnlock } from "../song/song";
 import { CoriContext, CoriEvent, CoriProvider, Heading, Sight, StarRef, Vec2 } from "./types";
 
 /** No input for this long (s) → an idle nudge. */
@@ -68,7 +69,7 @@ export interface ScanState {
   /** Scan progress 0–1 (only while in range in free flight). */
   progress: number;
   /** Last thing logged, and when (Cori's clock), for the flash. */
-  logged: { at: Vec2; reach: number; time: number } | null;
+  logged: { at: Vec2; reach: number; time: number; kind: "star" | "sight" } | null;
   /** "LOGGED · Mirach" stamps rising off the moth (Cori's clock when logged). */
   stamps: { text: string; time: number }[];
 }
@@ -285,7 +286,7 @@ function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number,
 
   // Scanned: into the log, and her line
   sc.progress = 0;
-  sc.logged = { at: target.at, reach: target.reach, time: c.time };
+  sc.logged = { at: target.at, reach: target.reach, time: c.time, kind: target.kind };
   if (target.kind === "star") {
     // (inspect stamps it)
     if (!inspect(c, sky, Number(target.key), events)) {
@@ -299,6 +300,7 @@ function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number,
     const visits = c.memory.sights[s.id] ?? 0;
     events.push({ type: "sight", sight: s, visits });
     log.seeSight(s.id, visits + 1);
+    songUnlock(`o:${s.id}`); // its stretch of the song
   }
 }
 

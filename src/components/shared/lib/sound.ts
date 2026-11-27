@@ -10,8 +10,12 @@ import { CUES, type CueId, type Tone } from "./cues";
  * to change when the real sounds come. For now three temporary voices
  * stand in for all of them, synthesized here with Web Audio:
  * - blip: a short sine (UI, Cori, pings, plucks), with an optional glide;
- * - chime: a bell-ish triangle + its octave (fireworks, logged, charted);
- * - whoosh: filtered noise swept up or down (beam, slingshot, recall).
+ * - chime: a bell-ish triangle + its octave (logged, menus);
+ * - (no whoosh: there's no air in space; the only sounds are the game's
+ *   indicators and the song).
+ *
+ * The song (game/song) plays its notes through `playNote` on its own bus,
+ * so the finale can be cut off when you leave.
  *
  * Browsers hold audio until the visitor clicks or presses a key, so the
  * context wakes on the first one; cues before that are dropped, not queued.
@@ -44,7 +48,7 @@ export const useSound = create<SoundState>((set, get) => ({
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let noise: AudioBuffer | null = null;
+let songBus: GainNode | null = null;
 let voices = 0;
 const lastPlayed = new Map<CueId, number>();
 
@@ -56,10 +60,8 @@ function wake() {
     master = ctx.createGain();
     master.gain.value = useSound.getState().muted ? 0 : MASTER;
     master.connect(ctx.destination);
-    // One second of white noise, reused by every whoosh
-    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    songBus = ctx.createGain();
+    songBus.connect(master);
   }
   if (ctx.state === "suspended") void ctx.resume();
 }
@@ -72,13 +74,6 @@ export function initSound() {
   const opts = { capture: true, passive: true } as const;
   window.addEventListener("pointerdown", wake, opts);
   window.addEventListener("keydown", wake, opts);
-}
-
-/** The pentatonic scale (C D E G A), step n → semitones from C5; any integer step works. */
-export function scaleSemi(step: number): number {
-  const s = [0, 2, 4, 7, 9];
-  const oct = Math.floor(step / 5);
-  return oct * 12 + s[((step % 5) + 5) % 5];
 }
 
 const hz = (semi: number) => BASE_HZ * Math.pow(2, semi / 12);
@@ -118,21 +113,45 @@ function voice(c: AudioContext, out: AudioNode, t: Tone, at: number, semi: numbe
     a.connect(g); b.connect(bg).connect(g);
     a.onended = done;
     a.start(at); b.start(at); a.stop(at + dur + 0.02); b.stop(at + dur + 0.02);
-  } else {
-    const dur = t.dur ?? 0.5;
-    if (!noise) { done(); return; }
-    const src = c.createBufferSource();
-    src.buffer = noise; src.loop = true;
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass"; bp.Q.value = 1.2;
-    const lo = 300 * Math.pow(2, semi / 12), hi = 2600 * Math.pow(2, semi / 12);
-    bp.frequency.setValueAtTime(t.down ? hi : lo, at);
-    bp.frequency.exponentialRampToValueAtTime(t.down ? lo : hi, at + dur);
-    const g = envelope(c, at, peak, dur * 0.4, dur);
-    src.connect(bp).connect(g).connect(out);
-    src.onended = done;
-    src.start(at); src.stop(at + dur + 0.02);
   }
+}
+
+/** The audio clock now (s), or null before the first click / with no Web Audio. */
+export function audioNow(): number | null {
+  return ctx && ctx.state === "running" ? ctx.currentTime : null;
+}
+
+/**
+ * One note of the song at audio time `at` (see audioNow), `dur` seconds
+ * long. TEMPORARY voice, a soft music box (a triangle, its octave, a quick
+ * fade), until the owner picks the real one. Does nothing when muted.
+ */
+export function playNote(midi: number, at: number, dur: number, gain = 0.22) {
+  if (!ctx || !songBus || ctx.state !== "running" || useSound.getState().muted) return;
+  if (voices >= MAX_VOICES) return;
+  if (process.env.NODE_ENV !== "production") { const w = window as unknown as { __notes?: number }; w.__notes = (w.__notes ?? 0) + 1; }
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const len = Math.max(0.25, dur) + 0.5;
+  const g = envelope(ctx, at, gain, 0.006, len);
+  g.connect(songBus);
+  const a = ctx.createOscillator(), b = ctx.createOscillator(), bg = ctx.createGain();
+  a.type = "triangle"; a.frequency.setValueAtTime(f, at);
+  b.type = "sine"; b.frequency.setValueAtTime(f * 2, at);
+  bg.gain.value = 0.25;
+  a.connect(g); b.connect(bg).connect(g);
+  voices++;
+  a.onended = () => { voices--; };
+  a.start(at); b.start(at); a.stop(at + len + 0.02); b.stop(at + len + 0.02);
+}
+
+/** Cut off every song note still to come (leaving the finale). */
+export function stopNotes() {
+  if (!ctx || !master || !songBus) return;
+  const old = songBus;
+  old.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+  setTimeout(() => old.disconnect(), 400);
+  songBus = ctx.createGain();
+  songBus.connect(master);
 }
 
 /**

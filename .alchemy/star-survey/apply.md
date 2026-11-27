@@ -352,3 +352,26 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Mute / Sound is a new item in Cori's menu on the site and in the game, remembered across visits (`star-survey-muted`). The game menu now has five items and they still fit.
 - Not yet: thruster and rush wind, the field-note chime, the ambience, and the P3 rows. These wait for the owner's sound decisions.
 - Checked in headless Chrome through a dev-only cue log (`window.__cues`): each wired moment fires its cue, and mute saves. No page errors; tsc, lint and build pass.
+
+## 2026-11-27 — The survey's song (Chopin, Étude Op. 25 No. 5)
+
+- Owner's design: no space or ambient sounds, only notes and game indicators. Every unlock plays the next stretch of the étude, in the player's own order. Once the Index is complete, Cori plays the whole piece with a full firework display.
+- `src/scripts/generate_song.mjs` reads the Chopin Institute's encoding of the first edition (`src/data/chopin-op25-no5.krn`, CC BY 4.0) and writes the melody to `game/song/etude.ts`: 341 notes over 415 beats.
+  - A and A′ use the right hand's top note per beat.
+  - B uses the left hand's tenor voice, an octave up.
+- `game/song/song.ts` shares out the beats: 1 per star firework, 3 per sight scanned, and an even split of the rest per constellation charted (exactly 14 each). The 186 unlocks tile the piece in any order (checked with a shuffled order).
+  - Notes are queued at ♩=184, so a chain plays in tempo, faster when backed up.
+  - A constellation's stretch waits for its last firework.
+- The unlock order is saved in the survey log (`song`). Unlocks from before the song existed are filled in silently, by date.
+- Finale:
+  - It fires once (`finaleAt`) when every constellation, star and sight is logged.
+  - The camera frames the whole field.
+  - Each unlock's firework goes off when its stretch comes round: stars ×2.5, sights ×3, a constellation ×5 over its centre.
+  - Disengaging cuts it off. Dev: `window.__finale()`.
+- Removed: the firework and chart cues (the song plays those now) and the whoosh voice. The beam, recall, slingshot and Nearby are now digital blips.
+- Still to do: a credit line for the encoding on the site, the real note voice (it's a stand-in music box), and Cori's finale lines (to the sheet).
+- Checked in headless Chrome:
+  - Seeding: Triangulum's stars, then Triangulum.
+  - An M33 scan added `o:M33` and played its 3 notes.
+  - The finale played notes and fireworks and stopped on disengage. No page errors.
+  - tsc, lint and build pass.

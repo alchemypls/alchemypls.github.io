@@ -40,7 +40,7 @@ import { orbInput } from "./orbInput";
 import { orbCenter, pulse, pulseRadius } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
 import { dropoutWing, newDropoutClock, pulseBand, type AvatarProjection } from "../fx/avatarProjection";
-import { clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
+import { addPiece, clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
 import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAbove, stepWorld } from "../sim/world";
 import {
   CONSTELLATION_NAMES, ConstellationFeature, DEFAULT_SKY, GAME_UNITS_PER_DEGREE, Sky, SkyField, buildSky, groupBounds,
@@ -60,8 +60,8 @@ import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
-import { playCue, scaleSemi } from "@/components/shared/lib/sound";
-import type { SpectralClass } from "../fx/starFlame";
+import { playCue } from "@/components/shared/lib/sound";
+import { FINALE_TIME, endFinale, finaleElapsed, pumpSong, setSongTotals, songUnlock, startFinale, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -97,10 +97,6 @@ const SHOWCASE_HOLD = 3;
 const SHOWCASE_MAX = 30;
 
 const ART_KEY = "star-survey-art";
-
-/** A star's note (temporary, until the owner's tunes): hotter = higher, on the pentatonic scale. */
-const CLASS_STEP: Record<SpectralClass, number> = { O: 4, B: 3, A: 2, F: 1, G: 0, K: -1, M: -3 };
-const starSemi = (cls: SpectralClass | undefined) => scaleSemi(CLASS_STEP[cls ?? "G"]);
 
 /**
  * The feed's projection on the moth and the butterfly this frame (Avatars):
@@ -194,14 +190,58 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     pingPh: 0,
     scanning: false,
     loggedHeard: -1,
+    /** Constellations charted whose song stretch waits for their last firework. */
+    pendingCharts: new Set<string>(),
+    /** The finale: Cori plays the whole song with every firework (the unlocks, in the player's order). */
+    finale: null as { plan: { key: string; at: number }[]; next: number } | null,
+    /** Is the Index complete? (checked when the log changes) */
+    indexDone: false,
     /** C.O-R.I, the buddy on the butterfly. */
     cori: null as CoriWatch | null,
   });
 
-  // Dev: poke at the live game from the console (window.__sky, window.__survey)
+  /** Star index by its game id (the song's "p:<gameId>" keys). */
+  const starByGameId = useMemo(() => new Map(sky?.stars.map((s, i) => [String(s.gameId), i]) ?? []), [sky]);
+
+  /**
+   * One unlock's firework in the finale, sized up for the whole-sky view:
+   * its star, its sight, or a big one over its constellation.
+   */
+  const finaleFirework = (key: string) => {
+    const w = game.current.world, id = key.slice(2), spin = Math.random() * Math.PI * 2;
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    if (key[0] === "p") {
+      const i = starByGameId.get(id), st = i === undefined ? null : w.stars[i];
+      if (st) addPiece(w.run, { seed, x: st.x, y: st.y, size: TUNING.fireworkSize * 2.5, rotation: spin }, TUNING);
+    } else if (key[0] === "o") {
+      const o = sights.find((x) => x.id === id);
+      if (o) addPiece(w.run, { seed, x: o.at.x, y: o.at.y, size: TUNING.fireworkSize * 3, rotation: spin }, TUNING);
+    } else if (sky) {
+      const ss = (sky.groups.get(id) ?? []).map((i) => sky.stars[i]);
+      if (ss.length) {
+        const x = ss.reduce((a, s) => a + s.x, 0) / ss.length, y = ss.reduce((a, s) => a + s.y, 0) / ss.length;
+        addPiece(w.run, { seed, x, y, size: TUNING.fireworkSize * 5, rotation: spin }, TUNING);
+      }
+    }
+  };
+
+  // Is the Index complete? Every constellation, star and sight in the log
+  useEffect(() => {
+    if (!sky) return;
+    const check = () => {
+      const l = useSurveyLog.getState();
+      game.current.indexDone = [...sky.groups.keys()].every((k) => l.constellations[k])
+        && sky.stars.every((s) => l.stars[String(s.gameId)]) && sights.every((o) => l.sights[o.id]);
+    };
+    check();
+    return useSurveyLog.subscribe(check);
+  }, [sky, sights]);
+
+  // Dev: poke at the live game from the console (window.__sky, window.__survey; __finale() plays the finale)
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene });
+    const finale = () => { game.current.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0 }; };
+    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale });
   }, [scene]);
 
   // Load the sky + this player's art
@@ -227,12 +267,25 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const charted = Object.keys(useSurveyLog.getState().constellations).filter((k) => sky.groups.has(k));
     g.world.run.charted = new Set(charted);
     for (const k of charted) for (const i of sky.groups.get(k) ?? []) useSurveyStore.getState().addScannedNode(sky.stars[i].gameId);
+    // The song: how many unlocks share it, and unlocks from before it existed
+    setSongTotals({ star: sky.stars.length, constellation: sky.groups.size, sight: sights.length });
+    {
+      const log = useSurveyLog.getState();
+      const keys: string[] = [];
+      const byDate = (a: [string, { at: string | null }], b: [string, { at: string | null }]) => (a[1].at ?? "").localeCompare(b[1].at ?? "");
+      for (const [k] of Object.entries(log.constellations).filter(([k]) => sky.groups.has(k)).sort(byDate)) {
+        for (const i of sky.groups.get(k) ?? []) keys.push(`p:${sky.stars[i].gameId}`);
+        keys.push(`c:${k}`);
+      }
+      for (const [k] of Object.entries(log.sights).filter(([k]) => sightIds.has(k)).sort(byDate)) keys.push(`o:${k}`);
+      log.seedSong(keys);
+    }
     resetFxAt(g.fx, g.world.flight.moth);
     // Straight to the homepage view, so nothing swings into place on load
     camera.position.set(home.x * K, home.y * K, HOME_Z);
     camera.lookAt(home.x * K, home.y * K, 0);
     g.ready = true;
-  }, [sky, home, camera]);
+  }, [sky, home, camera, sights, sightIds]);
 
   // WebGL helpers on their own canvases (no warp context unless there's art to bend)
   useEffect(() => {
@@ -327,6 +380,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     if (state.scannedNodeIds.length === 0 && prev.scannedNodeIds.length > 0) {
       clearArt(g.world.run);
       useSurveyLog.getState().reset();
+      stopSong();
+      g.finale = null;
       g.world.run.knotAt.clear();
       recall(g.world, TUNING);
     }
@@ -452,13 +507,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
           if (note.startsWith("SLINGSHOT")) playCue("sling.launch");
           continue;
         }
-        if (note.type === "complete" && note.group) { g.showcase = { group: note.group, since: w.time }; playCue("chart.complete"); }
+        if (note.type === "complete" && note.group) { g.showcase = { group: note.group, since: w.time }; g.pendingCharts.add(note.group); }
         if (note.type === "pop") {
           const st = sky.stars[note.star];
-          if (st) store.addScannedNode(st.gameId);
-          const semi = starSemi(starClass[note.star]);
-          playCue("fw.launch", { semi });
-          playCue("fw.pop", { semi, delay: 0.22 });
+          if (st) { store.addScannedNode(st.gameId); songUnlock(`p:${st.gameId}`); }
         }
         if (note.type === "knot") playCue("silk.knot");
         if (note.type === "land") playCue("silk.land");
@@ -468,6 +520,25 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       }
       w.out = [];
     }
+    // A charted constellation's stretch of the song plays once its last firework has gone up
+    for (const grp of g.pendingCharts) {
+      if ((sky.groups.get(grp) ?? []).every((i) => w.run.popAt.has(i))) { songUnlock(`c:${grp}`); g.pendingCharts.delete(grp); }
+    }
+    // The Index complete (first time, in play): Cori plays the whole song with every firework
+    if (playing && g.indexDone && !g.finale && !useSurveyLog.getState().finaleAt) {
+      useSurveyLog.getState().setFinale();
+      g.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0 };
+    }
+    if (g.finale) {
+      const el = finaleElapsed() ?? Infinity;
+      const fin = g.finale;
+      while (fin.next < fin.plan.length && fin.plan[fin.next].at <= el) finaleFirework(fin.plan[fin.next++].key);
+      if (el > FINALE_TIME + 4 || !playing) {
+        if (!playing) stopSong(); else endFinale();
+        g.finale = null;
+      }
+    }
+    pumpSong();
     // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
     if (playing && g.cori) {
       const sc = g.cori.scan;
@@ -479,7 +550,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const scanning = sc.progress > 0;
       if (scanning && !g.scanning) playCue("scan.start");
       g.scanning = scanning;
-      if (sc.logged && sc.logged.time !== g.loggedHeard) { g.loggedHeard = sc.logged.time; playCue("scan.logged"); }
+      // A star's log chimes; a sight plays its stretch of the song instead
+      if (sc.logged && sc.logged.time !== g.loggedHeard) { g.loggedHeard = sc.logged.time; if (sc.logged.kind === "star") playCue("scan.logged"); }
     }
     if (w.run.artDirty) { saveArt(ART_KEY, w.run.art); w.run.artDirty = false; }
 
@@ -499,7 +571,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const at = revealTime(w.run, show.group);
       if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
     }
-    if (playing && g.showcase) {
+    if (playing && g.finale) {
+      // The finale: the whole field in view for the display
+      const aspect = size.width / Math.max(1, size.height);
+      const halfH = Math.max(bounds.hh, bounds.hw / aspect) * K;
+      cam.position.x += (bounds.cx * K - cam.position.x) * ease(1.2);
+      cam.position.y += (bounds.cy * K - cam.position.y) * ease(1.2);
+      cam.position.z += (halfH / tanHalf - cam.position.z) * ease(1.2);
+    } else if (playing && g.showcase) {
       const b = groupBounds(sky, g.showcase.group);
       const aspect = size.width / Math.max(1, size.height);
       const halfH = Math.max((b.maxY - b.minY) / 2, (b.maxX - b.minX) / 2 / aspect) * K * 1.25 + 2;

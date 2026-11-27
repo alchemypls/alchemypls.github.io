@@ -13,6 +13,10 @@ import { loadJson, saveJson } from "@/components/game/io";
  * orb's unread dot, step 4): "c:<group>", "s:<gameId>", "o:<sightId>".
  * `noticed` holds the unread keys that were there when the Index was last
  * opened: the dot on Cori's ? shows only for unread entries newer than that.
+ * `song` is every unlock in the order it happened (game/song: each plays
+ * the next stretch of the étude): "p:<gameId>" a star's firework,
+ * "c:<group>" a constellation charted, "o:<sightId>" a sight scanned.
+ * `finaleAt` = the day the Index was completed and Cori played it all.
  */
 
 const LOG_KEY = "star-survey-log";
@@ -43,6 +47,8 @@ export interface SurveyLog {
   sights: Record<string, SightEntry>;
   unread: string[];
   noticed: string[];
+  song: string[];
+  finaleAt: string | null;
 }
 
 interface SurveyLogState extends SurveyLog {
@@ -57,12 +63,19 @@ interface SurveyLogState extends SurveyLog {
   notice: () => void;
   /** Carry over what Cori already remembered (stars scanned, sights visited) without dates. */
   seed: (stars: (string | number)[], sights: Record<string, number>) => void;
+  /** Add an unlock to the song; its place in it, or null if it was already there. */
+  addToSong: (key: string) => number | null;
+  /** Unlocks from before the song existed, in a likely order (no sound). */
+  seedSong: (keys: string[]) => void;
+  setFinale: () => void;
   reset: () => void;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const empty = (): SurveyLog => ({ version: VERSION, constellations: {}, stars: {}, sights: {}, unread: [], noticed: [] });
+const empty = (): SurveyLog => ({
+  version: VERSION, constellations: {}, stars: {}, sights: {}, unread: [], noticed: [], song: [], finaleAt: null,
+});
 
 function load(): SurveyLog {
   const raw = loadJson(LOG_KEY) as Partial<SurveyLog> | null;
@@ -74,11 +87,14 @@ function load(): SurveyLog {
     sights: raw.sights ?? {},
     unread: raw.unread ?? [],
     noticed: raw.noticed ?? [],
+    song: raw.song ?? [],
+    finaleAt: raw.finaleAt ?? null,
   };
 }
 
 const pick = (s: SurveyLog): SurveyLog => ({
   version: VERSION, constellations: s.constellations, stars: s.stars, sights: s.sights, unread: s.unread, noticed: s.noticed,
+  song: s.song, finaleAt: s.finaleAt,
 });
 
 /** Is there anything unread the player hasn't seen the Index since? (the dot on Cori's ?) */
@@ -158,6 +174,20 @@ export const useSurveyLog = create<SurveyLogState>((set, get) => {
       }
       if (changed) commit({ stars: s, sights: o });
     },
+
+    addToSong: (key) => {
+      if (get().song.includes(key)) return null;
+      commit({ song: [...get().song, key] });
+      return get().song.length - 1;
+    },
+
+    seedSong: (keys) => {
+      const have = new Set(get().song);
+      const add = keys.filter((k) => !have.has(k));
+      if (add.length) commit({ song: [...get().song, ...add] });
+    },
+
+    setFinale: () => commit({ finaleAt: today() }),
 
     reset: () => commit(empty()),
   };
