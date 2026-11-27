@@ -20,6 +20,7 @@ import { coriAnchor, useCoriStore } from "./store";
 import { StarInfoTable, loadStarInfo } from "./starInfo";
 import { useSurveyStore } from "@/store/surveyStore";
 import { useSurveyLog } from "@/store/surveyLog";
+import { playCue } from "@/components/shared/lib/sound";
 import { CoriContext, CoriEvent, CoriProvider, Heading, Sight, StarRef, Vec2 } from "./types";
 
 /** No input for this long (s) → an idle nudge. */
@@ -459,6 +460,7 @@ function publish(c: CoriWatch, w: World, v: View) {
   if (key !== c.shownKey) {
     c.shownKey = key;
     useCoriStore.getState().setLine(line);
+    if (line) playCue("cori.say");
   }
   const X = (x: number) => (x - v.cx) * v.scale + v.w / 2;
   const Y = (y: number) => v.h / 2 - (y - v.cy) * v.scale;

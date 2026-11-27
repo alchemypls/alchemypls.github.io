@@ -59,7 +59,9 @@ import { buildSights } from "../cori/sights";
 import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
-import { Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
+import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
+import { playCue, scaleSemi } from "@/components/shared/lib/sound";
+import type { SpectralClass } from "../fx/starFlame";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -95,6 +97,10 @@ const SHOWCASE_HOLD = 3;
 const SHOWCASE_MAX = 30;
 
 const ART_KEY = "star-survey-art";
+
+/** A star's note (temporary, until the owner's tunes): hotter = higher, on the pentatonic scale. */
+const CLASS_STEP: Record<SpectralClass, number> = { O: 4, B: 3, A: 2, F: 1, G: 0, K: -1, M: -3 };
+const starSemi = (cls: SpectralClass | undefined) => scaleSemi(CLASS_STEP[cls ?? "G"]);
 
 /**
  * The feed's projection on the moth and the butterfly this frame (Avatars):
@@ -184,6 +190,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     beam: null as Beam | null,
     /** Where the site's sky sits: the start constellation, then wherever play was left (no swing back). */
     homeAt: null as { x: number; y: number } | null,
+    /** Sound bookkeeping: the scanner ping's phase, scanning or not, the last log flash heard. */
+    pingPh: 0,
+    scanning: false,
+    loggedHeard: -1,
     /** C.O-R.I, the buddy on the butterfly. */
     cori: null as CoriWatch | null,
   });
@@ -387,6 +397,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     if (playing !== g.wasPlaying) {
       const from = toScreen(vw);
       g.beam = startBeam(playing ? "out" : "home", from.X(f.moth.x), from.Y(f.moth.y), nowS, prefersReducedMotion());
+      playCue(playing ? "beam.out" : "beam.home");
+      playCue("beam.built", { delay: BEAM_TIME });
       if (playing && g.resumeAt) {
         f.moth = { ...g.resumeAt };
         f.vel = { x: 0, y: 0 };
@@ -436,14 +448,38 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     });
     if (w.out.length) {
       for (const note of w.out) {
-        if (typeof note === "string") continue;
-        if (note.type === "complete" && note.group) g.showcase = { group: note.group, since: w.time };
+        if (typeof note === "string") {
+          if (note.startsWith("SLINGSHOT")) playCue("sling.launch");
+          continue;
+        }
+        if (note.type === "complete" && note.group) { g.showcase = { group: note.group, since: w.time }; playCue("chart.complete"); }
         if (note.type === "pop") {
           const st = sky.stars[note.star];
           if (st) store.addScannedNode(st.gameId);
+          const semi = starSemi(starClass[note.star]);
+          playCue("fw.launch", { semi });
+          playCue("fw.pop", { semi, delay: 0.22 });
         }
+        if (note.type === "knot") playCue("silk.knot");
+        if (note.type === "land") playCue("silk.land");
+        if (note.type === "miss") playCue("silk.miss");
+        if (note.type === "recall") playCue("silk.recall");
+        if (note.type === "slam") playCue("slam", { gain: Math.min(1.5, note.speed / 12) });
       }
       w.out = [];
+    }
+    // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
+    if (playing && g.cori) {
+      const sc = g.cori.scan;
+      if (sc.target && sc.progress <= 0) {
+        const ph = (g.cori.time / (2.4 - 1.6 * sc.near)) % 1;
+        if (ph < g.pingPh) playCue("scan.ping", { semi: Math.round(sc.near * 5), gain: 0.5 + sc.near });
+        g.pingPh = ph;
+      }
+      const scanning = sc.progress > 0;
+      if (scanning && !g.scanning) playCue("scan.start");
+      g.scanning = scanning;
+      if (sc.logged && sc.logged.time !== g.loggedHeard) { g.loggedHeard = sc.logged.time; playCue("scan.logged"); }
     }
     if (w.run.artDirty) { saveArt(ART_KEY, w.run.art); w.run.artDirty = false; }
 

@@ -8,17 +8,24 @@ import { useCoriMenu, type CoriMenuItem } from "@/components/shared/lib/coriMenu
 import { useSurveyStore } from "@/store/surveyStore";
 import { useCoriSite } from "@/components/home/cori/coriSite";
 import { pressOrb } from "@/components/game/play/orbInput";
+import { playCue, useSound } from "@/components/shared/lib/sound";
 
 /** The fan: items on a quarter arc from straight up (−90°) round to left, this far out (px). */
 const ARC_FROM = -90, ARC_TO = -180, RADIUS = 104;
 
 /** The menu's items, by where you are. Nearby and the Index are game only. */
-export function coriMenuItems(playing: boolean, hushed: boolean): CoriMenuItem[] {
+export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean): CoriMenuItem[] {
   const hush: CoriMenuItem = {
     id: "hush",
     label: hushed ? "Chat" : "Hush",
     hint: hushed ? "She talks again" : "Only when asked",
     run: () => useCoriMenu.getState().toggleHush(),
+  };
+  const sound: CoriMenuItem = {
+    id: "sound",
+    label: muted ? "Sound" : "Mute",
+    hint: muted ? "Sounds back on" : "No sounds",
+    run: () => useSound.getState().toggleMute(),
   };
   if (playing)
     return [
@@ -26,11 +33,13 @@ export function coriMenuItems(playing: boolean, hushed: boolean): CoriMenuItem[]
       { id: "nearby", label: "Nearby", hint: "Ring what's around", run: () => useCoriMenu.getState().showNearby() },
       { id: "index", label: "Index", hint: "The survey log", run: () => useCoriMenu.getState().setIndexOpen(true) },
       hush,
+      sound,
     ];
   return [
     { id: "tour", label: "Replay tour", hint: "From the welcome", run: () => useCoriSite.getState().start() },
     { id: "index", label: "Index", hint: "Launch to open it" },
     hush,
+    sound,
   ];
 }
 
@@ -110,6 +119,7 @@ export default function CoriMenu({
     const it = items[i];
     if (!it.run) return;
     onClose(true);
+    playCue("menu.pick");
     it.run();
   };
 

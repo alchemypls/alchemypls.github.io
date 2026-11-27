@@ -9,11 +9,15 @@ import { ProjectionDefs } from '@/components/shared/ui/effects/Projection';
 import Opening from '@/components/home/opening/Opening';
 import SiteCori from '@/components/home/cori/SiteCori';
 import { useSurveyStore } from '@/store/surveyStore';
+import { useEffect } from 'react';
+import { initSound } from '@/components/shared/lib/sound';
 
 const Scene = dynamic(() => import('@/components/game/Scene'), { ssr: false });
 
 export default function Home() {
   const isGameActive = useSurveyStore((state) => state.isGameActive);
+  // Sound wakes on the visitor's first click or key (browsers hold it till then)
+  useEffect(() => initSound(), []);
 
   return (
     // Calm: framer-motion follows the visitor's reduced-motion setting everywhere

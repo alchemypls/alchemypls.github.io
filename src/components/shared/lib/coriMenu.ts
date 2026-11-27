@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { loadJson, saveJson } from "@/components/game/io";
+import { playCue } from "./sound";
 
 /**
  * Cori's hold menu and the state it sets, shared by the site and the game.
@@ -48,9 +49,15 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   summons: 0,
   summon: () => set((s) => ({ summons: s.summons + 1 })),
   indexOpen: false,
-  setIndexOpen: (indexOpen) => set({ indexOpen }),
+  setIndexOpen: (indexOpen) => {
+    if (indexOpen !== get().indexOpen) playCue(indexOpen ? "index.open" : "index.close");
+    set({ indexOpen });
+  },
   nearbyAt: -Infinity,
-  showNearby: () => set({ nearbyAt: performance.now() }),
+  showNearby: () => {
+    playCue("nearby");
+    set({ nearbyAt: performance.now() });
+  },
 }));
 
 export interface CoriMenuItem {

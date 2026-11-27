@@ -15,6 +15,7 @@ import { orbInput, pressOrb, type OrbPress } from "@/components/game/play/orbInp
 import { useOpening } from "@/components/home/opening/openingStore";
 import { useCoriSite } from "@/components/home/cori/coriSite";
 import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { playCue, useSound } from "@/components/shared/lib/sound";
 import CoriMenu, { coriMenuItems, itemAt } from "./CoriMenu";
 
 /**
@@ -94,15 +95,17 @@ export default function OrbStick() {
   // Cori's ? button: tap or hold (her menu)
   const menuOpen = useCoriMenu((s) => s.open);
   const hushed = useCoriMenu((s) => s.hushed);
+  const muted = useSound((s) => s.muted);
   const sideRef = useRef<HTMLButtonElement>(null);
   const hold = useRef<{ id: number; timer: number; opened: boolean } | null>(null);
   const keyHeld = useRef(false);
   const [hot, setHot] = useState<number | null>(null);
   const [byKey, setByKey] = useState(false);
-  const items = coriMenuItems(playing, hushed);
+  const items = coriMenuItems(playing, hushed, muted);
   const openMenu = (keyboard: boolean) => {
     setHot(null);
     setByKey(keyboard);
+    playCue("menu.open");
     useCoriMenu.getState().setOpen(true);
     try {
       navigator.vibrate?.(10);
@@ -161,6 +164,7 @@ export default function OrbStick() {
 
   const press = (p: OrbPress) => {
     flash(p === "button1" ? "b1" : p === "button2" ? "b2" : "side");
+    playCue("ui.press");
     const tour = useCoriSite.getState();
     const menu = useCoriMenu.getState();
     // A window opened from Cori's menu (the Index): tapping her again closes it
@@ -314,6 +318,7 @@ export default function OrbStick() {
     if (i !== null) {
       flash("side");
       closeMenu(false);
+      playCue("menu.pick");
       items[i].run?.();
     } else if (!up) closeMenu(false);
     else setHot(null);

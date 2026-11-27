@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { pulse } from "@/components/shared/lib/projection";
+import { playCue } from "@/components/shared/lib/sound";
 import { DEFAULT_SECTION, SECTIONS, sectionById, sectionIndex, type SectionId } from "./sections";
 
 /**
@@ -40,6 +41,7 @@ export function goToSection(id: SectionId) {
   if (useSectionStore.getState().section === id && window.location.hash === `#${id}`) return;
   window.history.pushState(null, "", `#${id}`);
   pulse(); // the update: the ring from the orb rewrites the page as it passes
+  playCue("ui.section");
   useSectionStore.getState().setSection(id);
   document.title = `${sectionById(id)?.title ?? ""} · Richard Nunez`;
 }

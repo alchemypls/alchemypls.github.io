@@ -335,3 +335,20 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - The shell: launching fades it out while it zooms to 104% (you push through the UI into the sky). Disengage brings it back settling from 104% to 100%.
 - Calm (reduced motion): no bits and no zoom. The moth fades out and in.
 - Checked in headless Chrome, with the page clock slowed to catch the beam mid-flight, in both directions. No page errors; tsc and lint pass.
+
+## 2026-11-27 — Sound system with stand-in sounds (owner's backlog todo 6)
+
+- `shared/lib/sound.ts` is the engine: Web Audio, waking on the first click or key, a quiet master volume, at most 24 tones at once, and a per-cue minimum gap.
+- `shared/lib/cues.ts` is the one registry of every sound by moment. For now each cue is built from three stand-in voices (blip, chime, whoosh) until the owner picks the notes and tunes. Callers only ever call `playCue(id)`.
+- Wired so far:
+  - Fireworks: launch and pop, pitched by the star's colour on a pentatonic scale.
+  - The constellation chain firing.
+  - Silk: knot, latch, miss, recall. Slingshot and slams.
+  - Cori speaking, in the game and on the site.
+  - The scanner: ping per ring (quicker and higher closer in), scan start, logged.
+  - Nearby, the Index opening and closing, and Cori's menu opening and picking.
+  - The launch and disengage beam.
+  - Orb presses and section changes.
+- Mute / Sound is a new item in Cori's menu on the site and in the game, remembered across visits (`star-survey-muted`). The game menu now has five items and they still fit.
+- Not yet: thruster and rush wind, the field-note chime, the ambience, and the P3 rows. These wait for the owner's sound decisions.
+- Checked in headless Chrome through a dev-only cue log (`window.__cues`): each wired moment fires its cue, and mute saves. No page errors; tsc, lint and build pass.

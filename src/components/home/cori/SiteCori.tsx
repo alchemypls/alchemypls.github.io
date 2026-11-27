@@ -16,6 +16,7 @@ import { useSurveyStore } from "@/store/surveyStore";
 import { goToSection, useSectionStore } from "@/components/home/sectionNav";
 import { useOpening } from "@/components/home/opening/openingStore";
 import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { playCue } from "@/components/shared/lib/sound";
 import { SPOTS, lineOrMarker, tourDone, tourStops, useCoriSite } from "./coriSite";
 
 /**
@@ -164,6 +165,7 @@ export default function SiteCori() {
   const speak = (text: string, tour: boolean) => {
     if (!text) return;
     me.current.sayKey += 1;
+    playCue("cori.say");
     setSay({ key: me.current.sayKey, text, tour });
   };
 
