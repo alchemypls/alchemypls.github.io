@@ -119,13 +119,19 @@ export const FINALE_TIME = FINALE_LEAD + ETUDE_BEATS * SPB;
  * each unlock's stretch comes round (s after now), in the player's order,
  * for the fireworks.
  */
-export function startFinale(order: readonly string[]): { key: string; at: number }[] {
+export function startFinale(order: readonly string[]): { key: string; at: number; dur: number }[] {
   stopSong();
   const now = audioNow();
   finale = { start: (now ?? performance.now() / 1000) + FINALE_LEAD, audio: now !== null };
   if (now !== null) for (const [t, m, d] of ETUDE) queue.push({ m, at: finale.start + t * SPB, d: d * SPB });
-  return order.map((key, k) => ({ key, at: FINALE_LEAD + spanAt(order, k)[0] * SPB }));
+  return order.map((key, k) => {
+    const [b0, b1] = spanAt(order, k);
+    return { key, at: FINALE_LEAD + b0 * SPB, dur: (b1 - b0) * SPB };
+  });
 }
+
+/** The finale's lead-in before the first note (s). */
+export { FINALE_LEAD };
 
 /** Seconds since the finale was started (its lead-in included), or null when none is playing. */
 export function finaleElapsed(): number | null {

@@ -60,8 +60,9 @@ import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
+import { RideStop, RideView, buildRide } from "../fx/finaleRide";
 import { playCue } from "@/components/shared/lib/sound";
-import { FINALE_TIME, endFinale, finaleElapsed, pumpSong, setSongTotals, songUnlock, startFinale, stopSong } from "../song/song";
+import { FINALE_LEAD, FINALE_TIME, endFinale, finaleElapsed, pumpSong, setSongTotals, songUnlock, startFinale, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -193,7 +194,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     /** Constellations charted whose song stretch waits for their last firework. */
     pendingCharts: new Set<string>(),
     /** The finale: Cori plays the whole song with every firework (the unlocks, in the player's order). */
-    finale: null as { plan: { key: string; at: number }[]; next: number } | null,
+    finale: null as {
+      plan: { key: string; at: number; dur: number }[];
+      next: number;
+      /** The camera's ride through the unlocks (built on the first frame, when the view's size is known). */
+      ride: ((t: number) => RideView) | null;
+    } | null,
     /** Is the Index complete? (checked when the log changes) */
     indexDone: false,
     /** C.O-R.I, the buddy on the butterfly. */
@@ -204,25 +210,36 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   const starByGameId = useMemo(() => new Map(sky?.stars.map((s, i) => [String(s.gameId), i]) ?? []), [sky]);
 
   /**
-   * One unlock's firework in the finale, sized up for the whole-sky view:
-   * its star, its sight, or a big one over its constellation.
+   * Where an unlock is in the finale (sim units): its star, its sight, or
+   * its constellation's middle, with the half-height that frames it
+   * (`play` = the play view's half-height, `aspect` = the screen's w / h).
    */
-  const finaleFirework = (key: string) => {
-    const w = game.current.world, id = key.slice(2), spin = Math.random() * Math.PI * 2;
-    const seed = Math.floor(Math.random() * 2 ** 31);
+  const unlockSpot = (key: string, play: number, aspect: number): { x: number; y: number; half: number } | null => {
+    const id = key.slice(2);
     if (key[0] === "p") {
-      const i = starByGameId.get(id), st = i === undefined ? null : w.stars[i];
-      if (st) addPiece(w.run, { seed, x: st.x, y: st.y, size: TUNING.fireworkSize * 2.5, rotation: spin }, TUNING);
-    } else if (key[0] === "o") {
-      const o = sights.find((x) => x.id === id);
-      if (o) addPiece(w.run, { seed, x: o.at.x, y: o.at.y, size: TUNING.fireworkSize * 3, rotation: spin }, TUNING);
-    } else if (sky) {
-      const ss = (sky.groups.get(id) ?? []).map((i) => sky.stars[i]);
-      if (ss.length) {
-        const x = ss.reduce((a, s) => a + s.x, 0) / ss.length, y = ss.reduce((a, s) => a + s.y, 0) / ss.length;
-        addPiece(w.run, { seed, x, y, size: TUNING.fireworkSize * 5, rotation: spin }, TUNING);
-      }
+      const i = starByGameId.get(id), st = i === undefined ? null : game.current.world.stars[i];
+      return st ? { x: st.x, y: st.y, half: play * 1.4 } : null;
     }
+    if (key[0] === "o") {
+      const o = sights.find((x) => x.id === id);
+      return o ? { x: o.at.x, y: o.at.y, half: Math.max(play * 2, o.r * 2.5) } : null;
+    }
+    if (!sky || !sky.groups.get(id)?.length) return null;
+    const b = groupBounds(sky, id);
+    return {
+      x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2,
+      half: Math.max((b.maxY - b.minY) / 2, (b.maxX - b.minX) / 2 / aspect) * 1.25 + 2,
+    };
+  };
+
+  /** One unlock's firework in the finale: its star, its sight, or a big one over its constellation. */
+  const finaleFirework = (key: string) => {
+    const w = game.current.world, spin = Math.random() * Math.PI * 2;
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const at = unlockSpot(key, 1, 1);
+    if (!at) return;
+    const size = TUNING.fireworkSize * (key[0] === "p" ? 1.3 : key[0] === "o" ? 1.8 : 3);
+    addPiece(w.run, { seed, x: at.x, y: at.y, size, rotation: spin }, TUNING);
   };
 
   // Is the Index complete? Every constellation, star and sight in the log
@@ -240,7 +257,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   // Dev: poke at the live game from the console (window.__sky, window.__survey; __finale() plays the finale)
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    const finale = () => { game.current.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0 }; };
+    const finale = () => { game.current.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0, ride: null }; };
     Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale });
   }, [scene]);
 
@@ -527,7 +544,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // The Index complete (first time, in play): Cori plays the whole song with every firework
     if (playing && g.indexDone && !g.finale && !useSurveyLog.getState().finaleAt) {
       useSurveyLog.getState().setFinale();
-      g.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0 };
+      g.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0, ride: null };
     }
     if (g.finale) {
       const el = finaleElapsed() ?? Infinity;
@@ -572,12 +589,25 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
     }
     if (playing && g.finale) {
-      // The finale: the whole field in view for the display
+      // The finale: a ride from unlock to unlock in the player's order, each
+      // in view while its stretch plays, rising to the whole field at the end
+      const fin = g.finale;
       const aspect = size.width / Math.max(1, size.height);
-      const halfH = Math.max(bounds.hh, bounds.hw / aspect) * K;
-      cam.position.x += (bounds.cx * K - cam.position.x) * ease(1.2);
-      cam.position.y += (bounds.cy * K - cam.position.y) * ease(1.2);
-      cam.position.z += (halfH / tanHalf - cam.position.z) * ease(1.2);
+      if (!fin.ride) {
+        const play = (size.height / 2) / PLAY_PX_PER_UNIT;
+        const stops: RideStop[] = [{ at: 0, dur: FINALE_LEAD, x: cam.position.x / K, y: cam.position.y / K, half: tanHalf * cam.position.z / K }];
+        for (const p of fin.plan) {
+          const at = unlockSpot(p.key, play, aspect);
+          if (at) stops.push({ at: p.at, dur: p.dur, ...at });
+        }
+        const last = fin.plan.length ? fin.plan[fin.plan.length - 1] : { at: FINALE_LEAD, dur: 0 };
+        stops.push({ at: last.at + last.dur, dur: 8, x: bounds.cx, y: bounds.cy, half: Math.max(bounds.hh, bounds.hw / aspect) });
+        fin.ride = buildRide(stops);
+      }
+      const v = fin.ride(finaleElapsed() ?? 0);
+      cam.position.x += (v.x * K - cam.position.x) * ease(4);
+      cam.position.y += (v.y * K - cam.position.y) * ease(4);
+      cam.position.z += ((v.half * K) / tanHalf - cam.position.z) * ease(4);
     } else if (playing && g.showcase) {
       const b = groupBounds(sky, g.showcase.group);
       const aspect = size.width / Math.max(1, size.height);

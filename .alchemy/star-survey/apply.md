@@ -375,3 +375,11 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - An M33 scan added `o:M33` and played its 3 notes.
   - The finale played notes and fireworks and stopped on disengage. No page errors.
   - tsc, lint and build pass.
+
+## Finale camera: a ride, not a zoom-out (2026-11-27)
+
+- Owner: "instead of zooming out for the finale, it should flow like a rollercoaster, so we zoom around celestial object to object".
+- `game/fx/finaleRide.ts`: every unlock is a stop held for its stretch of the song. The camera looks at a time-blurred average of the stops around now (0.9 s blur). It zooms out by how spread out those stops are, so it drifts through a constellation and pulls out mid-flight on long jumps.
+- Frames: a star at 1.4× the play view, a sight at 2× (or its size), a constellation framed whole. It starts from where the camera was and rises to the whole field for the last chord.
+- Finale fireworks sized for the closer view: stars 1.3×, sights 1.8×, constellations 3×.
+- Checked in headless Chrome with a full song order: the camera goes And → Peg → (out) Pleiades → Psc → Cet → Heart, between 6 and 1.6 px per unit. No page errors.
