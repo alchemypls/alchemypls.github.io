@@ -228,7 +228,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const b = groupBounds(sky, id);
     return {
       x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2,
-      half: Math.max((b.maxY - b.minY) / 2, (b.maxX - b.minX) / 2 / aspect) * 1.25 + 2,
+      // Framed whole, but never far out (a big one like Pisces stays close; the ride is close up)
+      half: Math.min(play * 2.5, Math.max((b.maxY - b.minY) / 2, (b.maxX - b.minX) / 2 / aspect) * 1.25 + 2),
     };
   };
 

@@ -7,9 +7,9 @@
  * - where it looks is a time-blurred average of the stops around now
  *   (a Gaussian over each stop's stretch), so it drifts through a
  *   constellation's stars and swings across the sky between far ones;
- * - how far out it sits is the stops' own framing plus how spread out
- *   the stops around now are, so a long jump pulls out mid-flight and
- *   dives back in when it arrives.
+ * - how far out it sits is the stops' own framing (close on a star), and
+ *   only a fast swing (a long jump across the sky) pulls it out a little
+ *   mid-flight before it dives back in.
  *
  * Pure: SkyPlay hands it the stops (sim units) and samples it each frame.
  */
@@ -27,9 +27,13 @@ export interface RideStop {
 export interface RideView { x: number; y: number; half: number }
 
 /** How far in time the camera looks around now (s): bigger = smoother, lazier. */
-const BLUR = 0.9;
-/** How much the stops' spread pulls the camera out. */
-const SWOOP = 1.1;
+const BLUR = 0.45;
+/** Swings faster than this (sim units / s) pull the camera out... */
+const SWOOP_FROM = 25;
+/** ...by this much half-height per unit / s over it... */
+const SWOOP = 0.25;
+/** ...to at most this many times the stops' own framing. */
+const SWOOP_MAX = 2.2;
 /** Samples per second (the track is built once, then read). */
 const RATE = 15;
 
@@ -43,11 +47,9 @@ function erf(x: number): number {
 function viewAt(stops: readonly RideStop[], t: number): RideView {
   const k = 1 / (BLUR * Math.SQRT2);
   let W = 0, x = 0, y = 0, half = 0;
-  const ws: number[] = [];
   for (const s of stops) {
     // The stretch's share of the blur around t
     const w = 0.5 * (erf((s.at + s.dur - t) * k) - erf((s.at - t) * k));
-    ws.push(w);
     if (w < 1e-5) continue;
     W += w; x += w * s.x; y += w * s.y; half += w * Math.log(s.half);
   }
@@ -56,10 +58,7 @@ function viewAt(stops: readonly RideStop[], t: number): RideView {
     const s = t < (stops[0]?.at ?? 0) ? stops[0] : stops[stops.length - 1];
     return { x: s.x, y: s.y, half: s.half };
   }
-  x /= W; y /= W; half = Math.exp(half / W);
-  let spread = 0;
-  stops.forEach((s, i) => { if (ws[i] >= 1e-5) spread += ws[i] * ((s.x - x) ** 2 + (s.y - y) ** 2); });
-  return { x, y, half: half + SWOOP * Math.sqrt(spread / W) };
+  return { x: x / W, y: y / W, half: Math.exp(half / W) };
 }
 
 /** Build the track once; returns a sampler for any time (s). */
@@ -68,6 +67,15 @@ export function buildRide(stops: readonly RideStop[]): (t: number) => RideView {
   const end = Math.max(...stops.map((s) => s.at + s.dur));
   const n = Math.ceil(end * RATE) + 1;
   const track = Array.from({ length: n }, (_, i) => viewAt(stops, i / RATE));
+  // A fast swing pulls out a little (by the speed through each sample)
+  const out = track.map((v, i) => {
+    const a = track[Math.max(0, i - 1)], b = track[Math.min(n - 1, i + 1)];
+    const speed = Math.hypot(b.x - a.x, b.y - a.y) * RATE / Math.max(1, Math.min(n - 1, i + 1) - Math.max(0, i - 1));
+    return Math.min(v.half * SWOOP_MAX, v.half + SWOOP * Math.max(0, speed - SWOOP_FROM));
+  });
+  // Smooth the pull-out so it eases in and out of each swing
+  for (let pass = 0; pass < 3; pass++) for (let i = 1; i < n - 1; i++) out[i] = (out[i - 1] + out[i] * 2 + out[i + 1]) / 4;
+  track.forEach((v, i) => { v.half = out[i]; });
   return (t) => {
     const f = Math.max(0, Math.min(n - 1, t * RATE)), i = Math.floor(f), u = f - i;
     const a = track[i], b = track[Math.min(n - 1, i + 1)];

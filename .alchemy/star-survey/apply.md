@@ -383,3 +383,4 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Frames: a star at 1.4× the play view, a sight at 2× (or its size), a constellation framed whole. It starts from where the camera was and rises to the whole field for the last chord.
 - Finale fireworks sized for the closer view: stars 1.3×, sights 1.8×, constellations 3×.
 - Checked in headless Chrome with a full song order: the camera goes And → Peg → (out) Pleiades → Psc → Cet → Heart, between 6 and 1.6 px per unit. No page errors.
+- 2026-11-28, owner: "still zooms out doing finale". The zoom-out by stop spread was the problem: inside a constellation the camera sat 4–15× wider than play. Now the camera holds each stop's own framing (0.45 s blur); only fast swings (over 25 units/s) pull out, by at most 2.2×. Constellation frames are capped at 2.5× the play view. Measured about 10 px per unit (play is 24), dipping to about 6 on the longest jumps.
