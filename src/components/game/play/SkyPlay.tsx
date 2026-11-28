@@ -28,7 +28,7 @@
  * room) and the camera never looks past it.
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
@@ -233,6 +233,19 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     };
   };
 
+  /**
+   * The finale's order: the player's song (their unlock order), then anything
+   * not in it yet (each constellation's stars and chart, then the sights), so
+   * the ride always visits every object (and the dev hook works on a fresh log).
+   */
+  const finaleOrder = useCallback((): string[] => {
+    const song = useSurveyLog.getState().song, have = new Set(song), out = [...song];
+    const add = (k: string) => { if (!have.has(k)) { have.add(k); out.push(k); } };
+    if (sky) for (const [grp, idx] of sky.groups) { for (const i of idx) add(`p:${sky.stars[i].gameId}`); add(`c:${grp}`); }
+    for (const o of sights) add(`o:${o.id}`);
+    return out;
+  }, [sky, sights]);
+
   /** One unlock's firework in the finale: its star, its sight, or a big one over its constellation. */
   const finaleFirework = (key: string) => {
     const w = game.current.world, spin = Math.random() * Math.PI * 2;
@@ -258,9 +271,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   // Dev: poke at the live game from the console (window.__sky, window.__survey; __finale() plays the finale)
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    const finale = () => { game.current.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0, ride: null }; };
+    const finale = () => { game.current.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null }; };
     Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale });
-  }, [scene]);
+  }, [scene, finaleOrder]);
 
   // Load the sky + this player's art
   useEffect(() => {
@@ -545,7 +558,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // The Index complete (first time, in play): Cori plays the whole song with every firework
     if (playing && g.indexDone && !g.finale && !useSurveyLog.getState().finaleAt) {
       useSurveyLog.getState().setFinale();
-      g.finale = { plan: startFinale(useSurveyLog.getState().song), next: 0, ride: null };
+      g.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null };
     }
     if (g.finale) {
       const el = finaleElapsed() ?? Infinity;
