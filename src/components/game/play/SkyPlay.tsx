@@ -529,7 +529,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // ── What happened → C.O-R.I, and the survey store ─────────────────────
     g.cori ??= createCoriWatch();
     stepCori(g.cori, w, sky, w.out, Math.min(0.1, delta), {
-      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange,
+      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.finale,
       inputActive: input.ix !== 0 || input.iy !== 0 || input.boost || input.hold,
     });
     if (w.out.length) {
@@ -571,7 +571,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
     pumpSong();
     // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
-    if (playing && g.cori) {
+    if (playing && g.cori && !g.finale) {
       const sc = g.cori.scan;
       if (sc.target && sc.progress <= 0) {
         const ph = (g.cori.time / (2.4 - 1.6 * sc.near)) % 1;

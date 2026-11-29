@@ -312,12 +312,15 @@ function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number,
  */
 export function stepCori(
   c: CoriWatch, w: World, sky: Sky, notes: WorldNote[], dt: number,
-  opts: { playing: boolean; inputActive: boolean; view: View; sights: Sight[]; latchRange: number },
+  opts: { playing: boolean; inputActive: boolean; view: View; sights: Sight[]; latchRange: number; silent?: boolean },
 ) {
   const { playing, view } = opts;
   coriAnchor.live = playing;
-  if (!playing) {
+  // Off, or silent (the finale: she's playing the song): no lines, no scanning
+  if (!playing || opts.silent) {
     if (c.director.current || c.director.queue.length) hush(c.director, c.time);
+    // Her scanner stands down too (picks up again after)
+    c.scan.target = null; c.scan.near = 0; c.scan.progress = 0;
     publish(c, w, view);
     return;
   }
