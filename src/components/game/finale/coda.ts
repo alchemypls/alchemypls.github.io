@@ -13,6 +13,12 @@
  * - wherever a note will sound they drop an egg: on the star for its note,
  *   along the rail for the rest of the score (both hands), up a climbing
  *   spiral for the rolled run;
+ * - bars 134–137 (the trills) go by the recording, not the score (owner:
+ *   "stick with using the recording, so they match for the trills"): an
+ *   egg on every chord heard there, and while the trill sounds a shimmer of
+ *   small ones, the moth and Cori laying them by turns (a trill between
+ *   the two). The trill's own notes blur under the pedal, so its shimmer
+ *   keeps a steady rate rather than following them;
  * - each egg glows, pulses quicker as its note nears, and hatches into its
  *   firework on the note. The run's top note fires every star and the middle.
  * The string follows the music, not them: it lights up as the notes reach
@@ -23,7 +29,7 @@
  * the rail and the eggs. Sim units, recording seconds.
  */
 
-import { RECORDING, SCORE } from "../song/recording";
+import { ONSETS, RECORDING, SCORE } from "../song/recording";
 import { mulberry32 } from "../fx/util";
 
 interface Vec { x: number; y: number }
@@ -38,12 +44,18 @@ const LOOP = 0.9;
 /** Seconds of ring after the top note before the scene ends. */
 const RING = 16;
 /** Firework sizes (× the game's firework size): a star's note, a score note (+ per extra note in the chord), the run, the top. */
-const SIZE = { star: 1.1, note: 0.25, chord: 0.05, run: 0.3, topStar: 1.6, topMiddle: 2.2 };
+const SIZE = { star: 1.1, note: 0.25, chord: 0.05, run: 0.3, trill: 0.15, topStar: 1.6, topMiddle: 2.2 };
+/** The trill's shimmer: eggs a second. */
+const TRILL_RATE = 8;
 
 /** The coda in score beats: bar 130's downbeat. */
 const FROM_BEAT = 388;
 /** The stars' notes: bar 130 (the low E comes in), bar 134 (the trills), bar 138 (the fff chord). */
 const NODE_BEATS = [388, 400, 412];
+/** Beats timed from the recording's attacks: bars 134–137, the trills (to the fff chord). */
+const HEARD = [400, 412];
+/** The trill sounds until the first chord heard from this beat (bar 137's, at 198.5 s). */
+const TRILL_TO_BEAT = 409;
 
 /** Recording seconds of score beat `b` (fractions between beats). */
 export function beatTime(b: number): number {
@@ -222,8 +234,10 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
     const key = Math.round(b * 1000) / 1000;
     groups.set(key, [...(groups.get(key) ?? []), d <= 0.13 ? -m : m]);
   }
-  const notes: { at: number; size: number }[] = [];
+  // by: who lays it (0 the moth, 1 Cori; else by turns)
+  const notes: { at: number; size: number; by?: number }[] = [];
   for (const [b, ms] of groups) {
+    if (b >= HEARD[0] - 1e-3 && b < HEARD[1] - 0.2) continue; // the recording's below
     const graces = ms.filter((m) => m < 0).sort((p, q) => q - p);
     if (graces.length >= 12) {
       graces.forEach((_, k) => notes.push({ at: c.rollFrom + (top - c.rollFrom) * (k / (graces.length - 1)), size: SIZE.run }));
@@ -233,11 +247,25 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
     if (NODE_BEATS.some((n) => Math.abs(n - lands) < 0.01)) continue;
     notes.push({ at: beatTime(b), size: SIZE.note + SIZE.chord * (ms.length - 1) });
   }
+  // The trills, from the recording: every chord heard (louder, bigger), and
+  // the shimmer from the trills' start until bar 137's chord
+  const h0 = beatTime(HEARD[0]), h1 = beatTime(HEARD[1]), held = beatTime(TRILL_TO_BEAT);
+  let trillEnd = h1;
+  for (const [at, st] of ONSETS) {
+    if (at < h0 - 0.08 || at >= h1 - 0.08) continue;
+    if (at >= held - 0.05 && trillEnd === h1) trillEnd = at;
+    if (nodes.some((n) => Math.abs(n.at - at) < 0.08)) continue; // a star's note
+    notes.push({ at, size: SIZE.note * (0.7 + 3 * st) });
+  }
+  const chords = notes.filter((n) => n.at >= h0 - 0.08).map((n) => n.at);
+  for (let k = 0, at = h0 + 1 / TRILL_RATE; at < trillEnd - 0.05; k++, at = h0 + (k + 1) / TRILL_RATE) {
+    if (!chords.some((a) => Math.abs(a - at) < 0.06)) notes.push({ at, size: SIZE.trill, by: k % 2 });
+  }
   notes.sort((p, q) => p.at - q.at);
   // Laid by one of them, by turns, where they are AHEAD seconds before the note
   notes.forEach((nt, k) => {
     const rnd = mulberry32(Math.floor(nt.at * 1000) + k);
-    const l = leaders(c, nt.at - AHEAD), at = k % 2 ? l.cori : l.moth;
+    const l = leaders(c, nt.at - AHEAD), at = (nt.by ?? k % 2) ? l.cori : l.moth;
     const j = c.wrapR * 0.3;
     c.eggs.push({ drop: nt.at - AHEAD, at: nt.at, x: at.x + (rnd() - 0.5) * j, y: at.y + (rnd() - 0.5) * j, size: nt.size, kind: "note", s: musicS(c, nt.at) });
   });

@@ -5,10 +5,13 @@
  *
  * - public/audio/etude-neeman.mp3: the recording for the web (128 kbps);
  * - src/components/game/song/recording.ts: where every score beat falls in
- *   it (s), so the finale's stretches follow the pianist.
+ *   it (s), so the finale's stretches follow the pianist, and the note
+ *   attacks heard in it (tools/onsets.py), for where the playing and the
+ *   score differ (the coda's trills).
  *
  * Run: node src/scripts/song_recording.mjs [song workspace]
- * (default ~/Music/star-survey-song; needs ffmpeg). Rerun after re-aligning.
+ * (default ~/Music/star-survey-song; needs ffmpeg). Rerun after re-aligning
+ * or re-running onsets.py.
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -19,6 +22,7 @@ import { homedir } from "node:os";
 const WS = process.argv[2] ?? join(homedir(), "Music/star-survey-song");
 const SRC = join(WS, "recordings/neeman-op25-no5.flac");
 const MAP = join(WS, "beatmap-neeman.json");
+const ONSETS = join(WS, "onsets-neeman.json");
 const MP3 = "public/audio/etude-neeman.mp3";
 const OUT = "src/components/game/song/recording.ts";
 
@@ -26,6 +30,7 @@ mkdirSync("public/audio", { recursive: true });
 execFileSync("ffmpeg", ["-v", "error", "-y", "-i", SRC, "-codec:a", "libmp3lame", "-b:a", "128k", "-map_metadata", "-1", MP3]);
 const length = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", MP3]).toString());
 const { beats } = JSON.parse(readFileSync(MAP, "utf8"));
+const { onsets } = JSON.parse(readFileSync(ONSETS, "utf8"));
 
 // The whole score, both hands, from the workspace's MIDI (kern_to_midi.mjs:
 // two lead beats, then the pickup at beat 0)
@@ -76,5 +81,12 @@ export const RECORDING = {
  * beat; ties are joined.
  */
 export const SCORE: readonly (readonly [number, number, number, number])[] = ${JSON.stringify(score)};
+
+/**
+ * Every note attack heard in the recording: [seconds, strength 0–1]. A
+ * pedalled trill's single notes blur together and aren't in it; the chords
+ * over it are.
+ */
+export const ONSETS: readonly (readonly [number, number])[] = ${JSON.stringify(onsets)};
 `);
-console.log(`${MP3}: ${length.toFixed(1)} s; ${OUT}: ${beats.length} beats, first note at ${beats[0]} s; ${score.length} score notes`);
+console.log(`${MP3}: ${length.toFixed(1)} s; ${OUT}: ${beats.length} beats, first note at ${beats[0]} s; ${score.length} score notes, ${onsets.length} onsets`);

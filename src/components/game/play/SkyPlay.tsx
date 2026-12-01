@@ -105,6 +105,20 @@ const ART_KEY = "star-survey-art";
  * from the orb, the rim barely shimmering in the tank and more the farther
  * out they fly, the pulse, and each one's rim dropouts.
  */
+/** Size the overlay canvases (and the warp) for the view at pixel ratio `dpr`. */
+function fitCanvases(
+  g: { view: View; warp: WarpLayer | null; dpr: number },
+  layers: PlayLayers, dpr: number,
+) {
+  g.dpr = dpr;
+  for (const c of [layers.overlay, layers.top]) {
+    if (!c) continue;
+    c.width = Math.round(g.view.w * dpr);
+    c.height = Math.round(g.view.h * dpr);
+  }
+  g.warp?.resize(g.view.w, g.view.h, dpr);
+}
+
 function avatarProjection(
   g: { view: { cx: number; cy: number; scale: number; w: number; h: number }; mothDrop: ReturnType<typeof newDropoutClock>; bflyDrop: ReturnType<typeof newDropoutClock> },
   moth: { x: number; y: number }, bfly: { x: number; y: number }, playing: boolean, rush = 0,
@@ -165,6 +179,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     art: createArtLayer(),
     flames: null as FlameLayer | null,
     warp: null as WarpLayer | null,
+    /** The pixel ratio the overlay canvases are sized for. */
+    dpr: 0,
     ready: false,
     /** The sky currently loaded into the world. */
     sky: null as Sky | null,
@@ -343,18 +359,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     };
   }, [layers]);
 
-  // Overlay canvases follow the R3F canvas size
+  // Overlay canvases follow the R3F canvas size (and the pixel ratio: the
+  // frame re-fits them when it changes alone — browser zoom, another
+  // monitor, DevTools' device mode — or the game draws scaled off-centre)
   useEffect(() => {
     const g = game.current;
-    const dpr = gameDpr();
     g.view.w = size.width;
     g.view.h = size.height;
-    for (const c of [layers.overlay, layers.top]) {
-      if (!c) continue;
-      c.width = Math.round(size.width * dpr);
-      c.height = Math.round(size.height * dpr);
-    }
-    g.warp?.resize(size.width, size.height, dpr);
+    fitCanvases(g, layers, gameDpr());
   }, [size, layers]);
 
   // Input (game mode only): WASD / arrows, Shift thruster, hold click or
@@ -716,6 +728,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const top = layers.top?.getContext("2d");
     if (!ctx || !top) return;
     const dpr = gameDpr();
+    if (dpr !== g.dpr) fitCanvases(g, layers, dpr);
     for (const c of [ctx, top]) {
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, v.w, v.h);
