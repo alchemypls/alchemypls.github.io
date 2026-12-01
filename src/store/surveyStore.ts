@@ -13,6 +13,9 @@ interface SurveyState {
   // Game State
   isGameActive: boolean;
   setGameActive: (active: boolean) => void;
+  /** The finale (or a scene of it) is playing: the UI stands back, all but Disengage. */
+  showtime: boolean;
+  setShowtime: (on: boolean) => void;
 
   addScannedNode: (id: string | number) => void;
   addInspectedStars: (ids: (string | number)[]) => void;
@@ -33,6 +36,8 @@ export const useSurveyStore = create<SurveyState>((set) => ({
 
   isGameActive: false,
   setGameActive: (active) => set({ isGameActive: active }),
+  showtime: false,
+  setShowtime: (on) => set({ showtime: on }),
 
   addScannedNode: (id) => set((state) => ({
     scannedNodeIds: state.scannedNodeIds.includes(id) ? state.scannedNodeIds : [...state.scannedNodeIds, id]

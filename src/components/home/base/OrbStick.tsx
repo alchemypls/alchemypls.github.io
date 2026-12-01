@@ -75,6 +75,8 @@ function Spin({ dur, reverse = false }: { dur: number; reverse?: boolean }) {
 
 export default function OrbStick() {
   const playing = useSurveyStore((s) => s.isGameActive);
+  // The finale playing: the orb stands back (only Disengage stays)
+  const away = useSurveyStore((s) => s.showtime) && playing;
   const hasNew = useSurveyLog((s) => hasNewEntries(s)) && playing;
   const section = useSectionStore((s) => s.section);
   const calm = useReducedMotion();
@@ -347,7 +349,7 @@ export default function OrbStick() {
       ref={orbRef}
       data-own-swipe=""
       data-cori-spot="orb"
-      inert={transmitting}
+      inert={transmitting || away}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -359,7 +361,8 @@ export default function OrbStick() {
         // Page edge + size per tier, as vars so the transmitter can centre from them
         "[--edge:12px] [--size:136px] tablet:[--edge:24px] tablet:[--size:168px] desktop:[--edge:48px] desktop:[--size:200px]",
         "right-[calc(var(--edge)+env(safe-area-inset-right))] bottom-[calc(var(--edge)+env(safe-area-inset-bottom))] size-(--size)",
-        "transition-[translate,scale] duration-(--duration-scene) ease-(--ease-standard)",
+        "transition-[translate,scale,opacity] duration-(--duration-scene) ease-(--ease-standard)",
+        away && "opacity-0 pointer-events-none",
         centred && "translate-x-[calc(var(--size)/2+var(--edge)-50vw)] translate-y-[calc(var(--size)/2+var(--edge)-50dvh)] scale-150",
       )}
     >

@@ -628,6 +628,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       }
     }
     pumpSong();
+    // The page's UI stands back while the show's on (GameHUD, the orb)
+    const showing = !!g.finale || !!g.coda;
+    if (useSurveyStore.getState().showtime !== showing) useSurveyStore.getState().setShowtime(showing);
     // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
     if (playing && g.cori && !g.finale && !g.coda) {
       const sc = g.cori.scan;
@@ -747,9 +750,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       renderWarp(g.art, scene);
       if (!g.warp && g.art.canvas) ctx.drawImage(g.art.canvas, 0, 0, v.w, v.h);
     }
-    if (playing) drawGuides(ctx, scene);
+    // The finale (or a scene of it): no HUD on the canvas either, just the show
+    const onShow = !!g.finale || !!g.coda;
+    if (playing && !onShow) drawGuides(ctx, scene);
     // The scanner: pings off the nearest unlogged thing, Cori's scan beam, the logged flash
-    if (playing && g.cori) {
+    if (playing && g.cori && !onShow) {
       const ts = toScreen(v), b = w.silk.butterfly;
       drawScan(ctx, g.cori.scan, ts.X, ts.Y, ts.R, { x: ts.X(b.x), y: ts.Y(b.y) }, g.cori.time, prefersReducedMotion());
       // Nearby: Cori rings what's within about a screen and a half (logged solid, new dashed)
@@ -782,7 +787,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // and her glitter only fly in play
     if (playing) drawStreaks(top, scene); // the speed warp, under the glitter
     if (playing) drawSwarm(top, scene);
-    if (playing) {
+    if (playing && !onShow) {
       drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost
       drawTieProgress(top, scene, CONSTELLATION_NAMES);
     }
@@ -795,7 +800,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       else g.beam = null;
     }
     // LOGGED stamps rising off the moth
-    if (playing && g.cori) {
+    if (playing && g.cori && !onShow) {
       const ts = toScreen(v);
       drawStamps(top, g.cori.scan.stamps, ts.X(f.moth.x), ts.Y(f.moth.y), g.cori.time, STAMP_TIME, prefersReducedMotion());
     }

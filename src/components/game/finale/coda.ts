@@ -46,8 +46,10 @@ interface Vec { x: number; y: number }
 // ── Tuning ────────────────────────────────────────────────────────────────
 /** The scene (and the recording) starts this long before bar 130 (s). */
 const PREROLL = 3;
-/** How far ahead of the music the leaders fly (s): eggs wait this long. */
-const AHEAD = 1.2;
+/** How far ahead of the music the leaders fly (s): eggs wait this long (owner: half a second more than 1.2). */
+const AHEAD = 1.7;
+/** How much wider than the play view the camera frames the coda (owner: "slightly bigger… to see the fireworks behind"). */
+const VIEW = 1.35;
 /** Their steady speed (sim units/s; the moth cruises at 8, boosts to 16). */
 const CRUISE = 10;
 /** Through the ring their speed falls away over about this long (s). */
@@ -359,7 +361,7 @@ export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, an
 export function codaPose(c: CodaScene, t: number, play: number): CodaPose {
   const l = leaders(c, t), music = railAt(c, musicS(c, t)).p;
   // Between where the fireworks are going up (behind) and the leaders (ahead)
-  const near = Math.max(play * 1.2, c.extent * 0.6), run = Math.max(play * 1.4, c.extent * 0.85), ring = Math.max(play * 1.8, c.extent * 1.3);
+  const near = VIEW * Math.max(play * 1.2, c.extent * 0.6), run = VIEW * Math.max(play * 1.4, c.extent * 0.85), ring = VIEW * Math.max(play * 1.8, c.extent * 1.3);
   const half = t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
   const k = 0.55, toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));
   const lx = music.x + (l.mid.x - music.x) * k, ly = music.y + (l.mid.y - music.y) * k;

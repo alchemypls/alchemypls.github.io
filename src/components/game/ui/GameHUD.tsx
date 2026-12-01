@@ -27,6 +27,8 @@ export default function GameHUD() {
   const resetProgress = useSurveyStore((s) => s.resetProgress);
   const showZoneLines = useSurveyStore((s) => s.showZoneLines);
   const toggleZoneLines = useSurveyStore((s) => s.toggleZoneLines);
+  // The finale: everything but Disengage stands back
+  const showtime = useSurveyStore((s) => s.showtime);
 
   // Focus comes here from LAUNCH SHIP (the shell goes inert), on the HUD rather
   // than on Disengage so a stray Enter / Space doesn't end the flight
@@ -73,7 +75,7 @@ export default function GameHUD() {
       </div>
 
       {/* Dev builds only (Shell): the dev controls, the controls hint and progress */}
-      {DEV && <Plate className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
+      {DEV && !showtime && <Plate className="absolute bottom-16 left-3 tablet:left-6 desktop:left-12 pointer-events-auto flex flex-col gap-2">
         {/* Zoom */}
         <div className="flex items-center gap-2">
           <span className={DEV_LABEL}>Zoom</span>
@@ -103,13 +105,13 @@ export default function GameHUD() {
         </div>
       </Plate>}
 
-      {/* C.O-R.I, riding on the butterfly */}
-      <CoriBubble />
+      {/* C.O-R.I, riding on the butterfly (quiet through the finale) */}
+      {!showtime && <CoriBubble />}
 
       {/* The survey Index, over the sky (the game keeps running) */}
-      <IndexScreen />
+      {!showtime && <IndexScreen />}
 
-      {DEV && <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
+      {DEV && !showtime && <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
         {/* Controls hint */}
         <div className="font-mono text-micro tracking-spaced text-text-faint uppercase leading-relaxed">
           WASD · move · Shift · thrust · hold LMB / space · silk · RMB / R · recall · C · ask C.O-R.I
