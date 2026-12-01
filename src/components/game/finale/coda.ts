@@ -127,11 +127,14 @@ type Lead = { moth: Vec; cori: Vec; mid: Vec };
 function musicAt(c: CodaScene, t: number): { mid: Vec; r: number; a: number } {
   const mid = railAt(c, musicS(c, t)).p;
   if (t < c.fff) return { mid, r: 0, a: 0 };
+  // A spiral up the run (one even turn), then through the
+  // ring it drifts to a stop and draws in (owner's video: a wide, fast
+  // spiral drew the moth's wake as huge arcs over the ending)
   const u = smooth((t - c.rollFrom) / (c.top - c.rollFrom));
-  const r = c.wrapR * 0.6 + c.extent * 0.32 * u;
-  // Turns quicken up the run, then ease off through the ring
-  const turns = t < c.top ? 2.5 * u * u : 2.5 + 0.5 * (1 - Math.exp(-(t - c.top) / 5)) * 4;
-  return { mid, r, a: turns * Math.PI * 2 };
+  const rTop = c.wrapR * 0.6 + c.extent * 0.18;
+  if (t < c.top) return { mid, r: c.wrapR * 0.6 + c.extent * 0.18 * u, a: u * Math.PI * 2 };
+  const k = 1 - Math.exp(-(t - c.top) / 3);
+  return { mid, r: rTop + (c.wrapR * 1.2 - rTop) * smooth((t - c.top) / 5), a: (1 + 0.35 * k) * Math.PI * 2 };
 }
 
 /** Cori and the moth at `t`: where the music will be AHEAD seconds on. */
