@@ -402,3 +402,13 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - 2026-12-01, owner: "speed up the moth and bfly by half a second ahead of the music. need a slightly bigger view, to see the fireworks behind and more of the scene. also let's remove most of the ui (cept the disengage) when the finale is playing."
   - The leaders fly 1.7 s ahead of the music (was 1.2), so eggs wait a little longer. The coda's camera frames 1.35× wider (`VIEW` in coda.ts).
   - While the finale or the coda plays, the UI stands back except Disengage: a `showtime` flag in the survey store, set by SkyPlay. The orb fades out (and goes inert). The HUD drops Cori's bubble, the Index and the dev controls. The canvas stops drawing the guides, the scanner and nearby rings, the slingshot, tie progress and LOGGED stamps. It all comes back when the show ends or you disengage. Checked headless on the dev server: the flag goes on and off with the coda, the orb fades out and back, no page errors.
+- 2026-12-01, owner: "work on the path for when they touch the stars (and also it makes the hit sound when they touch the node)… one could fly behind the star while one flies through it and they spin around the node 1-3 times passing each other… then spin off towards the string… a few types of these animations throughout the tour… build them to fit the timing better rather than trying to make them cool first."
+  - The finale's moves are their own module, `game/finale/moves.ts`, for the tour to reuse. Every move is a pair mirrored about its own axis, so the two always fly the same speed. Each has one knob that absorbs the timing:
+    - travel: waltz arcs, one a bar (knob: the arcs' height);
+    - spin: round a star, counter-rotating so they pass each other every half turn, ending side by side heading on (knob: 1–3 turns; a single turn can tighten to half its radius);
+    - orbit: a free spin for the ring.
+  - Moves hand over with a 0.25 s blend, so there are no corners. A spin starts at whichever angle and direction carries on best from the way they came in.
+  - The coda is now planned with it. At each star, a spin with as many turns as leave the next travel room to fly at cruise (this time: 1 tight, 1, 3 over the fff chord). Then travel to the next star, or swings into the middle for the run, and the ring.
+  - Measured: 10 units/s, between about 7 and 12.6 through the hand-overs. Checked headless: 64 eggs, no page errors, art unchanged.
+  - The star bump's sound no longer plays during the finale or the coda (the moth flies through stars on purpose there). Not tried by ear.
+  - Not done yet: drawing the one "behind" under the star (top-down, it has to be faked with draw order).

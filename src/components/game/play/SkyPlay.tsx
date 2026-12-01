@@ -587,7 +587,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         if (note.type === "land") playCue("silk.land");
         if (note.type === "miss") playCue("silk.miss");
         if (note.type === "recall") playCue("silk.recall");
-        if (note.type === "slam") playCue("slam", { gain: Math.min(1.5, note.speed / 12) });
+        // Not in the show: the moth flies a script there, through the stars on purpose
+        if (note.type === "slam" && !g.finale && !g.coda) playCue("slam", { gain: Math.min(1.5, note.speed / 12) });
       }
       w.out = [];
     }

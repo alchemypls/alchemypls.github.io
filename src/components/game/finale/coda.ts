@@ -7,18 +7,19 @@
  * Cori and the moth run ahead and lay eggs; the music hatches them (owner:
  * "not to have the moth/cori wait for the notes, but to kinda zoom ahead,
  * lay the eggs/bombs then the firework plays the note"):
- * - they fly the red string (the rail) at one steady speed (CRUISE),
- *   AHEAD seconds in front of the music, waltzing: between two stars they
- *   swing out in an arc a bar (3/4), one either side, crossing back
- *   through each other at each bar line and meeting on each star. The
- *   arcs are sized so the
- *   way between two stars takes exactly the music between their notes, so
- *   they never slow down or wait (owner: "they seem to have to wait or
- *   slow down for notes"); a gap too long to fly at CRUISE in the time
- *   (the full tour's jumps) is flown straight, faster;
- * - the run is three more swings at the same speed, from the last star to
- *   the middle, where they meet on its top note; through the ring they
- *   spiral out from the middle, slowing to a drift;
+ * - they fly at one steady speed (CRUISE), AHEAD seconds in front of the
+ *   music, with the moves in moves.ts, each fitted to its gap so they
+ *   never slow down or wait (owner: "they seem to have to wait or slow
+ *   down for notes"):
+ *   - at each star a spin (owner: "one could fly behind the star while one
+ *     flies through it and they spin around the node 1-3 times passing
+ *     each other… then spin off towards the string and onward"): through
+ *     the star together, out round it counter-rotating, as many turns as
+ *     the gap allows (a single turn tightens to fit), then off side by side;
+ *   - between stars waltz arcs, one a bar, crossing on each bar line;
+ *   - the run: three turns round the last star over the fff chord, then
+ *     swings to the middle, meeting there on the top note; the ring an
+ *     orbit opening out from it, slowing to a drift;
  * - wherever a note will sound they drop an egg: on the star for its note,
  *   wherever they are for the rest of the score (both hands) and the
  *   rolled run;
@@ -40,8 +41,7 @@
 
 import { ONSETS, RECORDING, SCORE } from "../song/recording";
 import { mulberry32 } from "../fx/util";
-
-interface Vec { x: number; y: number }
+import { type Leg, type Vec, bestSpinStart, fitLeg, fixedLeg, flightAt, headings, orbit, shapeLength, spin, spinExitOff, travel } from "./moves";
 
 // ── Tuning ────────────────────────────────────────────────────────────────
 /** The scene (and the recording) starts this long before bar 130 (s). */
@@ -54,8 +54,10 @@ const VIEW = 1.35;
 const CRUISE = 10;
 /** Through the ring their speed falls away over about this long (s). */
 const RING_EASE = 4;
-/** How round the waltz's arcs are (0: pointed; about 0.35: a round petal). */
-const PETAL = 0.35;
+/** A spin round a star: its radius (× the stars' wrap radius) and the most turns (owner: "1-3 times"). */
+const SPIN = { r: 1.3, maxTurns: 3 };
+/** Room a travel after a spin wants: at least this × the straight way, so it never has to rush. */
+const TRAVEL_ROOM = 1.1;
 /** The run (bar 138's roll) as this many swings, from the last star to the middle. */
 const RUN_SWINGS = 3;
 /** Seconds of ring after the top note before the scene ends. */
@@ -106,14 +108,6 @@ export interface CodaScene {
   legs: Leg[];
 }
 
-/**
- * A stretch of the leaders' flight over music time [t0, t1]: sampled
- * points, each a middle plus an offset the moth takes and Cori mirrors
- * (`n`, flipped for her), with arc length (the mean of her way and his, so
- * where the string bends neither rushes). `go(tau)` says how far along (arc length) they are at `tau`.
- */
-interface Leg { t0: number; t1: number; mid: Vec[]; n: Vec[]; cum: number[]; go: (tau: number) => number }
-
 const smooth = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * x * (x * (x * 6 - 15) + 10); };
 
 /** Catmull-Rom through `pts` (ends doubled), `per` samples a segment. */
@@ -162,78 +156,9 @@ function musicS(c: Pick<CodaScene, "keys">, t: number): number {
 
 type Lead = { moth: Vec; cori: Vec; mid: Vec };
 
-const SAMPLES = 1500;
-
-/** Sample `shape(u, k)` (a middle and the moth's offset) over u in [0, 1]. */
-function sampleLeg(shape: (u: number, k: number) => { mid: Vec; n: Vec }, k: number) {
-  const mid: Vec[] = [], n: Vec[] = [], cum = [0];
-  for (let i = 0; i <= SAMPLES; i++) {
-    const p = shape(i / SAMPLES, k);
-    mid.push(p.mid); n.push(p.n);
-    if (i) {
-      const dx = p.mid.x - mid[i - 1].x, dy = p.mid.y - mid[i - 1].y, ex = p.n.x - n[i - 1].x, ey = p.n.y - n[i - 1].y;
-      cum.push(cum[i - 1] + (Math.hypot(dx + ex, dy + ey) + Math.hypot(dx - ex, dy - ey)) / 2);
-    }
-  }
-  return { mid, n, cum };
-}
-
-/**
- * A leg whose way is `len` long: `k` (how loopy the shape is; its length
- * grows with k) found by bisection in [0, kMax]. If even k = 0 is longer,
- * it's flown as that (faster).
- */
-function fitLeg(t0: number, t1: number, len: number, shape: (u: number, k: number) => { mid: Vec; n: Vec }, kMax: number, ease?: (tau: number) => number): Leg {
-  let lo = 0, hi = kMax, best = sampleLeg(shape, 0);
-  if (best.cum[SAMPLES] < len) {
-    for (let it = 0; it < 30; it++) {
-      const k = (lo + hi) / 2, s = sampleLeg(shape, k);
-      if (s.cum[SAMPLES] < len) lo = k; else hi = k;
-      best = s;
-    }
-  }
-  const L = best.cum[SAMPLES];
-  // Steady by default: arc length in proportion to time
-  const frac = ease ?? ((tau: number) => (tau - t0) / (t1 - t0));
-  return { t0, t1, ...best, go: (tau) => L * Math.max(0, Math.min(1, frac(tau))) };
-}
-
-/** The point `s` along a leg, for the moth (side 1) or Cori (side -1). */
-function legAt(l: Leg, s: number): { mid: Vec; moth: Vec; cori: Vec } {
-  const { cum } = l;
-  let lo = 0, hi = cum.length - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
-  const u = cum[hi] > cum[lo] ? Math.max(0, Math.min(1, (s - cum[lo]) / (cum[hi] - cum[lo]))) : 0;
-  const L = (a: Vec, b: Vec) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
-  const mid = L(l.mid[lo], l.mid[hi]), n = L(l.n[lo], l.n[hi]);
-  return { mid, moth: { x: mid.x + n.x, y: mid.y + n.y }, cori: { x: mid.x - n.x, y: mid.y - n.y } };
-}
-
-/**
- * The waltz from `a` to `b` over `bars` bars: they part and swing out in
- * an arc a bar, the moth to one side and Cori the other, crossing back
- * through each other on the line at each bar line and swapping sides.
- * Along the straight way between the two, so they mirror exactly (a bend
- * would make the inside arc bunch up and the outside one race); the
- * string between two stars bows only a little off it. k is the arcs'
- * height: a short gap with a long wait gets tall arcs, spread out rather
- * than piled up in loops.
- */
-function waltz(a: Vec, b: Vec, bars: number) {
-  const D = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6, t = { x: (b.x - a.x) / D, y: (b.y - a.y) / D };
-  return (u: number, h: number) => {
-    // Rounded into petals: along the way at the arc's tip, back a little where they cross
-    const ph = Math.PI * bars * u, along = D * u - PETAL * h * Math.sin(2 * ph), off = h * Math.sin(ph);
-    return { mid: { x: a.x + t.x * along, y: a.y + t.y * along }, n: { x: -t.y * off, y: t.x * off } };
-  };
-}
-
 /** Cori and the moth at `t`: on their flight, AHEAD seconds before the music gets there. */
 function leaders(c: CodaScene, t: number): Lead {
-  const tau = t + AHEAD, legs = c.legs;
-  const l = legs.find((g) => tau < g.t1) ?? legs[legs.length - 1];
-  const p = legAt(l, l.go(Math.max(l.t0, tau)));
-  return { moth: p.moth, cori: p.cori, mid: p.mid };
+  return flightAt(c.legs, t + AHEAD);
 }
 
 /**
@@ -280,28 +205,40 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
     fff, rollFrom: fff + 0.5, top, legs: [],
   };
 
-  // Their flight: waltz in to the first star, from star to star, then the
-  // run into the middle and the ring
+  // Their flight (moves.ts): travel in to the first star; at each star a
+  // spin, then travel on to the next (the last: to the middle, for the run);
+  // the ring an orbit round the middle. Each move fits its gap: a spin gets
+  // as many turns (up to 3) as leave the travel after it room to fly at
+  // CRUISE, and the travel's arcs take up the rest.
   const bars = (t0: number, t1: number) => Math.max(1, Math.round((beatAt(t1) - beatAt(t0)) / 3));
-  const stops = [{ t: start + AHEAD, p: entry }, ...nodes.map((n) => ({ t: n.at, p: n.p }))];
-  for (let i = 0; i + 1 < stops.length; i++) {
-    const a = stops[i], b = stops[i + 1];
-    c.legs.push(fitLeg(a.t, b.t, CRUISE * (b.t - a.t), waltz(a.p, b.p, bars(a.t, b.t)), extent * 3));
-  }
-  // The run: still waltzing, from the last star to the middle, meeting
-  // there on the top note (a spiral round a moving middle sped one of
-  // them up and slowed the other)
-  const last = nodes[nodes.length - 1];
-  c.legs.push(fitLeg(fff, top, CRUISE * (top - fff), waltz(last.p, center, RUN_SWINGS), extent * 3));
-  // The ring: from the middle a spiral opening out, their speed easing away
-  // (round a still middle, so the two keep even). k: how many turns.
+  const spinR = wrapR * SPIN.r;
+  c.legs.push(fitLeg("travel", start + AHEAD, nodes[0].at, CRUISE * (nodes[0].at - start - AHEAD), travel(entry, nodes[0].p, bars(start + AHEAD, nodes[0].at)), extent * 3));
+  const targets = [...nodes.slice(1).map((n) => ({ t: n.at, p: n.p, swings: 0 })), { t: top, p: center, swings: RUN_SWINGS }];
+  nodes.forEach((n, k) => {
+    const to = targets[k], gap = to.t - n.at;
+    const axis = { x: to.p.x - n.p.x, y: to.p.y - n.p.y }, D = Math.hypot(axis.x, axis.y);
+    const { th0, dir } = bestSpinStart(axis, headings(c.legs[c.legs.length - 1], "end"));
+    let leg: Leg | null = null;
+    // The most turns that fit; one turn can tighten (to half the radius) to fit
+    let r = spinR;
+    for (const [turns, f] of [...Array.from({ length: SPIN.maxTurns }, (_, i) => [SPIN.maxTurns - i, 1]), [1, 0.8], [1, 0.65], [1, 0.5]]) {
+      if (leg) break;
+      const shape = spin(n.p, axis, spinR * f, turns, th0, dir);
+      const T = shapeLength(shape, 0) / CRUISE;
+      if (gap - T >= (D * TRAVEL_ROOM) / CRUISE) { leg = fixedLeg("spin", n.at, shape, 0, CRUISE); r = spinR * f; }
+    }
+    const from = leg ? leg.t1 : n.at, off = leg ? spinExitOff(r, dir) : 0;
+    if (leg) c.legs.push(leg);
+    c.legs.push(fitLeg("travel", from, to.t, CRUISE * (to.t - from), travel(n.p, to.p, to.swings || bars(from, to.t), off), extent * 3));
+  });
+  // The ring: from the middle an orbit opening out, their speed easing away
   const rRing = Math.max(wrapR * 1.5, extent * 0.3), tEnd = c.end + AHEAD;
-  const away = { x: center.x - last.p.x, y: center.y - last.p.y }, a0 = Math.atan2(away.y, away.x);
+  const into = headings(c.legs[c.legs.length - 1], "end");
+  const ringAxis = { x: into.moth.x + into.cori.x, y: into.moth.y + into.cori.y };
+  const ring = bestSpinStart(Math.hypot(ringAxis.x, ringAxis.y) > 0.1 ? ringAxis : into.moth, into);
   const ringFrac = (tau: number) => (1 - Math.exp(-(tau - top) / RING_EASE)) / (1 - Math.exp(-(tEnd - top) / RING_EASE));
-  c.legs.push(fitLeg(top, tEnd, CRUISE * RING_EASE * (1 - Math.exp(-(tEnd - top) / RING_EASE)), (u, turns) => {
-    const r = rRing * (1 - (1 - u) ** 2), a = a0 + Math.PI * 2 * turns * u;
-    return { mid: center, n: { x: r * Math.cos(a), y: r * Math.sin(a) } };
-  }, 12, ringFrac));
+  c.legs.push(fitLeg("orbit", top, tEnd, CRUISE * RING_EASE * (1 - Math.exp(-(tEnd - top) / RING_EASE)),
+    orbit(center, Math.hypot(ringAxis.x, ringAxis.y) > 0.1 ? ringAxis : into.moth, rRing, ring.th0, ring.dir), 12, ringFrac));
 
   // The eggs. A star's: on the star, laid as they pass it.
   for (const n of nodes) c.eggs.push({ drop: n.at - AHEAD, at: n.at, x: n.p.x, y: n.p.y, size: SIZE.star, kind: "star", s: n.s });
