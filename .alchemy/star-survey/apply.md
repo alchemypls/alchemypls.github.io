@@ -413,3 +413,16 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - The star bump's sound no longer plays during the finale or the coda (the moth flies through stars on purpose there). Not tried by ear.
   - Not done yet: drawing the one "behind" under the star (top-down, it has to be faked with draw order).
 - 2026-12-01, owner: "speed up the moth and cori another half second. and then add the partner behind." The leaders fly 2.2 s ahead of the music. During the show Cori is drawn on the lower game canvas, under the stars' flames, so she passes behind each star while the moth flies through it. Not yet seen on screen (the owner is testing).
+- 2026-12-01, owner: "put cori's layer in between the star and the firework (when she does the walk behind the star) and then go ahead and try to map the full tour… we run through the tour a few times polishing the animations, effects, and timings."
+  - Cori drops under the stars' flames (over the fireworks) only while she's passing a star; the rest of the time she's on top as usual.
+  - The full tour, `game/finale/tour.ts`, run from the console with `__tour()` in play. The whole recording, one constellation a scene, cutting between them:
+    - A: Cas → And → Peg; B: Aqr → PsA → Gru → Phe → Scl → Cet; A′: Psc → Ari → Per; then the coda (Tri).
+    - Each part's time is shared among its constellations by size, snapped to bar lines.
+    - A scene enters from the side nearest the last one and takes the run of stars it has time for at 14 units/s, in line order: 2 to 5 stars a scene.
+    - Each star gets a spin on a beat. A star only snaps to a beat that leaves the way in enough time; B ends on held notes where one beat lasts about 2 s.
+    - Eggs come from every score note in the scene, laid by the leaders as in the coda.
+  - SkyPlay runs a list of scenes (the coda is a one-scene list). At each cut the camera jumps and the trails reset.
+  - The coda shares the star planner (`planStars` in moves.ts); its flight is unchanged.
+  - Checked by script on the real sky: every star spins, and speeds stay at 9.6–17.7 units/s (cruise 14 plus the hand-over blends).
+  - Rode headless start to finish: 13 scenes in order, no page errors, art unchanged.
+  - Seen on the ride, not fixed yet: the fireworks behind often sit at the screen's edge (at 14 units/s, 2.2 s ahead is about a screen apart), and the string's pluck ripples read as red zigzags.

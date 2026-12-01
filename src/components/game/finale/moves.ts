@@ -205,3 +205,34 @@ export function orbit(c: Vec, axis: Vec, r: number, th0: number, dir: 1 | -1): S
     return { mid: { x: c.x + a.x * x, y: c.y + a.y * x }, n: { x: nr.x * y, y: nr.y * y } };
   };
 }
+
+// ── Planning ───────────────────────────────────────────────────────────────
+
+/**
+ * At each star a spin, then travel on to where it goes next. `stars[k]`:
+ * when they're through star k and where it is; `next[k]`: where they go
+ * after it, by when (swings: arcs for that travel; 0: one a bar). A spin
+ * gets as many turns (up to maxTurns) as leave the travel after it `room`
+ * × the straight way at `cruise`; a single turn can tighten to half its
+ * radius to fit; failing that, no spin. The travel's arcs take up the rest.
+ * Appends to `legs` (whose last leg brings them to the first star).
+ */
+export function planStars(
+  legs: Leg[], stars: readonly { t: number; p: Vec }[], next: readonly { t: number; p: Vec; swings: number }[],
+  o: { cruise: number; spinR: number; maxTurns: number; room: number; kMax: number; bars: (t0: number, t1: number) => number },
+) {
+  stars.forEach((n, k) => {
+    const to = next[k], gap = to.t - n.t;
+    const axis = { x: to.p.x - n.p.x, y: to.p.y - n.p.y }, D = Math.hypot(axis.x, axis.y);
+    const { th0, dir } = bestSpinStart(axis, headings(legs[legs.length - 1], "end"));
+    let leg: Leg | null = null, r = o.spinR;
+    const tries = [...Array.from({ length: o.maxTurns }, (_, i) => [o.maxTurns - i, 1]), [1, 0.8], [1, 0.65], [1, 0.5]];
+    for (const [turns, f] of tries) {
+      const shape = spin(n.p, axis, o.spinR * f, turns, th0, dir);
+      if (gap - shapeLength(shape, 0) / o.cruise >= (D * o.room) / o.cruise) { leg = fixedLeg("spin", n.t, shape, 0, o.cruise); r = o.spinR * f; break; }
+    }
+    const from = leg ? leg.t1 : n.t, off = leg ? spinExitOff(r, dir) : 0;
+    if (leg) legs.push(leg);
+    legs.push(fitLeg("travel", from, to.t, o.cruise * (to.t - from), travel(n.p, to.p, to.swings || o.bars(from, to.t), off), o.kMax));
+  });
+}

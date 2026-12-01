@@ -41,13 +41,13 @@
 
 import { ONSETS, RECORDING, SCORE } from "../song/recording";
 import { mulberry32 } from "../fx/util";
-import { type Leg, type Vec, bestSpinStart, fitLeg, fixedLeg, flightAt, headings, orbit, shapeLength, spin, spinExitOff, travel } from "./moves";
+import { type Leg, type Vec, bestSpinStart, fitLeg, flightAt, headings, orbit, planStars, travel } from "./moves";
 
 // ── Tuning ────────────────────────────────────────────────────────────────
 /** The scene (and the recording) starts this long before bar 130 (s). */
 const PREROLL = 3;
 /** How far ahead of the music the leaders fly (s): eggs wait this long (owner: 1.2, then half a second more twice). */
-const AHEAD = 2.2;
+export const AHEAD = 2.2;
 /** How much wider than the play view the camera frames the coda (owner: "slightly bigger… to see the fireworks behind"). */
 const VIEW = 1.35;
 /** Their steady speed (sim units/s; the moth cruises at 8, boosts to 16). */
@@ -63,7 +63,7 @@ const RUN_SWINGS = 3;
 /** Seconds of ring after the top note before the scene ends. */
 const RING = 16;
 /** Firework sizes (× the game's firework size): a star's note, a score note (+ per extra note in the chord), the run, the top. */
-const SIZE = { star: 1.1, note: 0.25, chord: 0.05, run: 0.3, trill: 0.15, topStar: 1.6, topMiddle: 2.2 };
+export const SIZE = { star: 1.1, note: 0.25, chord: 0.05, run: 0.3, trill: 0.15, topStar: 1.6, topMiddle: 2.2 };
 /** The trill's shimmer: eggs a second. */
 const TRILL_RATE = 8;
 
@@ -82,7 +82,7 @@ export function beatTime(b: number): number {
   return B[i] + (B[i + 1] - B[i]) * (b - i);
 }
 /** Score beat at recording second `t` (the inverse). */
-function beatAt(t: number): number {
+export function beatAt(t: number): number {
   const B = RECORDING.beats;
   let lo = 0, hi = B.length - 1;
   if (t <= B[0]) return 0;
@@ -106,12 +106,16 @@ export interface CodaScene {
   fff: number; rollFrom: number; top: number;
   /** The leaders' flight, leg by leg, in music time (they fly it AHEAD early). */
   legs: Leg[];
+  /** The camera's half-height as × the play view's, when set (the tour's scenes; the coda frames itself). */
+  frame?: number;
+  /** The constellation (tour scenes). */
+  group?: string;
 }
 
 const smooth = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * x * (x * (x * 6 - 15) + 10); };
 
 /** Catmull-Rom through `pts` (ends doubled), `per` samples a segment. */
-function spline(pts: Vec[], per: number): Vec[] {
+export function spline(pts: Vec[], per: number): Vec[] {
   const p = [pts[0], ...pts, pts[pts.length - 1]], out: Vec[] = [];
   for (let i = 1; i < p.length - 2; i++) {
     const [a, b, c, d] = [p[i - 1], p[i], p[i + 1], p[i + 2]];
@@ -142,7 +146,7 @@ function railAt(c: Pick<CodaScene, "rail" | "cum">, s: number): { p: Vec; t: Vec
  * a monotone cubic (Fritsch–Carlson), so it flows through each star without
  * stopping and never runs backwards.
  */
-function musicS(c: Pick<CodaScene, "keys">, t: number): number {
+export function musicS(c: Pick<CodaScene, "keys">, t: number): number {
   const K = c.keys, n = K.length;
   if (t <= K[0].t) return K[0].s;
   if (t >= K[n - 1].t) return K[n - 1].s;
@@ -165,18 +169,32 @@ function leaders(c: CodaScene, t: number): Lead {
  * Build the coda from Triangulum's stars (sky indices, positions) and its
  * constellation lines. Stars are ridden in line order from one end.
  */
-export function buildCoda(stars: { i: number; x: number; y: number }[], lines: { a: number; b: number }[]): CodaScene {
-  // Line order: start at a star with one line, walk the lines
+type Star = { i: number; x: number; y: number };
+
+/**
+ * A constellation's stars in line order: from an end star (one line; the
+ * one nearest `from` when given), along the lines, jumping to the nearest
+ * unvisited star at a branch's end.
+ */
+export function lineOrder(stars: Star[], lines: { a: number; b: number }[], from?: Vec | null): Star[] {
   const deg = new Map<number, number[]>();
   for (const { a, b } of lines) { deg.set(a, [...(deg.get(a) ?? []), b]); deg.set(b, [...(deg.get(b) ?? []), a]); }
   const byI = new Map(stars.map((s) => [s.i, s]));
-  let cur = stars.find((s) => (deg.get(s.i)?.length ?? 0) === 1) ?? [...stars].sort((p, q) => p.x - q.x)[0];
+  const ends = stars.filter((s) => (deg.get(s.i)?.length ?? 0) === 1);
+  const pool = ends.length ? ends : stars;
+  let cur = from ? [...pool].sort((p, q) => Math.hypot(p.x - from.x, p.y - from.y) - Math.hypot(q.x - from.x, q.y - from.y))[0]
+    : ends[0] ?? [...stars].sort((p, q) => p.x - q.x)[0];
   const order = [cur];
   while (order.length < stars.length) {
     const next = (deg.get(cur.i) ?? []).map((j) => byI.get(j)).find((s) => s && !order.includes(s))
       ?? stars.filter((s) => !order.includes(s)).sort((p, q) => Math.hypot(p.x - cur.x, p.y - cur.y) - Math.hypot(q.x - cur.x, q.y - cur.y))[0];
     order.push(next!); cur = next!;
   }
+  return order;
+}
+
+/** A set of stars' middle, size across, and the radius to loop round one (from the closest pair). */
+export function geometry(stars: Star[]): { center: Vec; extent: number; wrapR: number } {
   const center = { x: stars.reduce((s, p) => s + p.x, 0) / stars.length, y: stars.reduce((s, p) => s + p.y, 0) / stars.length };
   let extent = 0, minGap = Infinity;
   for (const p of stars) for (const q of stars) {
@@ -184,8 +202,12 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
     extent = Math.max(extent, d);
     if (p !== q) minGap = Math.min(minGap, d);
   }
-  extent = Math.max(extent, 4);
-  const wrapR = Math.max(1.5, Math.min(3, 0.25 * (isFinite(minGap) ? minGap : 6)));
+  return { center, extent: Math.max(extent, 4), wrapR: Math.max(1.5, Math.min(3, 0.25 * (isFinite(minGap) ? minGap : 6))) };
+}
+
+export function buildCoda(stars: Star[], lines: { a: number; b: number }[]): CodaScene {
+  const order = lineOrder(stars, lines);
+  const { center, extent, wrapR } = geometry(stars);
 
   // The rail comes in from outside the first star, through the three, and
   // ends at the middle (where the run climbs)
@@ -214,23 +236,7 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
   const spinR = wrapR * SPIN.r;
   c.legs.push(fitLeg("travel", start + AHEAD, nodes[0].at, CRUISE * (nodes[0].at - start - AHEAD), travel(entry, nodes[0].p, bars(start + AHEAD, nodes[0].at)), extent * 3));
   const targets = [...nodes.slice(1).map((n) => ({ t: n.at, p: n.p, swings: 0 })), { t: top, p: center, swings: RUN_SWINGS }];
-  nodes.forEach((n, k) => {
-    const to = targets[k], gap = to.t - n.at;
-    const axis = { x: to.p.x - n.p.x, y: to.p.y - n.p.y }, D = Math.hypot(axis.x, axis.y);
-    const { th0, dir } = bestSpinStart(axis, headings(c.legs[c.legs.length - 1], "end"));
-    let leg: Leg | null = null;
-    // The most turns that fit; one turn can tighten (to half the radius) to fit
-    let r = spinR;
-    for (const [turns, f] of [...Array.from({ length: SPIN.maxTurns }, (_, i) => [SPIN.maxTurns - i, 1]), [1, 0.8], [1, 0.65], [1, 0.5]]) {
-      if (leg) break;
-      const shape = spin(n.p, axis, spinR * f, turns, th0, dir);
-      const T = shapeLength(shape, 0) / CRUISE;
-      if (gap - T >= (D * TRAVEL_ROOM) / CRUISE) { leg = fixedLeg("spin", n.at, shape, 0, CRUISE); r = spinR * f; }
-    }
-    const from = leg ? leg.t1 : n.at, off = leg ? spinExitOff(r, dir) : 0;
-    if (leg) c.legs.push(leg);
-    c.legs.push(fitLeg("travel", from, to.t, CRUISE * (to.t - from), travel(n.p, to.p, to.swings || bars(from, to.t), off), extent * 3));
-  });
+  planStars(c.legs, nodes.map((n) => ({ t: n.at, p: n.p })), targets, { cruise: CRUISE, spinR, maxTurns: SPIN.maxTurns, room: TRAVEL_ROOM, kMax: extent * 3, bars });
   // The ring: from the middle an orbit opening out, their speed easing away
   const rRing = Math.max(wrapR * 1.5, extent * 0.3), tEnd = c.end + AHEAD;
   const into = headings(c.legs[c.legs.length - 1], "end");
@@ -299,7 +305,7 @@ export function codaPose(c: CodaScene, t: number, play: number): CodaPose {
   const l = leaders(c, t), music = railAt(c, musicS(c, t)).p;
   // Between where the fireworks are going up (behind) and the leaders (ahead)
   const near = VIEW * Math.max(play * 1.2, c.extent * 0.6), run = VIEW * Math.max(play * 1.4, c.extent * 0.85), ring = VIEW * Math.max(play * 1.8, c.extent * 1.3);
-  const half = t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
+  const half = c.frame ? VIEW * play * c.frame : t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
   const k = 0.55, toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));
   const lx = music.x + (l.mid.x - music.x) * k, ly = music.y + (l.mid.y - music.y) * k;
   return { moth: l.moth, cori: l.cori, look: { x: lx + (c.center.x - lx) * toMid, y: ly + (c.center.y - ly) * toMid }, half };
