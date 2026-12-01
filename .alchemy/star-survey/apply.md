@@ -426,3 +426,8 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Checked by script on the real sky: every star spins, and speeds stay at 9.6–17.7 units/s (cruise 14 plus the hand-over blends).
   - Rode headless start to finish: 13 scenes in order, no page errors, art unchanged.
   - Seen on the ride, not fixed yet: the fireworks behind often sit at the screen's edge (at 14 units/s, 2.2 s ahead is about a screen apart), and the string's pluck ripples read as red zigzags.
+
+## Opening: SKIP › before the sky loads (2026-12-01)
+
+- Bug: SKIP › clicked before the sky had mounted left space black for good. `spaceOn()` looked up `#space-cover` by id, found nothing, and the cover mounted later and stayed.
+- Fix: the Scene now owns its cover and calls `coverOff()` once the Opening has docked and the sky has drawn, in either order. An early skip turns the site on at once and the sky flickers on when it's ready (about 4 s in a headless check).

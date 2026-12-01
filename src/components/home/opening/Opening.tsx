@@ -20,25 +20,30 @@ const FLICKER: Keyframe[] = [
 ];
 
 /**
- * Space turns on: the sky's cover flickers off, then every [data-draw-in]
+ * Space turns on: every [data-draw-in]
  * part of the site flickers on as the pulse from the orb reaches it, nearest
  * first. Calm: everything fades in together.
  */
+/**
+ * The sky's cover flickers off. The Scene calls it once space is on and the
+ * sky has drawn, in whichever order those come (SKIP › can beat the sky's
+ * load, even its mount).
+ */
+export function coverOff(cover: HTMLElement) {
+  const calm = prefersReducedMotion();
+  const a = cover.animate(
+    calm ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0.3, offset: 0.2 }, { opacity: 0.85, offset: 0.35 }, { opacity: 0.1, offset: 0.6 }, { opacity: 0.5, offset: 0.75 }, { opacity: 0 }],
+    { duration: calm ? 300 : 900, easing: "linear", fill: "forwards" },
+  );
+  a.onfinish = () => (cover.style.display = "none");
+}
+
 function spaceOn() {
   const root = document.documentElement;
   const calm = prefersReducedMotion();
-  const cover = document.getElementById("space-cover");
   const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-draw-in]"));
   for (const el of parts) el.style.opacity = "0";
   root.removeAttribute("data-opening");
-
-  if (cover) {
-    const a = cover.animate(
-      calm ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0.3, offset: 0.2 }, { opacity: 0.85, offset: 0.35 }, { opacity: 0.1, offset: 0.6 }, { opacity: 0.5, offset: 0.75 }, { opacity: 0 }],
-      { duration: calm ? 300 : 900, easing: "linear", fill: "forwards" },
-    );
-    a.onfinish = () => (cover.style.display = "none");
-  }
 
   // The UI after the sky: a beat, then the ring from the orb draws it in
   const start = calm ? 150 : 600;
