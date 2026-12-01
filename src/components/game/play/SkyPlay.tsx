@@ -62,7 +62,7 @@ import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
 import { RideStop, RideView, buildRide } from "../fx/finaleRide";
 import { playCue, songLevel } from "@/components/shared/lib/sound";
-import { CodaScene, buildCoda, codaEvents, codaPose, drawRail } from "../finale/coda";
+import { CodaScene, buildCoda, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
 import { FINALE_LEAD, FINALE_TIME, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
@@ -598,12 +598,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         const once = { ...TUNING, persistent: false };
         for (const e of codaEvents(c.scene, c.last, t)) {
           const seed = Math.floor(Math.random() * 2 ** 31), rotation = Math.random() * Math.PI * 2;
-          if (e.kind === "star") addPiece(w.run, { seed, x: e.x, y: e.y, size: TUNING.fireworkSize * 1.6, rotation }, once);
-          else if (e.kind === "burst") addPiece(w.run, { seed, x: e.x, y: e.y, size: TUNING.fireworkSize * e.size, rotation }, once);
-          else {
-            for (const st of e.stars) addPiece(w.run, { seed: Math.floor(Math.random() * 2 ** 31), x: st.x, y: st.y, size: TUNING.fireworkSize * 2.2, rotation: Math.random() * 7 }, once);
-            addPiece(w.run, { seed, x: e.center.x, y: e.center.y, size: TUNING.fireworkSize * 3.2, rotation }, once);
-          }
+          if (e.kind === "top") {
+            for (const st of e.stars) addPiece(w.run, { seed: Math.floor(Math.random() * 2 ** 31), x: st.x, y: st.y, size: TUNING.fireworkSize * e.starSize, rotation: Math.random() * 7 }, once);
+            addPiece(w.run, { seed, x: e.center.x, y: e.center.y, size: TUNING.fireworkSize * e.size, rotation }, once);
+          } else addPiece(w.run, { seed, x: e.x, y: e.y, size: TUNING.fireworkSize * e.size, rotation }, once);
         }
         c.last = t;
       }
@@ -759,7 +757,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     drawStrings(ctx, scene);
     if (playing && g.coda) {
       const ts = toScreen(v);
-      drawRail(ctx, g.coda.scene, excerptTime() ?? g.coda.scene.start, songLevel(), ts.X, ts.Y, ts.R);
+      const t = excerptTime() ?? g.coda.scene.start;
+      drawRail(ctx, g.coda.scene, t, songLevel(), ts.X, ts.Y, ts.R);
+      drawEggs(ctx, g.coda.scene, t, ts.X, ts.Y, ts.R);
     } else drawSilk(ctx, scene);
     // The pulse lights the overlay's lines as it passes (fireworks keep their colours)
     pulseBand(ctx, scene.proj.line, v.w, v.h);
