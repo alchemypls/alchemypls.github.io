@@ -96,6 +96,7 @@ export function stopSong() {
   queue.length = 0;
   cursor = 0;
   finale = null;
+  excerpt = null;
   stopNotes();
 }
 
@@ -166,3 +167,32 @@ export function finaleElapsed(): number | null {
 }
 
 export function endFinale() { finale = null; }
+
+// ── Excerpts (a scene prototyped on its own, e.g. the coda) ────────────────
+
+/** at: audio-clock time the recording's 0 s lines up with, null while it loads. */
+let excerpt: { from: number; at: number | null; audio: boolean } | null = null;
+
+/** Play the recording from `from` s (after it loads; a lead of 0.3 s). */
+export function startExcerpt(from: number) {
+  stopSong();
+  const now = audioNow();
+  const me: { from: number; at: number | null; audio: boolean } = { from, at: null, audio: now !== null };
+  excerpt = me;
+  if (now === null) { me.at = performance.now() / 1000 + 0.3 - from; return; }
+  void loadRecording(RECORDING.url).then((buf) => {
+    const t = audioNow();
+    if (excerpt !== me || t === null) return;
+    me.at = t + 0.3 - from;
+    if (buf) playRecording(buf, t + 0.3, 0.9, from);
+  });
+}
+
+/** Where the excerpt is in the recording (s), held at its start while it loads; null when none plays. */
+export function excerptTime(): number | null {
+  if (!excerpt) return null;
+  if (excerpt.at === null) return excerpt.from - 0.3;
+  return clock(excerpt.audio) - excerpt.at;
+}
+
+export function endExcerpt() { excerpt = null; }

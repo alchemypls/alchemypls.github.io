@@ -61,8 +61,9 @@ import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
 import { RideStop, RideView, buildRide } from "../fx/finaleRide";
-import { playCue } from "@/components/shared/lib/sound";
-import { FINALE_LEAD, FINALE_TIME, endFinale, finaleElapsed, pumpSong, setSongTotals, songUnlock, startFinale, stopSong } from "../song/song";
+import { playCue, songLevel } from "@/components/shared/lib/sound";
+import { CodaScene, buildCoda, codaEvents, codaPose, drawRail } from "../finale/coda";
+import { FINALE_LEAD, FINALE_TIME, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -193,6 +194,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     loggedHeard: -1,
     /** Constellations charted whose song stretch waits for their last firework. */
     pendingCharts: new Set<string>(),
+    /** The coda prototype (dev, __coda()): Triangulum on bars 130–138, Cori and the moth leading. `last`: the recording time already handled. */
+    coda: null as { scene: CodaScene; last: number } | null,
     /** The finale: Cori plays the whole song with every firework (the unlocks, in the player's order). */
     finale: null as {
       plan: { key: string; at: number; dur: number }[];
@@ -272,8 +275,19 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     const finale = () => { game.current.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null }; };
-    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale });
-  }, [scene, finaleOrder]);
+    // The coda on its own: Triangulum, bars 130–138 of the recording
+    const coda = () => {
+      const g = game.current;
+      if (!sky) return;
+      const idx = sky.groups.get("Tri") ?? [];
+      const scene = buildCoda(idx.map((i) => ({ i, x: sky.stars[i].x, y: sky.stars[i].y })), sky.lines.filter((l) => l.group === "Tri"));
+      g.finale = null;
+      recall(g.world, TUNING);
+      startExcerpt(scene.start);
+      g.coda = { scene, last: scene.start };
+    };
+    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale, __coda: coda });
+  }, [scene, finaleOrder, sky]);
 
   // Load the sky + this player's art
   useEffect(() => {
@@ -462,6 +476,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       boost: playing && (g.keys.has("shift") || orbInput.boost),
       hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ")),
     };
+    // The coda: Cori and the moth fly the script, not the stick. Its clock is
+    // the recording's; each substep below gets its share of this frame's time
+    const coda = playing ? g.coda : null;
+    const codaT = coda ? excerptTime() : null;
+    if (coda) { input.ix = 0; input.iy = 0; input.boost = false; input.hold = false; }
+    const codaSteps = Math.min(MAX_SUBSTEPS, Math.floor((g.acc + Math.min(0.1, delta)) / FIXED_DT));
+    const codaPlay = (size.height / 2) / PLAY_PX_PER_UNIT;
     // The site: the moth lives in his tank, the orb stick's disc (Orb: docked),
     // swimming about at random; he doesn't follow the stick
     const orbAt = orbCenter();
@@ -509,6 +530,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     while (g.acc >= FIXED_DT && n < MAX_SUBSTEPS) {
       // The field's edges hold the moth only in play (his tank can sit past them)
       stepWorld(w, input, TUNING, FIXED_DT, playing ? bounds : undefined);
+      if (coda && codaT !== null) {
+        const t = codaT - (codaSteps - 1 - n) * FIXED_DT;
+        const p = codaPose(coda.scene, t, codaPlay), q = codaPose(coda.scene, t - FIXED_DT, codaPlay);
+        f.vel = { x: (p.moth.x - q.moth.x) / FIXED_DT, y: (p.moth.y - q.moth.y) / FIXED_DT };
+        f.moth = { ...p.moth };
+        w.silk.butterfly = { ...p.cori };
+      }
       if (!playing && vw.scale > 0 && Math.hypot(park.x - f.moth.x, park.y - f.moth.y) * vw.scale > Math.max(24, discR * 4)) {
         // Away from his tank (the first sight of the site, back from play):
         // he beams in (Opening: recall)
@@ -529,7 +557,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // ── What happened → C.O-R.I, and the survey store ─────────────────────
     g.cori ??= createCoriWatch();
     stepCori(g.cori, w, sky, w.out, Math.min(0.1, delta), {
-      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.finale,
+      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.finale || !!g.coda,
       inputActive: input.ix !== 0 || input.iy !== 0 || input.boost || input.hold,
     });
     if (w.out.length) {
@@ -560,6 +588,26 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       useSurveyLog.getState().setFinale();
       g.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null };
     }
+    if (g.coda) {
+      const c = g.coda, t = excerptTime();
+      if (t === null || !playing || t > c.scene.end) {
+        if (!playing) stopSong(); else endExcerpt();
+        g.coda = null;
+      } else if (t > c.last) {
+        // Its fireworks play and fade: they aren't kept in the player's art
+        const once = { ...TUNING, persistent: false };
+        for (const e of codaEvents(c.scene, c.last, t)) {
+          const seed = Math.floor(Math.random() * 2 ** 31), rotation = Math.random() * Math.PI * 2;
+          if (e.kind === "star") addPiece(w.run, { seed, x: e.x, y: e.y, size: TUNING.fireworkSize * 1.6, rotation }, once);
+          else if (e.kind === "burst") addPiece(w.run, { seed, x: e.x, y: e.y, size: TUNING.fireworkSize * e.size, rotation }, once);
+          else {
+            for (const st of e.stars) addPiece(w.run, { seed: Math.floor(Math.random() * 2 ** 31), x: st.x, y: st.y, size: TUNING.fireworkSize * 2.2, rotation: Math.random() * 7 }, once);
+            addPiece(w.run, { seed, x: e.center.x, y: e.center.y, size: TUNING.fireworkSize * 3.2, rotation }, once);
+          }
+        }
+        c.last = t;
+      }
+    }
     if (g.finale) {
       const el = finaleElapsed() ?? Infinity;
       const fin = g.finale;
@@ -571,7 +619,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
     pumpSong();
     // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
-    if (playing && g.cori && !g.finale) {
+    if (playing && g.cori && !g.finale && !g.coda) {
       const sc = g.cori.scan;
       if (sc.target && sc.progress <= 0) {
         const ph = (g.cori.time / (2.4 - 1.6 * sc.near)) % 1;
@@ -602,7 +650,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const at = revealTime(w.run, show.group);
       if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
     }
-    if (playing && g.finale) {
+    if (playing && g.coda) {
+      // The coda: just ahead of Cori and the moth, pulling back over the run and the ring
+      const t = excerptTime() ?? g.coda.scene.start;
+      const v = codaPose(g.coda.scene, t, (size.height / 2) / PLAY_PX_PER_UNIT);
+      cam.position.x += (v.look.x * K - cam.position.x) * ease(6);
+      cam.position.y += (v.look.y * K - cam.position.y) * ease(6);
+      cam.position.z += ((v.half * K) / tanHalf - cam.position.z) * ease(4);
+    } else if (playing && g.finale) {
       // The finale: a ride from unlock to unlock in the player's order, each
       // in view while its stretch plays, rising to the whole field at the end
       const fin = g.finale;
@@ -702,7 +757,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // The star nodes are the game's overlay: in play (and always without WebGL, where they're the stars)
     if (playing || !scene.flames) drawNodes(ctx, scene);
     drawStrings(ctx, scene);
-    drawSilk(ctx, scene);
+    if (playing && g.coda) {
+      const ts = toScreen(v);
+      drawRail(ctx, g.coda.scene, excerptTime() ?? g.coda.scene.start, songLevel(), ts.X, ts.Y, ts.R);
+    } else drawSilk(ctx, scene);
     // The pulse lights the overlay's lines as it passes (fireworks keep their colours)
     pulseBand(ctx, scene.proj.line, v.w, v.h);
     drawLiveFireworks(ctx, scene);

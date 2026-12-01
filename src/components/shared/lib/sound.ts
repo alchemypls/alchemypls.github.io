@@ -62,6 +62,7 @@ function wake() {
     master.connect(ctx.destination);
     songBus = ctx.createGain();
     songBus.connect(master);
+    listen(songBus);
   }
   if (ctx.state === "suspended") void ctx.resume();
 }
@@ -167,8 +168,8 @@ export function loadRecording(url: string): Promise<AudioBuffer | null> {
   return p;
 }
 
-/** Play a decoded recording on the song bus from audio time `at` (cut by stopNotes). */
-export function playRecording(buf: AudioBuffer, at: number, gain = 0.9) {
+/** Play a decoded recording on the song bus from audio time `at`, `offset` s into it (cut by stopNotes). */
+export function playRecording(buf: AudioBuffer, at: number, gain = 0.9, offset = 0) {
   if (!ctx || !songBus) return;
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf;
@@ -176,7 +177,35 @@ export function playRecording(buf: AudioBuffer, at: number, gain = 0.9) {
   src.connect(g).connect(songBus);
   src.onended = () => { playingRecs.delete(src); };
   playingRecs.add(src);
-  src.start(Math.max(at, ctx.currentTime));
+  // Starting late (it loaded after `at`): skip ahead so it stays in time
+  const late = Math.max(0, ctx.currentTime - at);
+  src.start(Math.max(at, ctx.currentTime), Math.min(buf.duration, offset + late));
+}
+
+let analyser: AnalyserNode | null = null;
+let levelBuf: Float32Array<ArrayBuffer> | null = null;
+/** Hook the analyser onto the current song bus (it's replaced on every stop). */
+function listen(bus: GainNode) {
+  if (!ctx) return;
+  if (!analyser) {
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    levelBuf = new Float32Array(analyser.fftSize);
+  }
+  bus.connect(analyser);
+}
+
+/**
+ * How loud the song is right now (RMS of the last ~23 ms, 0–1; a loud
+ * piano chord is about 0.3). Before the mute, so the visuals that follow
+ * the music still move when it's muted. 0 when nothing plays.
+ */
+export function songLevel(): number {
+  if (!analyser || !levelBuf) return 0;
+  analyser.getFloatTimeDomainData(levelBuf);
+  let sum = 0;
+  for (let i = 0; i < levelBuf.length; i++) sum += levelBuf[i] * levelBuf[i];
+  return Math.sqrt(sum / levelBuf.length);
 }
 
 /** Cut off every song note still to come (leaving the finale). */
@@ -190,6 +219,7 @@ export function stopNotes() {
   setTimeout(() => old.disconnect(), 400);
   songBus = ctx.createGain();
   songBus.connect(master);
+  listen(songBus);
 }
 
 /**
