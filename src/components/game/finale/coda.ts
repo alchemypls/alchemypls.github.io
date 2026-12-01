@@ -7,12 +7,21 @@
  * Cori and the moth run ahead and lay eggs; the music hatches them (owner:
  * "not to have the moth/cori wait for the notes, but to kinda zoom ahead,
  * lay the eggs/bombs then the firework plays the note"):
- * - they fly the red string (the rail) without stopping, AHEAD seconds in
- *   front of the music, swaying apart and back once a bar (3/4: a waltz)
- *   and looping round each star in mirrored unison as they pass it;
+ * - they fly the red string (the rail) at one steady speed (CRUISE),
+ *   AHEAD seconds in front of the music, waltzing: between two stars they
+ *   swing out in an arc a bar (3/4), one either side, crossing back
+ *   through each other at each bar line and meeting on each star. The
+ *   arcs are sized so the
+ *   way between two stars takes exactly the music between their notes, so
+ *   they never slow down or wait (owner: "they seem to have to wait or
+ *   slow down for notes"); a gap too long to fly at CRUISE in the time
+ *   (the full tour's jumps) is flown straight, faster;
+ * - the run is three more swings at the same speed, from the last star to
+ *   the middle, where they meet on its top note; through the ring they
+ *   spiral out from the middle, slowing to a drift;
  * - wherever a note will sound they drop an egg: on the star for its note,
- *   along the rail for the rest of the score (both hands), up a climbing
- *   spiral for the rolled run;
+ *   wherever they are for the rest of the score (both hands) and the
+ *   rolled run;
  * - bars 134–137 (the trills) go by the recording, not the score (owner:
  *   "stick with using the recording, so they match for the trills"): an
  *   egg on every chord heard there, and while the trill sounds a shimmer of
@@ -39,8 +48,14 @@ interface Vec { x: number; y: number }
 const PREROLL = 3;
 /** How far ahead of the music the leaders fly (s): eggs wait this long. */
 const AHEAD = 1.2;
-/** The loop round a star as they pass it (s). */
-const LOOP = 0.9;
+/** Their steady speed (sim units/s; the moth cruises at 8, boosts to 16). */
+const CRUISE = 10;
+/** Through the ring their speed falls away over about this long (s). */
+const RING_EASE = 4;
+/** How round the waltz's arcs are (0: pointed; about 0.35: a round petal). */
+const PETAL = 0.35;
+/** The run (bar 138's roll) as this many swings, from the last star to the middle. */
+const RUN_SWINGS = 3;
 /** Seconds of ring after the top note before the scene ends. */
 const RING = 16;
 /** Firework sizes (× the game's firework size): a star's note, a score note (+ per extra note in the chord), the run, the top. */
@@ -85,7 +100,17 @@ export interface CodaScene {
   eggs: CodaEgg[];
   /** The fff chord, the run's start, its top note (s). */
   fff: number; rollFrom: number; top: number;
+  /** The leaders' flight, leg by leg, in music time (they fly it AHEAD early). */
+  legs: Leg[];
 }
+
+/**
+ * A stretch of the leaders' flight over music time [t0, t1]: sampled
+ * points, each a middle plus an offset the moth takes and Cori mirrors
+ * (`n`, flipped for her), with arc length (the mean of her way and his, so
+ * where the string bends neither rushes). `go(tau)` says how far along (arc length) they are at `tau`.
+ */
+interface Leg { t0: number; t1: number; mid: Vec[]; n: Vec[]; cum: number[]; go: (tau: number) => number }
 
 const smooth = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * x * (x * (x * 6 - 15) + 10); };
 
@@ -135,47 +160,78 @@ function musicS(c: Pick<CodaScene, "keys">, t: number): number {
 
 type Lead = { moth: Vec; cori: Vec; mid: Vec };
 
-/** Where the music is at `t`: on the rail, or the run's spiral (its centre and radius, its turn). */
-function musicAt(c: CodaScene, t: number): { mid: Vec; r: number; a: number } {
-  const mid = railAt(c, musicS(c, t)).p;
-  if (t < c.fff) return { mid, r: 0, a: 0 };
-  // A spiral up the run (one even turn), then through the
-  // ring it drifts to a stop and draws in (owner's video: a wide, fast
-  // spiral drew the moth's wake as huge arcs over the ending)
-  const u = smooth((t - c.rollFrom) / (c.top - c.rollFrom));
-  const rTop = c.wrapR * 0.6 + c.extent * 0.18;
-  if (t < c.top) return { mid, r: c.wrapR * 0.6 + c.extent * 0.18 * u, a: u * Math.PI * 2 };
-  const k = 1 - Math.exp(-(t - c.top) / 3);
-  return { mid, r: rTop + (c.wrapR * 1.2 - rTop) * smooth((t - c.top) / 5), a: (1 + 0.35 * k) * Math.PI * 2 };
+const SAMPLES = 1500;
+
+/** Sample `shape(u, k)` (a middle and the moth's offset) over u in [0, 1]. */
+function sampleLeg(shape: (u: number, k: number) => { mid: Vec; n: Vec }, k: number) {
+  const mid: Vec[] = [], n: Vec[] = [], cum = [0];
+  for (let i = 0; i <= SAMPLES; i++) {
+    const p = shape(i / SAMPLES, k);
+    mid.push(p.mid); n.push(p.n);
+    if (i) {
+      const dx = p.mid.x - mid[i - 1].x, dy = p.mid.y - mid[i - 1].y, ex = p.n.x - n[i - 1].x, ey = p.n.y - n[i - 1].y;
+      cum.push(cum[i - 1] + (Math.hypot(dx + ex, dy + ey) + Math.hypot(dx - ex, dy - ey)) / 2);
+    }
+  }
+  return { mid, n, cum };
 }
 
-/** Cori and the moth at `t`: where the music will be AHEAD seconds on. */
-function leaders(c: CodaScene, t: number): Lead {
-  const tau = t + AHEAD, m = musicAt(c, tau);
-  if (tau >= c.fff) {
-    // The run and the ring: the spiral, the two opposite
-    const ox = m.r * Math.cos(m.a), oy = m.r * Math.sin(m.a);
-    return { moth: { x: m.mid.x + ox, y: m.mid.y + oy }, cori: { x: m.mid.x - ox, y: m.mid.y - oy }, mid: m.mid };
+/**
+ * A leg whose way is `len` long: `k` (how loopy the shape is; its length
+ * grows with k) found by bisection in [0, kMax]. If even k = 0 is longer,
+ * it's flown as that (faster).
+ */
+function fitLeg(t0: number, t1: number, len: number, shape: (u: number, k: number) => { mid: Vec; n: Vec }, kMax: number, ease?: (tau: number) => number): Leg {
+  let lo = 0, hi = kMax, best = sampleLeg(shape, 0);
+  if (best.cum[SAMPLES] < len) {
+    for (let it = 0; it < 30; it++) {
+      const k = (lo + hi) / 2, s = sampleLeg(shape, k);
+      if (s.cum[SAMPLES] < len) lo = k; else hi = k;
+      best = s;
+    }
   }
-  const { t: tan } = railAt(c, musicS(c, tau)), nrm = { x: -tan.y, y: tan.x };
-  // Passing a star: a loop round it, mirrored across the rail
-  const n = c.nodes.find((q) => Math.abs(tau - q.at) < LOOP / 2);
-  if (n) {
-    const u = (tau - (n.at - LOOP / 2)) / LOOP, r = c.wrapR * Math.sin(Math.PI * u), a = Math.PI * 2 * u;
-    const ct = r * Math.cos(a), sn = r * Math.sin(a);
-    return {
-      moth: { x: m.mid.x + ct * tan.x + sn * nrm.x, y: m.mid.y + ct * tan.y + sn * nrm.y },
-      cori: { x: m.mid.x + ct * tan.x - sn * nrm.x, y: m.mid.y + ct * tan.y - sn * nrm.y },
-      mid: m.mid,
-    };
-  }
-  // On the rail: side by side, swaying apart and back once a bar
-  const sway = c.wrapR * (0.35 + 0.25 * Math.sin(Math.PI * 2 * beatAt(tau) / 3));
-  return {
-    moth: { x: m.mid.x + sway * nrm.x, y: m.mid.y + sway * nrm.y },
-    cori: { x: m.mid.x - sway * nrm.x, y: m.mid.y - sway * nrm.y },
-    mid: m.mid,
+  const L = best.cum[SAMPLES];
+  // Steady by default: arc length in proportion to time
+  const frac = ease ?? ((tau: number) => (tau - t0) / (t1 - t0));
+  return { t0, t1, ...best, go: (tau) => L * Math.max(0, Math.min(1, frac(tau))) };
+}
+
+/** The point `s` along a leg, for the moth (side 1) or Cori (side -1). */
+function legAt(l: Leg, s: number): { mid: Vec; moth: Vec; cori: Vec } {
+  const { cum } = l;
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+  const u = cum[hi] > cum[lo] ? Math.max(0, Math.min(1, (s - cum[lo]) / (cum[hi] - cum[lo]))) : 0;
+  const L = (a: Vec, b: Vec) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+  const mid = L(l.mid[lo], l.mid[hi]), n = L(l.n[lo], l.n[hi]);
+  return { mid, moth: { x: mid.x + n.x, y: mid.y + n.y }, cori: { x: mid.x - n.x, y: mid.y - n.y } };
+}
+
+/**
+ * The waltz from `a` to `b` over `bars` bars: they part and swing out in
+ * an arc a bar, the moth to one side and Cori the other, crossing back
+ * through each other on the line at each bar line and swapping sides.
+ * Along the straight way between the two, so they mirror exactly (a bend
+ * would make the inside arc bunch up and the outside one race); the
+ * string between two stars bows only a little off it. k is the arcs'
+ * height: a short gap with a long wait gets tall arcs, spread out rather
+ * than piled up in loops.
+ */
+function waltz(a: Vec, b: Vec, bars: number) {
+  const D = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6, t = { x: (b.x - a.x) / D, y: (b.y - a.y) / D };
+  return (u: number, h: number) => {
+    // Rounded into petals: along the way at the arc's tip, back a little where they cross
+    const ph = Math.PI * bars * u, along = D * u - PETAL * h * Math.sin(2 * ph), off = h * Math.sin(ph);
+    return { mid: { x: a.x + t.x * along, y: a.y + t.y * along }, n: { x: -t.y * off, y: t.x * off } };
   };
+}
+
+/** Cori and the moth at `t`: on their flight, AHEAD seconds before the music gets there. */
+function leaders(c: CodaScene, t: number): Lead {
+  const tau = t + AHEAD, legs = c.legs;
+  const l = legs.find((g) => tau < g.t1) ?? legs[legs.length - 1];
+  const p = legAt(l, l.go(Math.max(l.t0, tau)));
+  return { moth: p.moth, cori: p.cori, mid: p.mid };
 }
 
 /**
@@ -207,7 +263,7 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
   // The rail comes in from outside the first star, through the three, and
   // ends at the middle (where the run climbs)
   const first = order[0], ox = first.x - center.x, oy = first.y - center.y, ol = Math.hypot(ox, oy) || 1;
-  const entry = { x: first.x + (ox / ol) * extent * 0.9, y: first.y + (oy / ol) * extent * 0.9 };
+  const entry = { x: first.x + (ox / ol) * extent * 0.6, y: first.y + (oy / ol) * extent * 0.6 };
   const PER = 32;
   const rail = spline([entry, ...order.map((s) => ({ x: s.x, y: s.y })), center], PER);
   const cum = [0];
@@ -219,8 +275,31 @@ export function buildCoda(stars: { i: number; x: number; y: number }[], lines: {
   const keys = [{ t: start, s: 0 }, ...nodes.map((n) => ({ t: n.at, s: n.s })), { t: top, s: L }];
   const c: CodaScene = {
     start, end: Math.min(RECORDING.length, top + RING), rail, cum, keys, nodes, center, extent, wrapR, eggs: [],
-    fff, rollFrom: fff + 0.5, top,
+    fff, rollFrom: fff + 0.5, top, legs: [],
   };
+
+  // Their flight: waltz in to the first star, from star to star, then the
+  // run into the middle and the ring
+  const bars = (t0: number, t1: number) => Math.max(1, Math.round((beatAt(t1) - beatAt(t0)) / 3));
+  const stops = [{ t: start + AHEAD, p: entry }, ...nodes.map((n) => ({ t: n.at, p: n.p }))];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const a = stops[i], b = stops[i + 1];
+    c.legs.push(fitLeg(a.t, b.t, CRUISE * (b.t - a.t), waltz(a.p, b.p, bars(a.t, b.t)), extent * 3));
+  }
+  // The run: still waltzing, from the last star to the middle, meeting
+  // there on the top note (a spiral round a moving middle sped one of
+  // them up and slowed the other)
+  const last = nodes[nodes.length - 1];
+  c.legs.push(fitLeg(fff, top, CRUISE * (top - fff), waltz(last.p, center, RUN_SWINGS), extent * 3));
+  // The ring: from the middle a spiral opening out, their speed easing away
+  // (round a still middle, so the two keep even). k: how many turns.
+  const rRing = Math.max(wrapR * 1.5, extent * 0.3), tEnd = c.end + AHEAD;
+  const away = { x: center.x - last.p.x, y: center.y - last.p.y }, a0 = Math.atan2(away.y, away.x);
+  const ringFrac = (tau: number) => (1 - Math.exp(-(tau - top) / RING_EASE)) / (1 - Math.exp(-(tEnd - top) / RING_EASE));
+  c.legs.push(fitLeg(top, tEnd, CRUISE * RING_EASE * (1 - Math.exp(-(tEnd - top) / RING_EASE)), (u, turns) => {
+    const r = rRing * (1 - (1 - u) ** 2), a = a0 + Math.PI * 2 * turns * u;
+    return { mid: center, n: { x: r * Math.cos(a), y: r * Math.sin(a) } };
+  }, 12, ringFrac));
 
   // The eggs. A star's: on the star, laid as they pass it.
   for (const n of nodes) c.eggs.push({ drop: n.at - AHEAD, at: n.at, x: n.p.x, y: n.p.y, size: SIZE.star, kind: "star", s: n.s });
@@ -278,7 +357,7 @@ export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, an
 
 /** Where everyone is at recording time `t`; `play` is the play view's half-height (sim units). */
 export function codaPose(c: CodaScene, t: number, play: number): CodaPose {
-  const l = leaders(c, t), music = musicAt(c, t).mid;
+  const l = leaders(c, t), music = railAt(c, musicS(c, t)).p;
   // Between where the fireworks are going up (behind) and the leaders (ahead)
   const near = Math.max(play * 1.2, c.extent * 0.6), run = Math.max(play * 1.4, c.extent * 0.85), ring = Math.max(play * 1.8, c.extent * 1.3);
   const half = t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
