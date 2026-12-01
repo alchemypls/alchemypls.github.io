@@ -46,8 +46,8 @@ import { type Leg, type Vec, bestSpinStart, fitLeg, fixedLeg, flightAt, headings
 // ── Tuning ────────────────────────────────────────────────────────────────
 /** The scene (and the recording) starts this long before bar 130 (s). */
 const PREROLL = 3;
-/** How far ahead of the music the leaders fly (s): eggs wait this long (owner: half a second more than 1.2). */
-const AHEAD = 1.7;
+/** How far ahead of the music the leaders fly (s): eggs wait this long (owner: 1.2, then half a second more twice). */
+const AHEAD = 2.2;
 /** How much wider than the play view the camera frames the coda (owner: "slightly bigger… to see the fireworks behind"). */
 const VIEW = 1.35;
 /** Their steady speed (sim units/s; the moth cruises at 8, boosts to 16). */

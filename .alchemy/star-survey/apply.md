@@ -412,3 +412,4 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Measured: 10 units/s, between about 7 and 12.6 through the hand-overs. Checked headless: 64 eggs, no page errors, art unchanged.
   - The star bump's sound no longer plays during the finale or the coda (the moth flies through stars on purpose there). Not tried by ear.
   - Not done yet: drawing the one "behind" under the star (top-down, it has to be faked with draw order).
+- 2026-12-01, owner: "speed up the moth and cori another half second. and then add the partner behind." The leaders fly 2.2 s ahead of the music. During the show Cori is drawn on the lower game canvas, under the stars' flames, so she passes behind each star while the moth flies through it. Not yet seen on screen (the owner is testing).

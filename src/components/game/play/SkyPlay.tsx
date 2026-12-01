@@ -787,7 +787,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // On the site Cori is her own (home/cori, over the page); her game self
     // and her glitter only fly in play
     if (playing) drawStreaks(top, scene); // the speed warp, under the glitter
-    if (playing) drawSwarm(top, scene);
+    // In the show Cori flies behind the stars (under their flames' layer)
+    // while the moth goes through them (owner: "one could fly behind the
+    // star while one flies through it")
+    if (playing) drawSwarm(onShow ? ctx : top, scene);
     if (playing && !onShow) {
       drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost
       drawTieProgress(top, scene, CONSTELLATION_NAMES);
