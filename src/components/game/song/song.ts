@@ -2,7 +2,8 @@
  * The survey's song (owner, 2026-11-27): Chopin's Étude Op. 25 No. 5, one
  * stretch per unlock, in the order the player unlocks things, so finishing
  * the Index plays the whole piece once. Then Cori plays it start to end
- * with a full firework display (the finale, run from SkyPlay).
+ * with a full firework display (the finale, run from SkyPlay), on Edward
+ * Neeman's recording (song/recording.ts).
  *
  * The unlocks share the piece out by beats (quarter notes):
  * - a star's firework: 1 beat (one melody note);
@@ -17,7 +18,8 @@
  */
 
 import { ETUDE, ETUDE_BEATS, ETUDE_BPM } from "./etude";
-import { audioNow, playNote, stopNotes } from "@/components/shared/lib/sound";
+import { RECORDING } from "./recording";
+import { audioNow, loadRecording, playNote, playRecording, stopNotes } from "@/components/shared/lib/sound";
 import { useSurveyLog } from "@/store/surveyLog";
 
 export type SlotKind = "star" | "constellation" | "sight";
@@ -108,34 +110,58 @@ export function songUnlock(key: string) {
 
 // ── The finale ─────────────────────────────────────────────────────────────
 
-let finale: { start: number; audio: boolean } | null = null;
+// The finale plays Neeman's recording (owner, 2026-11-30), so its time runs
+// on his beats, not the edition's ♩184: slower through B, a held last chord.
+
+/** Seconds from the recording's first note to score beat `b` (fractions between beats). */
+function recSec(b: number): number {
+  const B = RECORDING.beats, n = B.length - 1;
+  const i = Math.max(0, Math.min(n - 1, Math.floor(b)));
+  return B[i] + (B[i + 1] - B[i]) * (b - i) - B[0];
+}
+
+/** start: audio-clock time of the first note, null while the recording loads. */
+let finale: { start: number | null; audio: boolean } | null = null;
 const clock = (audio: boolean) => (audio ? audioNow() ?? performance.now() / 1000 : performance.now() / 1000);
 
-/** How long the finale runs (s): the lead-in and the whole piece. */
-export const FINALE_TIME = FINALE_LEAD + ETUDE_BEATS * SPB;
+/** How long the finale runs (s): the lead-in and the recording to the end of its last chord's ring. */
+export const FINALE_TIME = FINALE_LEAD + RECORDING.length - RECORDING.beats[0];
 
 /**
- * Cori plays it all: the whole melody from the top, at tempo. Returns when
- * each unlock's stretch comes round (s after now), in the player's order,
- * for the fireworks.
+ * Cori plays it all: the recording from the top. Returns when each unlock's
+ * stretch comes round (s after the finale's clock starts), in the player's
+ * order, for the fireworks and the ride. The clock holds at 0 while the
+ * recording loads (the first finale fetches it); if it can't load, the
+ * melody plays on the music box instead, in the recording's time.
  */
 export function startFinale(order: readonly string[]): { key: string; at: number; dur: number }[] {
   stopSong();
   const now = audioNow();
-  finale = { start: (now ?? performance.now() / 1000) + FINALE_LEAD, audio: now !== null };
-  if (now !== null) for (const [t, m, d] of ETUDE) queue.push({ m, at: finale.start + t * SPB, d: d * SPB });
+  const me: { start: number | null; audio: boolean } = { start: null, audio: now !== null };
+  finale = me;
+  if (now === null) me.start = performance.now() / 1000 + FINALE_LEAD;
+  else {
+    void loadRecording(RECORDING.url).then((buf) => {
+      const t = audioNow();
+      if (finale !== me || t === null) return; // left while it loaded
+      me.start = t + FINALE_LEAD;
+      if (buf) playRecording(buf, me.start - RECORDING.beats[0]);
+      else for (const [b, m, d] of ETUDE) queue.push({ m, at: me.start + recSec(b), d: recSec(b + d) - recSec(b) });
+    });
+  }
   return order.map((key, k) => {
     const [b0, b1] = spanAt(order, k);
-    return { key, at: FINALE_LEAD + b0 * SPB, dur: (b1 - b0) * SPB };
+    return { key, at: FINALE_LEAD + recSec(b0), dur: recSec(b1) - recSec(b0) };
   });
 }
 
 /** The finale's lead-in before the first note (s). */
 export { FINALE_LEAD };
 
-/** Seconds since the finale was started (its lead-in included), or null when none is playing. */
+/** Seconds since the finale's clock started (its lead-in included; 0 while loading), or null when none is playing. */
 export function finaleElapsed(): number | null {
   if (!finale) return null;
+  if (finale.start === null) return 0;
   return clock(finale.audio) - (finale.start - FINALE_LEAD);
 }
 

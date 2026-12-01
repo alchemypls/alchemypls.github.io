@@ -144,8 +144,46 @@ export function playNote(midi: number, at: number, dur: number, gain = 0.22) {
   a.start(at); b.start(at); a.stop(at + len + 0.02); b.stop(at + len + 0.02);
 }
 
+// ── Recordings (the finale's piano) ────────────────────────────────────────
+
+const recordings = new Map<string, Promise<AudioBuffer | null>>();
+const playingRecs = new Set<AudioBufferSourceNode>();
+
+/**
+ * Fetch and decode a recording (once per url; later calls share it). Null
+ * when it can't be had: no audio yet (before the first click), offline, or
+ * undecodable. A failed load isn't cached, so the next call tries again.
+ */
+export function loadRecording(url: string): Promise<AudioBuffer | null> {
+  const had = recordings.get(url);
+  if (had) return had;
+  if (!ctx) return Promise.resolve(null);
+  const c = ctx;
+  const p = fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => c.decodeAudioData(b))
+    .catch(() => { recordings.delete(url); return null; });
+  recordings.set(url, p);
+  return p;
+}
+
+/** Play a decoded recording on the song bus from audio time `at` (cut by stopNotes). */
+export function playRecording(buf: AudioBuffer, at: number, gain = 0.9) {
+  if (!ctx || !songBus) return;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf;
+  g.gain.value = gain;
+  src.connect(g).connect(songBus);
+  src.onended = () => { playingRecs.delete(src); };
+  playingRecs.add(src);
+  src.start(Math.max(at, ctx.currentTime));
+}
+
 /** Cut off every song note still to come (leaving the finale). */
 export function stopNotes() {
+  // After the bus's fade below, so it doesn't click
+  for (const s of playingRecs) { try { s.stop((ctx?.currentTime ?? 0) + 0.3); } catch { /* not started */ } }
+  playingRecs.clear();
   if (!ctx || !master || !songBus) return;
   const old = songBus;
   old.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
