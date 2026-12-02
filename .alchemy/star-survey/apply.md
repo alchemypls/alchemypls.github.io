@@ -513,3 +513,15 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - the pair sit a median 0.48 of the way out, and past the edge 0.36% of the time (at most 1.03, on wide swings);
   - camera speed is at most 18.2 u/s.
 - 2.0 s puts the pair at most 1.10 of the way out.
+
+## Show camera on the notes, closer (2026-12-02)
+
+- Owner: "zoom in more, follow the notes along the string, and not worry if we can't view the duo all the time… the fireworks to the music is the star of the show".
+- `CAM_LAG` = AHEAD (2.2 s): the camera follows the string where the notes are going off. At the opening it holds still until the first notes hatch, then follows them (no catch-up any more).
+- `VIEW` went from 1.2 to 1.0 (about 17% closer).
+- Path harness:
+  - bursts land a median 0.10 of the way to the screen edge (0.23 at the 90th percentile), none off screen;
+  - Cori and the moth are out of frame 23% of the time, a median 0.67 of the way out;
+  - camera speed is at most 18.2 u/s.
+- At 0.9 the pair are out of frame 28% of the time, with the bursts no more central.
+- Not checked in the browser this round.

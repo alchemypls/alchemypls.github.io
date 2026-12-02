@@ -48,8 +48,8 @@ import { type Leg, type Vec, bestSpinStart, fitLeg, flightAt, headings, orbit, p
 const PREROLL = 3;
 /** How far ahead of the music the leaders fly (s): eggs wait this long (owner: 1.2, then half a second more twice). */
 export const AHEAD = 2.2;
-/** How much wider than the play view the camera frames the show (owner: "slightly bigger… to see the fireworks behind", 1.35; then "zoom in slightly", 1.2). */
-const VIEW = 1.2;
+/** How much wider than the play view the camera frames the show (owner: "slightly bigger… to see the fireworks behind", 1.35; "zoom in slightly", 1.2; "zoom in more", 1.0). */
+const VIEW = 1.0;
 /** Their steady speed (sim units/s; the moth cruises at 8, boosts to 16). */
 const CRUISE = 10;
 /** Through the ring their speed falls away over about this long (s). */
