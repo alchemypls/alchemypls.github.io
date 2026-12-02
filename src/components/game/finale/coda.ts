@@ -112,6 +112,8 @@ export interface CodaScene {
   group?: string;
   /** It carries straight on from the scene before (no cut: the tour into the coda). */
   follows?: boolean;
+  /** When they take off (recording s; the tour's opening: the camera holds till its first notes hatch). */
+  takeoff?: number;
 }
 
 const smooth = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -303,12 +305,15 @@ export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from
 
 export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, and its half-height. */ look: Vec; half: number }
 
-/** Where everyone is at recording time `t`; `play` is the play view's half-height (sim units). */
-export function codaPose(c: CodaScene, t: number, play: number): CodaPose {
-  // On the string where Cori and the moth have got to (owner, 2026-12-02:
-  // "can we have it follow the string instead"): steady, as it doesn't
-  // swing out with their waltz
-  const l = leaders(c, t), on = railAt(c, leadersS(c, t)).p;
+/**
+ * Where everyone is at recording time `t`; `play` is the play view's
+ * half-height (sim units). The camera looks at the string where Cori and
+ * the moth had got to at `lookT` in `lookAt` (default: now, here; the
+ * tour's showPose looks a little behind them): steady, as it doesn't
+ * swing out with their waltz (owner, 2026-12-02: "follow the string").
+ */
+export function codaPose(c: CodaScene, t: number, play: number, lookAt: CodaScene = c, lookT = t): CodaPose {
+  const l = leaders(c, t), on = railAt(lookAt, leadersS(lookAt, lookT)).p;
   const near = VIEW * Math.max(play * 1.2, c.extent * 0.6), run = VIEW * Math.max(play * 1.4, c.extent * 0.85), ring = VIEW * Math.max(play * 1.8, c.extent * 1.3);
   const half = c.frame ? VIEW * play * c.frame : t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
   const toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));

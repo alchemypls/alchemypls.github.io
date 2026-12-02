@@ -63,7 +63,7 @@ import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam
 import { RideStop, RideView, buildRide } from "../fx/finaleRide";
 import { playCue } from "@/components/shared/lib/sound";
 import { CodaScene, buildCoda, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
-import { buildTour, sceneAt } from "../finale/tour";
+import { buildTour, sceneAt, showPose } from "../finale/tour";
 import { FINALE_LEAD, FINALE_TIME, SHOW_TEMPO, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
@@ -313,14 +313,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const tour = () => {
       const g = game.current;
       if (!sky) return;
-      const scenes = buildTour(sky);
+      const scenes = buildTour(sky, bounds);
       g.finale = null;
       recall(g.world, TUNING);
       startExcerpt(scenes[0].start);
       g.coda = { scenes, last: scenes[0].start, cur: -1 };
     };
     Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale, __coda: coda, __tour: tour });
-  }, [scene, finaleOrder, sky]);
+  }, [scene, finaleOrder, sky, bounds]);
 
   // Load the sky + this player's art
   useEffect(() => {
@@ -687,9 +687,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
     }
     if (playing && g.coda) {
-      // The coda: just ahead of Cori and the moth, pulling back over the run and the ring
+      // The show: on the string a little behind Cori and the moth (still at the
+      // opening till the first notes); the coda pulls back over its run and ring
       const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
-      const v = codaPose(sh.scenes[k], t, (size.height / 2) / PLAY_PX_PER_UNIT);
+      const v = showPose(sh.scenes, t, (size.height / 2) / PLAY_PX_PER_UNIT);
       // A new scene: cut straight to it (and their trails don't streak
       // across the sky), unless it carries straight on from the last
       const cut = k !== sh.cur && !(sh.cur >= 0 && sh.scenes[k].follows);

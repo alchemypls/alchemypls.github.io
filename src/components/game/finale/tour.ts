@@ -26,7 +26,7 @@
 
 import { SCORE } from "../song/recording";
 import { mulberry32 } from "../fx/util";
-import { AHEAD, type CodaScene, SIZE, beatAt, beatTime, buildCoda, geometry, musicS } from "./coda";
+import { AHEAD, type CodaPose, type CodaScene, SIZE, beatAt, beatTime, buildCoda, codaPose, geometry, musicS } from "./coda";
 import { type Leg, type Vec, fitLeg, flightAt, planStars, travel } from "./moves";
 
 // ── Tuning ────────────────────────────────────────────────────────────────
@@ -55,6 +55,16 @@ const SWING = 16;
 const MIN_GAP = 1.5;
 /** The string's samples between two stars. */
 const PER = 24;
+/** The opening: the camera still on them this long (s) before they take off (AHEAD before the recording starts). */
+const HOLD = 1.5;
+/** Taking off, they come up to speed over this long (s). */
+const RAMP = 1.5;
+/** The camera on the string where they were this long ago (s): a little behind them, toward the fireworks. */
+const CAM_LAG = 0.8;
+/** From the first notes, the camera closes in from the fireworks to CAM_LAG over this long (s). */
+const CAM_CATCH = 6;
+/** Where they take off stays this far inside the play field (sim units: about half a wide screen across, half a screen down), so the camera can centre on it. */
+const OPEN_ROOM = { x: 64, y: 40 };
 
 type Star = { i: number; x: number; y: number };
 export interface TourSky { stars: readonly { x: number; y: number }[]; groups: ReadonlyMap<string, readonly number[]>; lines: readonly { a: number; b: number; group?: string }[] }
@@ -96,8 +106,10 @@ function alongLines(stars: Star[], lines: readonly { a: number; b: number }[], a
 /**
  * The whole tour: one scene from the recording's start to the coda's, its
  * string through every constellation of ROUTE, then the coda carrying on.
+ * `field`: the play field (sim units: middle, half-width, half-height),
+ * which the camera stays inside; they take off well within it.
  */
-export function buildTour(sky: TourSky): CodaScene[] {
+export function buildTour(sky: TourSky, field?: { cx: number; cy: number; hw: number; hh: number }): CodaScene[] {
   const starsOf = (g: string): Star[] => (sky.groups.get(g) ?? []).map((i) => ({ i, x: sky.stars[i].x, y: sky.stars[i].y }));
   const linesOf = (g: string) => sky.lines.filter((l) => l.group === g);
   const groups = ROUTE.flatMap(([, gs], p) => gs.map((g) => ({ g, part: p, stars: starsOf(g) }))).filter((c) => c.stars.length);
@@ -151,9 +163,6 @@ export function buildTour(sky: TourSky): CodaScene[] {
       way.splice(best, 1);
     }
   }
-  const first = way[0].s;
-  const out = { x: first.x - (way[1] ?? way[0]).s.x, y: first.y - (way[1] ?? way[0]).s.y }, ol = Math.hypot(out.x, out.y) || 1;
-  const entry = { x: first.x + (out.x / ol) * CRUISE_MIN * firstAt, y: first.y + (out.y / ol) * CRUISE_MIN * firstAt };
 
   // Times: each gap the time its way needs at the part's pace and a spin,
   // the part's time shared out in proportion, on beats
@@ -175,6 +184,20 @@ export function buildTour(sky: TourSky): CodaScene[] {
     }
   }
 
+  // Where they take off: back from the first star, as far as they fly in
+  // (at the first part's pace, once up to speed)
+  const first = way[0].s;
+  const out = { x: first.x - (way[1] ?? way[0]).s.x, y: first.y - (way[1] ?? way[0]).s.y }, ol = Math.hypot(out.x, out.y) || 1;
+  const lead = pace[0] * (firstAt - RAMP / 2) * 0.9;
+  // Far enough inside the play field that the camera (held inside it) can
+  // centre on them there: turned in toward it as little as will do
+  const roomy = (p: Vec) => !field || (Math.abs(p.x - field.cx) <= field.hw - OPEN_ROOM.x && Math.abs(p.y - field.cy) <= field.hh - OPEN_ROOM.y);
+  let entry = { x: first.x + (out.x / ol) * lead, y: first.y + (out.y / ol) * lead };
+  for (let k = 1; k <= 12 && !roomy(entry); k++) {
+    const a = Math.atan2(out.y, out.x) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+    entry = { x: first.x + Math.cos(a) * lead, y: first.y + Math.sin(a) * lead };
+  }
+
   // The string: in, straight from star to star (under their waltz, which
   // runs along the straight way), on to the coda
   const pts = [entry, ...way.map((w) => ({ x: w.s.x, y: w.s.y })), codaIn];
@@ -184,20 +207,25 @@ export function buildTour(sky: TourSky): CodaScene[] {
   const cum = [0];
   for (let i = 1; i < rail.length; i++) cum.push(cum[i - 1] + dist(rail[i], rail[i - 1]));
   const nodes = way.map((w, k) => ({ at: times[k], s: cum[(k + 1) * PER], star: w.s.i, p: { x: w.s.x, y: w.s.y } }));
-  const L = cum[cum.length - 1], start = 0;
+  // The scene opens HOLD before they take off, and they take off (flight
+  // time 0) AHEAD before the recording's start, so they lay the first
+  // notes' eggs in the air
+  const L = cum[cum.length - 1], fly = 0, start = fly - AHEAD - HOLD;
   const sc: CodaScene = {
     start, end: coda.start, rail, cum,
     keys: [{ t: start, s: 0 }, ...nodes.map((n) => ({ t: n.at, s: n.s })), { t: coda.start, s: L }],
     // extent and wrapR here size the string's plucks and the eggs' scatter
     nodes, center: geometry(way.map((w) => w.s)).center, extent: 40, wrapR: 2, eggs: [],
-    fff: Infinity, rollFrom: Infinity, top: Infinity, legs: [], frame: FRAME,
+    fff: Infinity, rollFrom: Infinity, top: Infinity, legs: [], frame: FRAME, takeoff: fly - AHEAD,
   };
 
   // The flight: in to the first star; at each a spin, then a waltz on to
   // the next at its part's pace
   const bars = (a: number, b: number) => Math.max(1, Math.round((beatAt(b) - beatAt(a)) / 3));
   const legs: Leg[] = sc.legs;
-  legs.push(fitLeg("travel", start, nodes[0].at, CRUISE_MIN * (nodes[0].at - start), travel(entry, nodes[0].p, bars(start, nodes[0].at)), SWING));
+  // Taking off: from still, up to speed over RAMP, then steady
+  const D = nodes[0].at - fly, up = (tau: number) => { const u = Math.max(0, tau - fly); return (u < RAMP ? (u * u) / (2 * RAMP) : u - RAMP / 2) / (D - RAMP / 2); };
+  legs.push(fitLeg("travel", fly, nodes[0].at, pace[0] * (D - RAMP / 2), travel(entry, nodes[0].p, bars(Math.max(0, fly), nodes[0].at)), SWING, up));
   nodes.forEach((n, k) => {
     const to = k + 1 < nodes.length ? { t: nodes[k + 1].at, p: nodes[k + 1].p, swings: 0 } : { t: end, p: codaIn, swings: 0 };
     planStars(legs, [{ t: n.at, p: n.p }], [to], { cruise: pace[k], spinR: way[k].wrapR * SPIN.r, maxTurns: SPIN.maxTurns, room: 1.1, kMax: SWING, bars });
@@ -211,7 +239,7 @@ export function buildTour(sky: TourSky): CodaScene[] {
   for (const [b, , d] of SCORE) {
     const lands = d <= 0.13 ? Math.round((b + 0.125) * 1000) / 1000 : Math.round(b * 1000) / 1000;
     const at = beatTime(lands);
-    if (at < start || at >= coda.start - 0.05) continue;
+    if (at < 0 || at >= coda.start - 0.05) continue;
     notes.set(lands, (notes.get(lands) ?? 0) + 1);
   }
   let k = 0;
@@ -225,6 +253,28 @@ export function buildTour(sky: TourSky): CodaScene[] {
   sc.eggs.sort((p, q) => p.at - q.at);
   return [sc, coda];
 }
+
+/**
+ * Where everyone is at `t`, over a run of scenes, and where the camera
+ * looks: on the string where Cori and the moth were CAM_LAG ago (owner,
+ * 2026-12-02: "a little behind them, toward the fireworks"), from the
+ * scene they were in then (the coda follows on from the tour). At the
+ * opening it waits, still, on where they take off, until the first notes
+ * hatch, then follows the notes along the string (owner: "the camera
+ * start centered and still. the duo take off… then the camera follows
+ * the notes timing along the string's path"), closing in to CAM_LAG.
+ */
+export function showPose(scenes: readonly CodaScene[], t: number, play: number): CodaPose {
+  const k = sceneAt(scenes, t);
+  const off = scenes[0].takeoff;
+  const lag = off === undefined ? CAM_LAG
+    : t < off + AHEAD ? AHEAD : AHEAD - (AHEAD - CAM_LAG) * smoothstep((t - off - AHEAD) / CAM_CATCH);
+  const tc = t - lag;
+  let j = k;
+  while (j > 0 && tc < scenes[j].start && scenes[j].follows) j--;
+  return codaPose(scenes[k], t, play, scenes[j], tc);
+}
+const smoothstep = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
 /** The scene playing at recording time `t` (the last once past them all). */
 export function sceneAt(scenes: readonly CodaScene[], t: number): number {

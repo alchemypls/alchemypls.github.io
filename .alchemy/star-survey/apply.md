@@ -490,3 +490,16 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - camera speed is 17.8 u/s at the 99th percentile and 19.5 at most (31 before);
   - the pair sit a median 0.09 of the way to the screen edge, 0.44 at most;
   - bursts land a median 0.51 of the way out, 0.83 at the 90th percentile, and 0.2% off screen.
+
+## Show opening and camera behind the pair (2026-12-02)
+
+- Owner: "aim it a little behind them, toward the fireworks… The camera start centered and still. the duo take off with the red string, and start laying eggs. then the camera follows the notes timing along the string's path".
+- `tour.ts` `showPose` (SkyPlay's show camera):
+  - The camera looks at the string where Cori and the moth were 0.8 s ago (`CAM_LAG`), taken from the scene they were in then, so the coda's hand-over stays smooth.
+  - At the opening the lag is AHEAD: the camera holds still where they take off until the first notes hatch. It then follows the notes along the string, closing in to `CAM_LAG` over 6 s (`CAM_CATCH`).
+- The opening:
+  - The tour scene now starts 3.7 s before the recording: a 1.5 s still hold (`HOLD`), then take-off AHEAD (2.2 s) before the music.
+  - They come up to speed over 1.5 s (`RAMP`) and fly in at part A's pace (no more 10 → 17 jump at the first star). They lay the first notes' eggs in the air.
+  - `startExcerpt` accepts a negative start; the recording comes in on its 0 s.
+- Found in the browser: the camera is held inside the play field, and the take-off point lay past its north edge, so the camera never centred on them. `buildTour(sky, field)` now turns the take-off point in (15° steps) until it's 64 × 40 u (`OPEN_ROOM`) inside the field.
+- Checked: in the harness the pair sit still at the camera's centre, ramp 0 → 17 u/s, and the camera starts moving as the first note hatches. After the opening, camera speed is at most 18.7 u/s, bursts land a median 0.32 of the way to the screen edge (0.2% off), and the pair are at most 0.68 of the way out. Headless screenshots of the opening on a temporary :3005 server match; no errors.

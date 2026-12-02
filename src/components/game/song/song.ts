@@ -180,7 +180,7 @@ export const SHOW_TEMPO = RECORDING.show.tempo;
 /** at: clock time the excerpt's `from` plays, null while it loads. */
 let excerpt: { from: number; at: number | null; audio: boolean } | null = null;
 
-/** Play the recording from `from` s (recording time; after it loads, a lead of 0.3 s), slowed to SHOW_TEMPO. */
+/** Play the recording from `from` s (recording time, negative for a lead-in; after it loads, a lead of 0.3 s), slowed to SHOW_TEMPO. */
 export function startExcerpt(from: number) {
   stopSong();
   const now = audioNow();
@@ -191,7 +191,8 @@ export function startExcerpt(from: number) {
     const t = audioNow();
     if (excerpt !== me || t === null) return;
     me.at = t + 0.3;
-    if (buf) playRecording(buf, t + 0.3, 0.9, from / SHOW_TEMPO);
+    // From before the recording's start (the show's opening): it comes in on its 0 s
+    if (buf) playRecording(buf, t + 0.3 + Math.max(0, -from) / SHOW_TEMPO, 0.9, Math.max(0, from) / SHOW_TEMPO);
   });
 }
 
