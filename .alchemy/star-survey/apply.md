@@ -467,3 +467,9 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - The old persistent finale still plays the original speed.
 - String: the show's rail is now a still line. The loudness shimmer and the plucks' ripples are gone; it still lights as the notes reach it and flares on each burst.
 - Knots: during the show the constellation strings are drawn without their knots (`RenderScene.knots`). Normal play keeps them.
+
+## No knots on the strings (2026-12-02)
+
+- Owner: "take off all the knots". The constellation strings (red string of fate) are drawn plain everywhere: in play, on the site and in the show. The show-only `RenderScene.knots` flag is gone.
+- Kept: the silk's tie markers while tying (the two small loops where the butterfly has knotted a star), since they're the game's feedback.
+- Now unused: `fx/fateKnots.ts`'s `pickKnot`, `src/data/fate_knots.json` and `src/scripts/tie_knots.mjs`. `drawFateString` still takes a knot. Not deleted yet.

@@ -772,8 +772,6 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       // In his tank the moth fits the disc (about 60% of it across)
       mothScale: playing ? undefined : Math.max(0.2, (discR * 2 * 0.6) / TUNING.mothSpan),
       proj: avatarProjection(g, f.moth, w.silk.butterfly, playing, g.fx.rush),
-      // The show: the strings without their knots (owner: "dont think we need them")
-      knots: !(playing && (g.finale || g.coda)),
     };
     if (HAS_ART) {
       updateArt(g.art, scene);

@@ -14,7 +14,6 @@ import { hashSeed } from "../fireworks/fireworkSpec";
 import { drawFireButterfly } from "../fx/butterfly";
 import { drawEmbers } from "../fx/embers";
 import { drawFateString } from "../fx/fateString";
-import { pickKnot } from "../fx/fateKnots";
 import { FlameLayer } from "../fx/flameLayer";
 import { drawGlitter } from "../fx/glitter";
 import { drawSpeedStreaks } from "../fx/speedStreaks";
@@ -85,8 +84,6 @@ function segmentOnScreen(v: View, a: Vec, b: Vec, pad: number): boolean {
 
 /** Everything a frame needs. */
 export interface RenderScene {
-  /** False: the constellation strings are drawn without their knots (the show). */
-  knots?: boolean;
   world: World;
   fx: FxState;
   tuning: GameTuning;
@@ -394,7 +391,7 @@ const STRING_RGB = "164,16,28";
 export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
   const { w, v, X, Y, R } = frame(s);
   // Constellation lines — red string of fate. A faint hint until the
-  // constellation is tied; once its fireworks fade they fade in, knotted.
+  // constellation is tied; once its fireworks fade they fade in.
   {
     // Projected from the orb: the red thread shimmers like the UI's lines
     const pl = s.proj?.line, span = Math.hypot(v.w, v.h);
@@ -414,11 +411,11 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       // End just inside each flame's bright core so the star sits on top
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
       const ea = a.r * 0.25, eb = b.r * 0.25;
-      // One knot per string, always the same one in the same place
+      // No knots (owner, 2026-12-02: "take off all the knots")
       drawFateString(ctx,
         X(a.x + (dx / d) * ea), Y(a.y + (dy / d) * ea), X(b.x - (dx / d) * eb), Y(b.y - (dy / d) * eb),
         alpha, w.time, k, s.tuning.lineSag, width,
-        s.knots === false ? null : pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease, jitter,
+        null, 0, 0, jitter,
         drop.crack ? { t0: drop.crack.t0, t1: drop.crack.t1, frame: (pts) => crackFrame(ctx, drop.crack!, pts) } : undefined);
     });
   }
