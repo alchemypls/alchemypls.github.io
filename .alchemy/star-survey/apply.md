@@ -540,3 +540,10 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - it pauses at each star while the pair 3 s ahead spin round it;
   - it never jumps or runs back (one frame);
   - three single-frame flicks to about 150 u/s (about 2.5 u) in the coda's three-turn spins.
+
+## Camera holds through spins (2026-12-02)
+
+- Owner: "the camera does this little spin around stars… instead of spinning the camera during that lets just pause/hold the view until the spin is done".
+- Cause: the camera followed the point on the string nearest the pair. During a spin they circle the star, so that point swung back and forth past it.
+- `coda.ts` `cameraS`: while they're in a spin leg, the camera holds on that star's place on the string; otherwise it follows them as before. All 25 tour spins and 3 coda spins are matched to their star.
+- Path harness over the show: the camera's backward running along the string fell from 123 u (823 frames) to 4 u. Two single-frame flicks remain in the coda (about 2.5 u each), smoothed by the camera's ease.

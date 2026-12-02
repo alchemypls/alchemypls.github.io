@@ -49,7 +49,7 @@ const PREROLL = 3;
 /** How far ahead of the music the leaders fly (s): eggs wait this long (owner: 1.2, then half a second more twice). */
 export const AHEAD = 2.2;
 /** How much wider than the play view the camera frames the show (owner: "slightly bigger… to see the fireworks behind", 1.35; "zoom in slightly", 1.2; "zoom in more", 1.0). */
-const VIEW = 1.0;
+const VIEW = .72;
 /** Their steady speed (sim units/s; the moth cruises at 8, boosts to 16). */
 const CRUISE = 10;
 /** Through the ring their speed falls away over about this long (s). */
@@ -303,6 +303,23 @@ export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from
   return c;
 }
 
+/**
+ * Where on the string the camera follows them at `t`: where they've got
+ * to, but held on a star while they spin round it (owner, 2026-12-02:
+ * "instead of spinning the camera during that lets just pause/hold the
+ * view until the spin is done"), where the nearest point swings back and
+ * forth past the star.
+ */
+export function cameraS(c: CodaScene, t: number): number {
+  const tau = t + AHEAD;
+  const leg = c.legs.find((l) => tau >= l.t0 && tau < l.t1);
+  if (leg?.kind === "spin") {
+    const n = c.nodes.find((n) => Math.abs(n.at - leg.t0) < 1e-6);
+    if (n) return n.s;
+  }
+  return leadersS(c, t);
+}
+
 export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, and its half-height. */ look: Vec; half: number }
 
 /**
@@ -313,7 +330,7 @@ export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, an
  * swing out with their waltz (owner, 2026-12-02: "follow the string").
  */
 export function codaPose(c: CodaScene, t: number, play: number, lookAt: CodaScene = c, lookT = t): CodaPose {
-  const l = leaders(c, t), on = railAt(lookAt, leadersS(lookAt, lookT)).p;
+  const l = leaders(c, t), on = railAt(lookAt, cameraS(lookAt, lookT)).p;
   const near = VIEW * Math.max(play * 1.2, c.extent * 0.6), run = VIEW * Math.max(play * 1.4, c.extent * 0.85), ring = VIEW * Math.max(play * 1.8, c.extent * 1.3);
   const half = c.frame ? VIEW * play * c.frame : t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
   const toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));
