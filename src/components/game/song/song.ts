@@ -170,29 +170,36 @@ export function endFinale() { finale = null; }
 
 // ── Excerpts (a scene prototyped on its own, e.g. the coda) ────────────────
 
-/** at: audio-clock time the recording's 0 s lines up with, null while it loads. */
+/**
+ * The show plays the recording's slowed copy (RECORDING.show: pitch kept),
+ * so its clock runs at SHOW_TEMPO: recording seconds pass that much slower
+ * than real ones. Everything the show times stays in recording seconds.
+ */
+export const SHOW_TEMPO = RECORDING.show.tempo;
+
+/** at: clock time the excerpt's `from` plays, null while it loads. */
 let excerpt: { from: number; at: number | null; audio: boolean } | null = null;
 
-/** Play the recording from `from` s (after it loads; a lead of 0.3 s). */
+/** Play the recording from `from` s (recording time; after it loads, a lead of 0.3 s), slowed to SHOW_TEMPO. */
 export function startExcerpt(from: number) {
   stopSong();
   const now = audioNow();
   const me: { from: number; at: number | null; audio: boolean } = { from, at: null, audio: now !== null };
   excerpt = me;
-  if (now === null) { me.at = performance.now() / 1000 + 0.3 - from; return; }
-  void loadRecording(RECORDING.url).then((buf) => {
+  if (now === null) { me.at = performance.now() / 1000 + 0.3; return; }
+  void loadRecording(RECORDING.show.url).then((buf) => {
     const t = audioNow();
     if (excerpt !== me || t === null) return;
-    me.at = t + 0.3 - from;
-    if (buf) playRecording(buf, t + 0.3, 0.9, from);
+    me.at = t + 0.3;
+    if (buf) playRecording(buf, t + 0.3, 0.9, from / SHOW_TEMPO);
   });
 }
 
-/** Where the excerpt is in the recording (s), held at its start while it loads; null when none plays. */
+/** Where the excerpt is in the recording (recording s), held just before its start while it loads; null when none plays. */
 export function excerptTime(): number | null {
   if (!excerpt) return null;
-  if (excerpt.at === null) return excerpt.from - 0.3;
-  return clock(excerpt.audio) - excerpt.at;
+  if (excerpt.at === null) return excerpt.from - 0.3 * SHOW_TEMPO;
+  return excerpt.from + (clock(excerpt.audio) - excerpt.at) * SHOW_TEMPO;
 }
 
 export function endExcerpt() { excerpt = null; }

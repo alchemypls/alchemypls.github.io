@@ -357,28 +357,16 @@ export function codaEvents(c: CodaScene, t0: number, t1: number): CodaEvent[] {
 
 /**
  * The rail, the red string: faint ahead of the music, lit where the notes
- * have reached, and plucked by each firework where it goes up (a ripple
- * that rings out over half a second), with a little shimmer from the
- * song's loudness (`level`, 0–1).
+ * have reached, flaring as each firework goes up. A still line (owner,
+ * 2026-12-01: its shimmer and plucks were "too much noise").
  */
 export function drawRail(
-  ctx: CanvasRenderingContext2D, c: CodaScene, t: number, level: number,
+  ctx: CanvasRenderingContext2D, c: CodaScene, t: number,
   X: (x: number) => number, Y: (y: number) => number, R: (r: number) => number,
 ) {
   const lit = musicS(c, t);
   const plucks = c.eggs.filter((e) => t >= e.at && t - e.at < 1.5);
-  const w = c.extent * 0.12, base = Math.min(0.4, level * 1.5) * c.wrapR * 0.12;
-  const pts = c.rail.map((p, i) => {
-    const s = c.cum[i];
-    let off = base * Math.sin(s * 1.7 - t * 17);
-    for (const e of plucks) {
-      const g = Math.exp(-(((s - e.s) / w) ** 2)) * Math.exp(-(t - e.at) / 0.45);
-      off += c.wrapR * 0.5 * Math.min(1.5, e.size * 2) * g * Math.sin((s - e.s) * 2.4 - (t - e.at) * 30);
-    }
-    const j = Math.min(c.rail.length - 1, i + 1), k = Math.max(0, j - 1);
-    const dx = c.rail[j].x - c.rail[k].x, dy = c.rail[j].y - c.rail[k].y, d = Math.hypot(dx, dy) || 1;
-    return { x: X(p.x - (dy / d) * off), y: Y(p.y + (dx / d) * off), s };
-  });
+  const pts = c.rail.map((p, i) => ({ x: X(p.x), y: Y(p.y), s: c.cum[i] }));
   const width = Math.max(1.4, R(0.09));
   const glow = plucks.reduce((m, e) => Math.max(m, Math.exp(-(t - e.at) / 0.3) * Math.min(1, e.size * 2)), 0);
   ctx.save();

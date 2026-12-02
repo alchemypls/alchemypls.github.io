@@ -454,3 +454,16 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Each egg's pull eases in and out. An egg dropping out the moment it hatched jolted the camera to 85 u/s.
 - Path harness (camera eased as SkyPlay does): camera speed is 20.5 u/s at the 99th percentile and 30.6 at most. The leaders sit a median 0.41 of the way to the screen edge, 0.72 at the 90th percentile, and are never off screen.
 - The LOOK settings are at the top of `nextNotes`.
+
+## Show: slower, still string, no knots (2026-12-01)
+
+- Owner: "take off the string music fhz, it's too much noise… slow the tour/song down by like 15-20%… to a waltz… take off the string knots".
+- Tempo:
+  - `song_recording.mjs` also writes `public/audio/etude-neeman-show.mp3`: the recording at 0.83× (`SHOW_TEMPO`, about 17% slower), pitch kept, made with ffmpeg's rubberband (percussive detector, long window).
+  - `RECORDING.show` holds its URL and tempo. The show's clock (`excerptTime`) runs at that tempo, so everything the show times stays in the original recording's seconds and nothing was re-timed.
+  - SkyPlay's show substeps advance the recording by `FIXED_DT × SHOW_TEMPO`.
+  - In real time the pair now fly at most about 15 u/s (18 in recording time). The tour runs about 3:41 and the whole show about 4:30.
+  - Checked headless: the clock advances 0.826 recording s per real s, the show copy loads (200), no errors.
+  - The old persistent finale still plays the original speed.
+- String: the show's rail is now a still line. The loudness shimmer and the plucks' ripples are gone; it still lights as the notes reach it and flares on each burst.
+- Knots: during the show the constellation strings are drawn without their knots (`RenderScene.knots`). Normal play keeps them.

@@ -61,10 +61,10 @@ import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
 import { RideStop, RideView, buildRide } from "../fx/finaleRide";
-import { playCue, songLevel } from "@/components/shared/lib/sound";
+import { playCue } from "@/components/shared/lib/sound";
 import { CodaScene, buildCoda, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
 import { buildTour, sceneAt } from "../finale/tour";
-import { FINALE_LEAD, FINALE_TIME, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
+import { FINALE_LEAD, FINALE_TIME, SHOW_TEMPO, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -560,9 +560,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       // The field's edges hold the moth only in play (his tank can sit past them)
       stepWorld(w, input, TUNING, FIXED_DT, playing ? bounds : undefined);
       if (coda && codaT !== null) {
-        const t = codaT - (codaSteps - 1 - n) * FIXED_DT;
+        // A substep is FIXED_DT of real time, SHOW_TEMPO × that of the recording's
+        const dtR = FIXED_DT * SHOW_TEMPO;
+        const t = codaT - (codaSteps - 1 - n) * dtR;
         const sc = coda.scenes[sceneAt(coda.scenes, t)];
-        const p = codaPose(sc, t, codaPlay), q = codaPose(sc, t - FIXED_DT, codaPlay);
+        const p = codaPose(sc, t, codaPlay), q = codaPose(sc, t - dtR, codaPlay);
         f.vel = { x: (p.moth.x - q.moth.x) / FIXED_DT, y: (p.moth.y - q.moth.y) / FIXED_DT };
         f.moth = { ...p.moth };
         w.silk.butterfly = { ...p.cori };
@@ -770,6 +772,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       // In his tank the moth fits the disc (about 60% of it across)
       mothScale: playing ? undefined : Math.max(0.2, (discR * 2 * 0.6) / TUNING.mothSpan),
       proj: avatarProjection(g, f.moth, w.silk.butterfly, playing, g.fx.rush),
+      // The show: the strings without their knots (owner: "dont think we need them")
+      knots: !(playing && (g.finale || g.coda)),
     };
     if (HAS_ART) {
       updateArt(g.art, scene);
@@ -804,7 +808,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       // Every scene's string so far (the tour's stays lit into the coda), and
       // every egg laid (the coda's first are laid before it starts)
       const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
-      for (let j = 0; j <= k; j++) if (j === k || sh.scenes[j + 1].follows) drawRail(ctx, sh.scenes[j], t, songLevel(), ts.X, ts.Y, ts.R);
+      for (let j = 0; j <= k; j++) if (j === k || sh.scenes[j + 1].follows) drawRail(ctx, sh.scenes[j], t, ts.X, ts.Y, ts.R);
       for (const sc of sh.scenes) drawEggs(ctx, sc, t, ts.X, ts.Y, ts.R);
     } else drawSilk(ctx, scene);
     // The pulse lights the overlay's lines as it passes (fireworks keep their colours)

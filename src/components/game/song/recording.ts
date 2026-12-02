@@ -6,6 +6,8 @@
 
 export const RECORDING = {
   url: "/audio/etude-neeman.mp3",
+  /** The show's copy: slowed to `tempo` × (pitch kept); its second s is the recording's s × tempo. */
+  show: { url: "/audio/etude-neeman-show.mp3", tempo: 0.83 },
   /** Seconds of audio, the final chord's ring included. */
   length: 225.10,
   /** beats[i] = seconds into the recording of score beat i (beat 0 = the pickup). */

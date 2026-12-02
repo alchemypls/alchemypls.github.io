@@ -85,6 +85,8 @@ function segmentOnScreen(v: View, a: Vec, b: Vec, pad: number): boolean {
 
 /** Everything a frame needs. */
 export interface RenderScene {
+  /** False: the constellation strings are drawn without their knots (the show). */
+  knots?: boolean;
   world: World;
   fx: FxState;
   tuning: GameTuning;
@@ -416,7 +418,7 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       drawFateString(ctx,
         X(a.x + (dx / d) * ea), Y(a.y + (dy / d) * ea), X(b.x - (dx / d) * eb), Y(b.y - (dy / d) * eb),
         alpha, w.time, k, s.tuning.lineSag, width,
-        pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease, jitter,
+        s.knots === false ? null : pickKnot(`${a.id}-${b.id}`), Math.max(6, R(0.45)), ease, jitter,
         drop.crack ? { t0: drop.crack.t0, t1: drop.crack.t1, frame: (pts) => crackFrame(ctx, drop.crack!, pts) } : undefined);
     });
   }
