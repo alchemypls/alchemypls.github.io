@@ -213,8 +213,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     pendingCharts: new Set<string>(),
     /**
      * The show (dev: __tour() the whole recording, __coda() its last scene):
-     * Cori and the moth lead through scenes, one constellation each, cutting
-     * between them. `last`: the recording time already handled; `cur`: the
+     * Cori and the moth lead through its scenes (the tour round the sky,
+     * then the coda carrying straight on from it; a scene that doesn't
+     * follow on is cut to). `last`: the recording time already handled; `cur`: the
      * scene on screen (-1 before the first).
      */
     coda: null as { scenes: CodaScene[]; last: number; cur: number } | null,
@@ -687,9 +688,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       // The coda: just ahead of Cori and the moth, pulling back over the run and the ring
       const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
       const v = codaPose(sh.scenes[k], t, (size.height / 2) / PLAY_PX_PER_UNIT);
-      // A new scene: cut straight to it (and their trails don't streak across the sky)
-      const cut = k !== sh.cur;
-      if (cut) { sh.cur = k; resetFxAt(g.fx, f.moth); }
+      // A new scene: cut straight to it (and their trails don't streak
+      // across the sky), unless it carries straight on from the last
+      const cut = k !== sh.cur && !(sh.cur >= 0 && sh.scenes[k].follows);
+      if (k !== sh.cur) sh.cur = k;
+      if (cut) resetFxAt(g.fx, f.moth);
       cam.position.x += (v.look.x * K - cam.position.x) * (cut ? 1 : ease(6));
       cam.position.y += (v.look.y * K - cam.position.y) * (cut ? 1 : ease(6));
       cam.position.z += ((v.half * K) / tanHalf - cam.position.z) * (cut ? 1 : ease(4));
@@ -798,9 +801,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     drawStrings(ctx, scene);
     if (playing && g.coda) {
       const ts = toScreen(v);
-      const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, sc = sh.scenes[sceneAt(sh.scenes, t)];
-      drawRail(ctx, sc, t, songLevel(), ts.X, ts.Y, ts.R);
-      drawEggs(ctx, sc, t, ts.X, ts.Y, ts.R);
+      // Every scene's string so far (the tour's stays lit into the coda), and
+      // every egg laid (the coda's first are laid before it starts)
+      const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
+      for (let j = 0; j <= k; j++) if (j === k || sh.scenes[j + 1].follows) drawRail(ctx, sh.scenes[j], t, songLevel(), ts.X, ts.Y, ts.R);
+      for (const sc of sh.scenes) drawEggs(ctx, sc, t, ts.X, ts.Y, ts.R);
     } else drawSilk(ctx, scene);
     // The pulse lights the overlay's lines as it passes (fireworks keep their colours)
     pulseBand(ctx, scene.proj.line, v.w, v.h);

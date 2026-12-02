@@ -214,7 +214,9 @@ export function orbit(c: Vec, axis: Vec, r: number, th0: number, dir: 1 | -1): S
  * after it, by when (swings: arcs for that travel; 0: one a bar). A spin
  * gets as many turns (up to maxTurns) as leave the travel after it `room`
  * × the straight way at `cruise`; a single turn can tighten to half its
- * radius to fit; failing that, no spin. The travel's arcs take up the rest.
+ * radius to fit; failing that (or when the spin or the travel after it
+ * would be too short to hand over in and out of), no spin. The travel's
+ * arcs take up the rest.
  * Appends to `legs` (whose last leg brings them to the first star).
  */
 export function planStars(
@@ -229,7 +231,9 @@ export function planStars(
     const tries = [...Array.from({ length: o.maxTurns }, (_, i) => [o.maxTurns - i, 1]), [1, 0.8], [1, 0.65], [1, 0.5]];
     for (const [turns, f] of tries) {
       const shape = spin(n.p, axis, o.spinR * f, turns, th0, dir);
-      if (gap - shapeLength(shape, 0) / o.cruise >= (D * o.room) / o.cruise) { leg = fixedLeg("spin", n.t, shape, 0, o.cruise); r = o.spinR * f; break; }
+      // Each long enough to hand over in and out of (two blends), or none
+      const T = shapeLength(shape, 0) / o.cruise;
+      if (T >= 2 * BLEND && gap - T >= Math.max(2 * BLEND, (D * o.room) / o.cruise)) { leg = fixedLeg("spin", n.t, shape, 0, o.cruise); r = o.spinR * f; break; }
     }
     const from = leg ? leg.t1 : n.t, off = leg ? spinExitOff(r, dir) : 0;
     if (leg) legs.push(leg);

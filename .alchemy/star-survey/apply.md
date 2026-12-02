@@ -431,3 +431,14 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 
 - Bug: SKIP › clicked before the sky had mounted left space black for good. `spaceOn()` looked up `#space-cover` by id, found nothing, and the cover mounted later and stayed.
 - Fix: the Scene now owns its cover and calls `coverOff()` once the Opening has docked and the sky has drawn, in either order. An early skip turns the site on at once and the sky flickers on when it's ready (about 4 s in a headless check).
+
+## Finale tour as one path (2026-12-01)
+
+- Owner: "make the tour one path. so it doesn't have to jump around… hit every constellation, with nodes still having notes just they dont have to be in unlock order… the string could route between nodes, and cori and the moth can fly out and lay the eggs."
+- `finale/tour.ts` now builds one scene from 0 s to the coda (183.3 s), and the coda follows on without a cut (`CodaScene.follows`; SkyPlay only cuts to a scene that doesn't follow).
+- The string threads each constellation along its own lines, from the star nearest where it comes in to the star nearest the next constellation. It runs straight from star to star, under the pair's waltz.
+- Each part of the song starts on its first star: A at 0 s, B (Aqr) on beat 133, A′ (Psc) on beat 292.
+- The geometry sets the pace. The bare distances need about 15 u/s through A and 14 through A′, and about 12 through B, so each part flies at its own steady pace: at least 10 (`CRUISE_MIN`), at most 18 (`CRUISE_MAX`). Where a part has more stars than fit, the string leaves out the ones that save the least way, keeping one per constellation. The result is 27 stars with notes and spins, and about 920 eggs.
+- moves.ts `planStars` now skips a spin when the spin, or the travel after it, would be shorter than two hand-over blends (0.5 s). Very short legs made Cori and the moth jerk up to 36 u/s.
+- Checks: the path harness gives 9–22.6 u/s (short blend bumps at hand-overs) and no camera jumps, the coda hand-over included. The headless ride on :3000 went through to the end with no errors and the art unchanged.
+- Still open: the plucks' zigzags (seen again in the coda), and fireworks at the top edge when the leaders run far ahead.

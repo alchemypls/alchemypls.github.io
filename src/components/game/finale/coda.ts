@@ -110,6 +110,8 @@ export interface CodaScene {
   frame?: number;
   /** The constellation (tour scenes). */
   group?: string;
+  /** It carries straight on from the scene before (no cut: the tour into the coda). */
+  follows?: boolean;
 }
 
 const smooth = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -167,7 +169,8 @@ function leaders(c: CodaScene, t: number): Lead {
 
 /**
  * Build the coda from Triangulum's stars (sky indices, positions) and its
- * constellation lines. Stars are ridden in line order from one end.
+ * constellation lines. Stars are ridden in line order from one end (the
+ * one nearest `from`, where the tour comes in from, when given).
  */
 type Star = { i: number; x: number; y: number };
 
@@ -205,8 +208,8 @@ export function geometry(stars: Star[]): { center: Vec; extent: number; wrapR: n
   return { center, extent: Math.max(extent, 4), wrapR: Math.max(1.5, Math.min(3, 0.25 * (isFinite(minGap) ? minGap : 6))) };
 }
 
-export function buildCoda(stars: Star[], lines: { a: number; b: number }[]): CodaScene {
-  const order = lineOrder(stars, lines);
+export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from?: Vec | null): CodaScene {
+  const order = lineOrder(stars, lines, from);
   const { center, extent, wrapR } = geometry(stars);
 
   // The rail comes in from outside the first star, through the three, and

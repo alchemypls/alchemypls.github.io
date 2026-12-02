@@ -1,28 +1,33 @@
 /**
- * The finale's tour (owner, 2026-12-01: "go ahead and try to map the full
- * tour… we run through the tour a few times polishing the animations,
- * effects, and timings"): the whole recording, one constellation a scene,
- * cutting from one to the next, ending on the coda (coda.ts).
+ * The finale's tour: the whole recording as one unbroken flight round the
+ * sky, ending in the coda (coda.ts) without a cut (owner, 2026-12-01: "we
+ * should try and make the tour one path. so it doesn't have to jump
+ * around… hit every constellation, with nodes still having notes just they
+ * dont have to be in unlock order… the string could route between nodes,
+ * and cori and the moth can fly out and lay the eggs").
  *
- * The route goes round the sky once, in the song's three parts:
+ * The route goes round the sky once, in the song's three parts, each part
+ * starting on the first star of its first constellation:
  * - A (bright, quick): Cassiopeia → Andromeda → Pegasus, the north;
  * - B (slow, singing): Aquarius → Piscis Austrinus → Grus → Phoenix →
  *   Sculptor → Cetus, down the east side and along the south;
  * - A′ (the reprise): Pisces → Aries → Perseus, back up the west;
- * - the coda: Triangulum.
- * The sky is far too big to fly at the moth's pace (about 35 units/s
- * through A and B), so each scene cuts in and flies only the run of its
- * stars it has time for at CRUISE, from the side nearest where the last
- * scene was, spinning at each (moves.ts) on a beat.
+ * - the coda: Triangulum, which the string runs straight into.
+ * The string (the rail) threads each constellation along its own lines,
+ * from the star nearest where it comes in to the star nearest where it goes
+ * next, and on across the gap. Each of those stars gets a note (on a beat)
+ * and a spin; between them Cori and the moth waltz out either side of the
+ * string, laying an egg wherever the score has a note. The pace is steady
+ * through each part (the way over its time), never below CRUISE_MIN.
  *
- * Every scene is a CodaScene, so SkyPlay runs, frames and draws them all
- * the same way.
+ * The tour is one CodaScene, so SkyPlay runs, frames and draws it like the
+ * coda that follows.
  */
 
-import { RECORDING, SCORE } from "../song/recording";
+import { SCORE } from "../song/recording";
 import { mulberry32 } from "../fx/util";
-import { AHEAD, type CodaScene, SIZE, beatAt, beatTime, buildCoda, geometry, lineOrder, musicS, spline } from "./coda";
-import { type Leg, type Vec, fitLeg, flightAt, headings, planStars, travel } from "./moves";
+import { AHEAD, type CodaScene, SIZE, beatAt, beatTime, buildCoda, geometry, musicS } from "./coda";
+import { type Leg, type Vec, fitLeg, flightAt, planStars, travel } from "./moves";
 
 // ── Tuning ────────────────────────────────────────────────────────────────
 /** The route, by the song's parts: [part's start (score beat), its constellations]. */
@@ -31,24 +36,31 @@ const ROUTE: [number, string[]][] = [
   [133, ["Aqr", "PsA", "Gru", "Phe", "Scl", "Cet"]],
   [292, ["Psc", "Ari", "Per"]],
 ];
-/** Their steady speed through the tour's scenes (sim units/s; the coda keeps its own). */
-const CRUISE = 14;
+/** Their steady speed (sim units/s): a part with further to go flies faster, up to CRUISE_MAX (then its string leaves out stars). */
+const CRUISE_MIN = 10;
+const CRUISE_MAX = 18;
 /** The camera's half-height in the tour, × the play view's. */
 const FRAME = 1.3;
-/** Spins: radius (× the stars' wrap radius), most turns. */
+/** Spins: radius (× the constellation's wrap radius), most turns. */
 const SPIN = { r: 1.3, maxTurns: 2 };
-/** Each star takes at least this long (s): its spin and some of the way on. */
-const STAR_TIME = 1.6;
-/** Coming in to the first star and going out past the last: at least this long (s). */
-const EDGE_TIME = 1.5;
+/** Each star takes about this long (s): its spin. */
+const STAR_TIME = 1.2;
+/** Room the way between two stars wants: × the straight way. */
+const ROOM = 1.15;
+/** The first star's note at least this far in (s): they fly in to it first. */
+const LEAD_IN = 2;
+/** How far out from the string their waltz may swing (sim units). */
+const SWING = 16;
 /** Two stars' notes at least this far apart (s). */
-const MIN_GAP = 0.9;
+const MIN_GAP = 1.5;
+/** The string's samples between two stars. */
+const PER = 24;
 
 type Star = { i: number; x: number; y: number };
 export interface TourSky { stars: readonly { x: number; y: number }[]; groups: ReadonlyMap<string, readonly number[]>; lines: readonly { a: number; b: number; group?: string }[] }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
-const unit = (v: Vec): Vec => { const d = Math.hypot(v.x, v.y) || 1; return { x: v.x / d, y: v.y / d }; };
+const nearest = <T extends Vec>(ps: readonly T[], to: Vec) => ps.reduce((m, p) => (dist(p, to) < dist(m, to) ? p : m));
 /** The bar line (score beat 1 + 3k) nearest beat `b`. */
 const barNear = (b: number) => 1 + 3 * Math.round((b - 1) / 3);
 /** A time snapped to the nearest beat (to a bar line when one is within half a beat). */
@@ -57,130 +69,161 @@ function onBeat(t: number): number {
   return beatTime(Math.abs(bar - b) <= 0.5 ? bar : Math.round(b));
 }
 
-/**
- * One constellation's scene over recording time [start, end): the run of
- * its stars (in line order, from the end nearest `from`) they can fly in
- * the time, each spun on a beat, then out towards `to`.
- */
-export function buildScene(group: string, stars: Star[], lines: { a: number; b: number }[], start: number, end: number, from: Vec | null, to: Vec | null): CodaScene {
-  const all = lineOrder(stars, lines, from);
-  const { center, wrapR } = geometry(stars);
-  // In from the side of where they were; out towards where they're going
-  const inDir = unit(from ? { x: from.x - all[0].x, y: from.y - all[0].y } : { x: all[0].x - center.x, y: all[0].y - center.y });
-  const entry = { x: all[0].x + inDir.x * CRUISE * EDGE_TIME, y: all[0].y + inDir.y * CRUISE * EDGE_TIME };
-  // The legs run in music time from the scene's start (eggs for its first
-  // notes were laid before the cut) to AHEAD past its end
-  const t0 = start, t1 = end + AHEAD;
-  const firstAt = t0 + Math.max(EDGE_TIME, (dist(entry, all[0]) * 1.1) / CRUISE);
-  // As many stars as fit: the way between them at CRUISE (with room) plus a spin each
-  const lastBy = end - 0.3;
-  const chosen = [all[0]];
-  let way = 0;
-  for (let k = 1; k < all.length; k++) {
-    const w = way + dist(all[k - 1], all[k]);
-    if (firstAt + (w * 1.15) / CRUISE + k * STAR_TIME > lastBy) break;
-    chosen.push(all[k]); way = w;
-  }
-  // Their notes: each gap the time its way needs (and a spin), the time
-  // to spare shared out among them in proportion, the last star near the
-  // end; on beats
-  const need = chosen.map((_, k) => (k === 0 ? 0 : (dist(chosen[k - 1], chosen[k]) * 1.15) / CRUISE + STAR_TIME));
-  const total = need.reduce((a, b) => a + b, 0);
-  const stretch = total > 0 ? Math.max(1, (lastBy - firstAt) / total) : 1;
-  let acc = 0;
-  const times: number[] = [];
-  for (let k = 0; k < chosen.length; k++) {
-    acc += need[k] * stretch;
-    // On a beat, but never so as to rush the way in (a held note can make
-    // a beat last two seconds): a beat inside [earliest, lastBy], else off
-    // the beat
-    const ideal = Math.min(lastBy, firstAt + acc);
-    const earliest = k === 0 ? t0 + 0.5 : Math.max(times[k - 1] + need[k], times[k - 1] + MIN_GAP);
-    if (earliest > lastBy) break;
-    let t = onBeat(ideal);
-    if (t < earliest || t > lastBy) {
-      const lo = Math.ceil(beatAt(earliest)), hi = Math.floor(beatAt(lastBy));
-      t = lo <= hi ? beatTime(Math.max(lo, Math.min(hi, Math.round(beatAt(ideal))))) : Math.max(earliest, Math.min(lastBy, ideal));
+/** The shortest way from `a` to `b` along a constellation's lines (straight across when they don't join). */
+function alongLines(stars: Star[], lines: readonly { a: number; b: number }[], a: Star, b: Star): Star[] {
+  const byI = new Map(stars.map((s) => [s.i, s]));
+  const adj = new Map<number, number[]>();
+  for (const l of lines) { adj.set(l.a, [...(adj.get(l.a) ?? []), l.b]); adj.set(l.b, [...(adj.get(l.b) ?? []), l.a]); }
+  const d = new Map<number, number>([[a.i, 0]]), prev = new Map<number, number>(), done = new Set<number>();
+  for (;;) {
+    let cur = -1;
+    for (const [i, di] of d) if (!done.has(i) && (cur < 0 || di < d.get(cur)!)) cur = i;
+    if (cur < 0 || cur === b.i) break;
+    done.add(cur);
+    for (const j of adj.get(cur) ?? []) {
+      const sj = byI.get(j);
+      if (!sj) continue;
+      const nd = d.get(cur)! + dist(byI.get(cur)!, sj);
+      if (nd < (d.get(j) ?? Infinity)) { d.set(j, nd); prev.set(j, cur); }
     }
-    times.push(t);
   }
-  const used = chosen.slice(0, times.length);
-  const exitDir = unit(to ? { x: to.x - used[used.length - 1].x, y: to.y - used[used.length - 1].y } : { x: used[used.length - 1].x - center.x, y: used[used.length - 1].y - center.y });
-  const last = used[used.length - 1];
-  const exitT = t1 - times[times.length - 1];
-  // Out past the last star, near enough to leave time for its spin
-  const exit = { x: last.x + exitDir.x * CRUISE * exitT * 0.35, y: last.y + exitDir.y * CRUISE * exitT * 0.35 };
-
-  const PER = 24;
-  const rail = spline([entry, ...used.map((s) => ({ x: s.x, y: s.y })), exit], PER);
-  const cum = [0];
-  for (let i = 1; i < rail.length; i++) cum.push(cum[i - 1] + dist(rail[i], rail[i - 1]));
-  const nodes = used.map((s, k) => ({ at: times[k], s: cum[(k + 1) * PER], star: s.i, p: { x: s.x, y: s.y } }));
-  const L = cum[cum.length - 1];
-  const sc: CodaScene = {
-    start, end, rail, cum, keys: [{ t: t0, s: 0 }, ...nodes.map((n) => ({ t: n.at, s: n.s })), { t: t1, s: L }],
-    nodes, center, extent: Math.max(8, way), wrapR, eggs: [], fff: Infinity, rollFrom: Infinity, top: Infinity,
-    legs: [], frame: FRAME, group,
-  };
-
-  // The flight: in to the first star, a spin at each, travel between, out
-  const bars = (a: number, b: number) => Math.max(1, Math.round((beatAt(b) - beatAt(a)) / 3));
-  const legs: Leg[] = sc.legs;
-  legs.push(fitLeg("travel", t0, nodes[0].at, CRUISE * (nodes[0].at - t0), travel(entry, nodes[0].p, bars(t0, nodes[0].at)), 60));
-  const next = [...nodes.slice(1).map((n) => ({ t: n.at, p: n.p, swings: 0 })), { t: t1, p: exit, swings: 0 }];
-  planStars(legs, nodes.map((n) => ({ t: n.at, p: n.p })), next, { cruise: CRUISE, spinR: wrapR * SPIN.r, maxTurns: SPIN.maxTurns, room: 1.1, kMax: 60, bars });
-
-  // Eggs: the stars' on their notes; the score's other notes from start to
-  // end, laid by one of them by turns where they are AHEAD before (a grace
-  // note goes with the beat it leads into)
-  for (const n of nodes) sc.eggs.push({ drop: n.at - AHEAD, at: n.at, x: n.p.x, y: n.p.y, size: SIZE.star, kind: "star", s: n.s });
-  const groups = new Map<number, number>();
-  for (const [b, , d] of SCORE) {
-    const lands = d <= 0.13 ? Math.round((b + 0.125) * 1000) / 1000 : Math.round(b * 1000) / 1000;
-    const at = beatTime(lands);
-    if (at < start || at >= end - 0.05) continue;
-    groups.set(lands, (groups.get(lands) ?? 0) + 1);
-  }
-  let k = 0;
-  for (const [b, count] of [...groups].sort((p, q) => p[0] - q[0])) {
-    const at = beatTime(b);
-    if (nodes.some((n) => Math.abs(n.at - at) < 0.05)) continue;
-    const rnd = mulberry32(Math.floor(at * 1000) + k);
-    const l = flightAt(legs, at), who = k++ % 2 ? l.cori : l.moth, j = wrapR * 0.3;
-    sc.eggs.push({ drop: at - AHEAD, at, x: who.x + (rnd() - 0.5) * j, y: who.y + (rnd() - 0.5) * j, size: SIZE.note + SIZE.chord * (count - 1), kind: "note", s: musicS(sc, at) });
-  }
-  sc.eggs.sort((p, q) => p.at - q.at);
-  return sc;
+  if (!d.has(b.i)) return a === b ? [a] : [a, b];
+  const way = [b];
+  while (way[0] !== a) way.unshift(byI.get(prev.get(way[0].i)!)!);
+  return way;
 }
 
 /**
- * The whole tour: a scene per constellation along ROUTE, each part's time
- * shared among its constellations by how much there is of each (snapped
- * to bar lines), then the coda.
+ * The whole tour: one scene from the recording's start to the coda's, its
+ * string through every constellation of ROUTE, then the coda carrying on.
  */
 export function buildTour(sky: TourSky): CodaScene[] {
   const starsOf = (g: string): Star[] => (sky.groups.get(g) ?? []).map((i) => ({ i, x: sky.stars[i].x, y: sky.stars[i].y }));
   const linesOf = (g: string) => sky.lines.filter((l) => l.group === g);
-  const coda = buildCoda(starsOf("Tri"), linesOf("Tri"));
-  // Each part runs to the next part's start; the last to the coda's
-  const parts = ROUTE.map(([b, gs], k) => ({ from: k === 0 ? 0 : beatTime(b), to: k + 1 < ROUTE.length ? beatTime(ROUTE[k + 1][0]) : coda.start, gs }));
-  const plan: { g: string; start: number; end: number }[] = [];
-  for (const p of parts) {
-    // Weight: how far it is through its stars (a big constellation gets longer), softened
-    const w = p.gs.map((g) => { const o = lineOrder(starsOf(g), linesOf(g)); let d = 0; for (let k = 1; k < o.length; k++) d += dist(o[k - 1], o[k]); return Math.sqrt(d + 50); });
-    const W = w.reduce((a, b) => a + b, 0);
-    let at = p.from;
-    p.gs.forEach((g, k) => {
-      const raw = at + (p.to - p.from) * (w[k] / W);
-      const end = k === p.gs.length - 1 ? p.to : beatTime(barNear(beatAt(raw)));
-      plan.push({ g, start: at, end });
-      at = end;
-    });
+  const groups = ROUTE.flatMap(([, gs], p) => gs.map((g) => ({ g, part: p, stars: starsOf(g) }))).filter((c) => c.stars.length);
+  const centre = (k: number) => geometry(groups[k].stars).center;
+  const tri = starsOf("Tri");
+
+  // The string's stars: through each constellation along its lines, in by
+  // the star nearest the last one, out by the one nearest the next
+  const way: { s: Star; g: string; part: number; wrapR: number; first: boolean }[] = [];
+  groups.forEach((c, k) => {
+    const next = k + 1 < groups.length ? centre(k + 1) : geometry(tri).center;
+    const prev = way.length ? way[way.length - 1].s : null;
+    // The first constellation: in from its far side, so they cross it
+    const a = prev ? nearest(c.stars, prev) : c.stars.reduce((m, s) => (dist(s, next) > dist(m, next) ? s : m));
+    const b = nearest(c.stars, next);
+    const { wrapR } = geometry(c.stars);
+    alongLines(c.stars, linesOf(c.g), a, b).forEach((s, j) => way.push({ s, g: c.g, part: c.part, wrapR, first: j === 0 && (k === 0 || groups[k - 1].part !== c.part) }));
+  });
+
+  // The coda comes in from Perseus' side; the tour ends where its flight
+  // starts, the music reaching there as the coda begins
+  const coda = buildCoda(tri, linesOf("Tri"), way[way.length - 1].s);
+  coda.follows = true;
+  const codaIn = flightAt(coda.legs, coda.legs[0].t0).mid, end = coda.legs[0].t0;
+  const firstAt = onBeat(LEAD_IN + AHEAD);
+
+  // Each part runs from its first star (on its downbeat) to the next
+  // part's (the last to the coda's start); its pace is its way over the
+  // time its spins leave
+  const at = (k: number) => (k < way.length ? way[k].s : codaIn);
+  const span = (p: number) => {
+    const anchors = way.map((w, k) => (w.first ? k : -1)).filter((k) => k >= 0);
+    const k0 = anchors[p], k1 = p + 1 < anchors.length ? anchors[p + 1] : way.length;
+    const T0 = p === 0 ? firstAt : beatTime(ROUTE[way[k0].part][0]);
+    const T1 = k1 < way.length ? beatTime(ROUTE[way[k1].part][0]) : coda.start;
+    let ways = 0;
+    for (let k = k0; k < k1; k++) ways += dist(at(k), at(k + 1)) * ROOM;
+    return { k0, k1, T0, T1, ways, pace: ways / Math.max(0.5, T1 - T0 - (k1 - k0) * STAR_TIME) };
+  };
+  // Too much for a part's time: leave out the stars that save the least
+  // way (the string runs straight past them), keeping one a constellation
+  for (let p = 0; p < ROUTE.length; p++) {
+    for (let sp = span(p); sp.pace > CRUISE_MAX; sp = span(p)) {
+      let best = -1, cost = Infinity;
+      for (let k = sp.k0 + 1; k < sp.k1; k++) {
+        if (way.filter((w) => w.g === way[k].g).length <= 1) continue;
+        const c = dist(at(k - 1), at(k)) + dist(at(k), at(k + 1)) - dist(at(k - 1), at(k + 1));
+        if (c < cost) { cost = c; best = k; }
+      }
+      if (best < 0) break;
+      way.splice(best, 1);
+    }
   }
-  const centers = plan.map((p) => geometry(starsOf(p.g)).center);
-  const scenes = plan.map((p, k) => buildScene(p.g, starsOf(p.g), linesOf(p.g), p.start, p.end,
-    k ? centers[k - 1] : null, k + 1 < plan.length ? centers[k + 1] : coda.center));
-  return [...scenes, coda];
+  const first = way[0].s;
+  const out = { x: first.x - (way[1] ?? way[0]).s.x, y: first.y - (way[1] ?? way[0]).s.y }, ol = Math.hypot(out.x, out.y) || 1;
+  const entry = { x: first.x + (out.x / ol) * CRUISE_MIN * firstAt, y: first.y + (out.y / ol) * CRUISE_MIN * firstAt };
+
+  // Times: each gap the time its way needs at the part's pace and a spin,
+  // the part's time shared out in proportion, on beats
+  const times: number[] = [];
+  const pace: number[] = [];
+  for (let p = 0; p < ROUTE.length; p++) {
+    const { k0, k1, T0, T1 } = span(p);
+    const cruise = Math.max(CRUISE_MIN, span(p).pace);
+    const gaps = Array.from({ length: k1 - k0 }, (_, j) => dist(at(k0 + j), at(k0 + j + 1)) * ROOM);
+    const need = gaps.map((g) => g / cruise + STAR_TIME), stretch = (T1 - T0) / need.reduce((a, b) => a + b, 0);
+    let ideal = T0;
+    for (let k = k0; k < k1; k++) {
+      pace[k] = cruise;
+      if (k === k0) { times[k] = T0; continue; }
+      ideal += need[k - k0 - 1] * stretch;
+      const earliest = times[k - 1] + Math.max(MIN_GAP, gaps[k - k0 - 1] / (cruise * 1.25)), latest = T1 - MIN_GAP;
+      const t = onBeat(ideal);
+      times[k] = t >= earliest && t <= latest ? t : Math.max(earliest, Math.min(latest, ideal));
+    }
+  }
+
+  // The string: in, straight from star to star (under their waltz, which
+  // runs along the straight way), on to the coda
+  const pts = [entry, ...way.map((w) => ({ x: w.s.x, y: w.s.y })), codaIn];
+  const rail: Vec[] = [];
+  for (let k = 0; k + 1 < pts.length; k++) for (let j = 0; j < PER; j++) rail.push({ x: pts[k].x + ((pts[k + 1].x - pts[k].x) * j) / PER, y: pts[k].y + ((pts[k + 1].y - pts[k].y) * j) / PER });
+  rail.push(codaIn);
+  const cum = [0];
+  for (let i = 1; i < rail.length; i++) cum.push(cum[i - 1] + dist(rail[i], rail[i - 1]));
+  const nodes = way.map((w, k) => ({ at: times[k], s: cum[(k + 1) * PER], star: w.s.i, p: { x: w.s.x, y: w.s.y } }));
+  const L = cum[cum.length - 1], start = 0;
+  const sc: CodaScene = {
+    start, end: coda.start, rail, cum,
+    keys: [{ t: start, s: 0 }, ...nodes.map((n) => ({ t: n.at, s: n.s })), { t: coda.start, s: L }],
+    // extent and wrapR here size the string's plucks and the eggs' scatter
+    nodes, center: geometry(way.map((w) => w.s)).center, extent: 40, wrapR: 2, eggs: [],
+    fff: Infinity, rollFrom: Infinity, top: Infinity, legs: [], frame: FRAME,
+  };
+
+  // The flight: in to the first star; at each a spin, then a waltz on to
+  // the next at its part's pace
+  const bars = (a: number, b: number) => Math.max(1, Math.round((beatAt(b) - beatAt(a)) / 3));
+  const legs: Leg[] = sc.legs;
+  legs.push(fitLeg("travel", start, nodes[0].at, CRUISE_MIN * (nodes[0].at - start), travel(entry, nodes[0].p, bars(start, nodes[0].at)), SWING));
+  nodes.forEach((n, k) => {
+    const to = k + 1 < nodes.length ? { t: nodes[k + 1].at, p: nodes[k + 1].p, swings: 0 } : { t: end, p: codaIn, swings: 0 };
+    planStars(legs, [{ t: n.at, p: n.p }], [to], { cruise: pace[k], spinR: way[k].wrapR * SPIN.r, maxTurns: SPIN.maxTurns, room: 1.1, kMax: SWING, bars });
+  });
+
+  // Eggs: each star's on its note; the score's other notes, laid by one of
+  // them by turns where they are AHEAD before (a grace note goes with the
+  // beat it leads into)
+  for (const n of nodes) sc.eggs.push({ drop: n.at - AHEAD, at: n.at, x: n.p.x, y: n.p.y, size: SIZE.star, kind: "star", s: n.s });
+  const notes = new Map<number, number>();
+  for (const [b, , d] of SCORE) {
+    const lands = d <= 0.13 ? Math.round((b + 0.125) * 1000) / 1000 : Math.round(b * 1000) / 1000;
+    const at = beatTime(lands);
+    if (at < start || at >= coda.start - 0.05) continue;
+    notes.set(lands, (notes.get(lands) ?? 0) + 1);
+  }
+  let k = 0;
+  for (const [b, count] of [...notes].sort((p, q) => p[0] - q[0])) {
+    const at = beatTime(b);
+    if (nodes.some((n) => Math.abs(n.at - at) < 0.05)) continue;
+    const rnd = mulberry32(Math.floor(at * 1000) + k);
+    const l = flightAt(legs, at), who = k++ % 2 ? l.cori : l.moth, j = 0.6;
+    sc.eggs.push({ drop: at - AHEAD, at, x: who.x + (rnd() - 0.5) * j, y: who.y + (rnd() - 0.5) * j, size: SIZE.note + SIZE.chord * (count - 1), kind: "note", s: musicS(sc, at) });
+  }
+  sc.eggs.sort((p, q) => p.at - q.at);
+  return [sc, coda];
 }
 
 /** The scene playing at recording time `t` (the last once past them all). */
@@ -188,9 +231,3 @@ export function sceneAt(scenes: readonly CodaScene[], t: number): number {
   const k = scenes.findIndex((s) => t < s.end);
   return k < 0 ? scenes.length - 1 : k;
 }
-
-/** How long the tour runs (s of the recording). */
-export const tourEnd = (scenes: readonly CodaScene[]) => scenes[scenes.length - 1]?.end ?? RECORDING.length;
-
-/** Which way they're heading as a scene ends (for checks). */
-export const sceneExit = (s: CodaScene) => headings(s.legs[s.legs.length - 1], "end");
