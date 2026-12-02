@@ -301,16 +301,41 @@ export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from
   return c;
 }
 
+/**
+ * The camera's aim: eggs hatching up to `ahead` s from now pull it, the
+ * sooner the harder (falling off over `fade` s, to nothing at `ahead`);
+ * one that has hatched lets go over `after` s (it stays on the burst);
+ * the music's place on the string pulls with `music`, steadying it.
+ */
+const LOOK = { ahead: 2, fade: 1, after: 0.5, music: 2 };
+
+/**
+ * Where the camera looks at `t`: on the notes about to play (owner: "the
+ * note that is just about to be played"), every pull easing in and out so
+ * it never jumps as an egg hatches.
+ */
+function nextNotes(c: CodaScene, t: number, music: Vec): Vec {
+  let x = music.x * LOOK.music, y = music.y * LOOK.music, w = LOOK.music;
+  for (const e of c.eggs) {
+    if (e.at < t - LOOK.after) continue;
+    if (e.at > t + LOOK.ahead) break;
+    const d = e.at - t;
+    const k = (d >= 0 ? Math.exp(-d / LOOK.fade) * (1 - d / LOOK.ahead) : 1 + d / LOOK.after) * (e.kind === "note" ? 1 : 2);
+    x += e.x * k; y += e.y * k; w += k;
+  }
+  return { x: x / w, y: y / w };
+}
+
 export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, and its half-height. */ look: Vec; half: number }
 
 /** Where everyone is at recording time `t`; `play` is the play view's half-height (sim units). */
 export function codaPose(c: CodaScene, t: number, play: number): CodaPose {
   const l = leaders(c, t), music = railAt(c, musicS(c, t)).p;
-  // Between where the fireworks are going up (behind) and the leaders (ahead)
+  // On the notes about to play; Cori and the moth out ahead of them
   const near = VIEW * Math.max(play * 1.2, c.extent * 0.6), run = VIEW * Math.max(play * 1.4, c.extent * 0.85), ring = VIEW * Math.max(play * 1.8, c.extent * 1.3);
   const half = c.frame ? VIEW * play * c.frame : t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
-  const k = 0.55, toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));
-  const lx = music.x + (l.mid.x - music.x) * k, ly = music.y + (l.mid.y - music.y) * k;
+  const toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));
+  const { x: lx, y: ly } = nextNotes(c, t, music);
   return { moth: l.moth, cori: l.cori, look: { x: lx + (c.center.x - lx) * toMid, y: ly + (c.center.y - ly) * toMid }, half };
 }
 

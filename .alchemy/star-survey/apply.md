@@ -442,3 +442,15 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - moves.ts `planStars` now skips a spin when the spin, or the travel after it, would be shorter than two hand-over blends (0.5 s). Very short legs made Cori and the moth jerk up to 36 u/s.
 - Checks: the path harness gives 9–22.6 u/s (short blend bumps at hand-overs) and no camera jumps, the coda hand-over included. The headless ride on :3000 went through to the end with no errors and the art unchanged.
 - Still open: the plucks' zigzags (seen again in the coda), and fireworks at the top edge when the leaders run far ahead.
+
+## Show camera on the notes (2026-12-01)
+
+- Owner: "change that to the note that is just about to be played, or I guess the egg/node". The camera used to aim 55% of the way from the music's place on the string to the leaders.
+- `coda.ts` `nextNotes` now aims at the eggs hatching up to 2 s from now:
+  - Sooner eggs pull harder, falling off over 1 s and reaching nothing at 2 s.
+  - Star eggs pull double.
+  - A hatched egg lets go over 0.5 s, so the camera stays on the burst.
+  - The music's place on the string pulls with weight 2 to steady it.
+  - Each egg's pull eases in and out. An egg dropping out the moment it hatched jolted the camera to 85 u/s.
+- Path harness (camera eased as SkyPlay does): camera speed is 20.5 u/s at the 99th percentile and 30.6 at most. The leaders sit a median 0.41 of the way to the screen edge, 0.72 at the 90th percentile, and are never off screen.
+- The LOOK settings are at the top of `nextNotes`.
