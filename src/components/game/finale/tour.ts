@@ -59,8 +59,8 @@ const PER = 24;
 const HOLD = 1.5;
 /** Taking off, they come up to speed over this long (s). */
 const RAMP = 1.5;
-/** The camera on the string where they were this long ago (s): a little behind them, toward the fireworks. */
-const CAM_LAG = 0.8;
+/** The camera on the string where they were this long ago (s): just before where the next notes go off (they hatch AHEAD behind them; owner: "just before the next note"). */
+const CAM_LAG = 1.8;
 /** From the first notes, the camera closes in from the fireworks to CAM_LAG over this long (s). */
 const CAM_CATCH = 6;
 /** Where they take off stays this far inside the play field (sim units: about half a wide screen across, half a screen down), so the camera can centre on it. */
@@ -256,8 +256,9 @@ export function buildTour(sky: TourSky, field?: { cx: number; cy: number; hw: nu
 
 /**
  * Where everyone is at `t`, over a run of scenes, and where the camera
- * looks: on the string where Cori and the moth were CAM_LAG ago (owner,
- * 2026-12-02: "a little behind them, toward the fireworks"), from the
+ * looks: on the string where Cori and the moth were CAM_LAG ago, just
+ * before where the next notes go off (owner: "just before the next note";
+ * first "a little behind them, toward the fireworks"), from the
  * scene they were in then (the coda follows on from the tour). At the
  * opening it waits, still, on where they take off, until the first notes
  * hatch, then follows the notes along the string (owner: "the camera

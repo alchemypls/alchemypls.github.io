@@ -503,3 +503,13 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - `startExcerpt` accepts a negative start; the recording comes in on its 0 s.
 - Found in the browser: the camera is held inside the play field, and the take-off point lay past its north edge, so the camera never centred on them. `buildTour(sky, field)` now turns the take-off point in (15° steps) until it's 64 × 40 u (`OPEN_ROOM`) inside the field.
 - Checked: in the harness the pair sit still at the camera's centre, ramp 0 → 17 u/s, and the camera starts moving as the first note hatches. After the opening, camera speed is at most 18.7 u/s, bursts land a median 0.32 of the way to the screen edge (0.2% off), and the pair are at most 0.68 of the way out. Headless screenshots of the opening on a temporary :3005 server match; no errors.
+
+## Show camera just before the next note (2026-12-02)
+
+- Owner asked whether the camera was on the string's tip and not "just before the next note", then: "yeah" to aiming it there.
+- `CAM_LAG` went from 0.8 to 1.8 s: the camera is on the string where the pair were 1.8 s ago, just before where the next notes hatch (they hatch AHEAD = 2.2 s behind the pair).
+- Path harness:
+  - bursts land a median 0.09 of the way to the screen edge (0.20 at the 90th percentile);
+  - the pair sit a median 0.48 of the way out, and past the edge 0.36% of the time (at most 1.03, on wide swings);
+  - camera speed is at most 18.2 u/s.
+- 2.0 s puts the pair at most 1.10 of the way out.
