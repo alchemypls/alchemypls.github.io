@@ -355,16 +355,40 @@ export function codaEvents(c: CodaScene, t0: number, t1: number): CodaEvent[] {
   return out;
 }
 
+/** How far round the string to look for Cori and the moth, either side of where they should be (sim units). */
+const FIND = 60;
+
 /**
- * The rail, the red string: faint ahead of the music, lit where the notes
- * have reached, flaring as each firework goes up. A still line (owner,
+ * How far along the string Cori and the moth have got at `t` (arc
+ * length): the nearest point on it to the middle of the pair, looked for
+ * only near where the music says they are (AHEAD of it), so a stretch of
+ * string elsewhere that passes close never catches it.
+ */
+export function leadersS(c: CodaScene, t: number): number {
+  const m = leaders(c, t).mid, guess = musicS(c, t + AHEAD);
+  let best = guess, bd = Infinity;
+  for (let i = 1; i < c.rail.length; i++) {
+    if (c.cum[i] < guess - FIND) continue;
+    if (c.cum[i - 1] > guess + FIND) break;
+    const a = c.rail[i - 1], b = c.rail[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1;
+    const u = Math.max(0, Math.min(1, ((m.x - a.x) * dx + (m.y - a.y) * dy) / L2));
+    const d = Math.hypot(a.x + dx * u - m.x, a.y + dy * u - m.y);
+    if (d < bd) { bd = d; best = c.cum[i - 1] + (c.cum[i] - c.cum[i - 1]) * u; }
+  }
+  return best;
+}
+
+/**
+ * The rail, the red string: faint ahead, lit as far as Cori and the moth
+ * have got (owner, 2026-12-02: "keep up with the moth/cori rather than the
+ * notes"), flaring as each firework goes up. A still line (owner,
  * 2026-12-01: its shimmer and plucks were "too much noise").
  */
 export function drawRail(
   ctx: CanvasRenderingContext2D, c: CodaScene, t: number,
   X: (x: number) => number, Y: (y: number) => number, R: (r: number) => number,
 ) {
-  const lit = musicS(c, t);
+  const lit = leadersS(c, t);
   const plucks = c.eggs.filter((e) => t >= e.at && t - e.at < 1.5);
   const pts = c.rail.map((p, i) => ({ x: X(p.x), y: Y(p.y), s: c.cum[i] }));
   const width = Math.max(1.4, R(0.09));
@@ -376,7 +400,7 @@ export function drawRail(
   ctx.beginPath();
   pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   ctx.stroke();
-  // Where the notes have reached: the string proper, flaring as they go up
+  // As far as they've got: the string proper, flaring as fireworks go up
   ctx.globalCompositeOperation = "lighter";
   ctx.strokeStyle = `rgba(229,79,41,${(0.6 + 0.35 * glow).toFixed(3)})`;
   ctx.lineWidth = width * (1 + glow);

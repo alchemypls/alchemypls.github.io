@@ -803,10 +803,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     drawStrings(ctx, scene);
     if (playing && g.coda) {
       const ts = toScreen(v);
-      // Every scene's string so far (the tour's stays lit into the coda), and
-      // every egg laid (the coda's first are laid before it starts)
+      // Every scene's string so far (the tour's stays lit into the coda, and
+      // the coda's shows as they reach it, before the music does), and every
+      // egg laid (the coda's first are laid before it starts)
       const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
-      for (let j = 0; j <= k; j++) if (j === k || sh.scenes[j + 1].follows) drawRail(ctx, sh.scenes[j], t, ts.X, ts.Y, ts.R);
+      for (let j = 0; j < sh.scenes.length; j++) {
+        const on = j === k || (j < k && sh.scenes[j + 1].follows) || (j === k + 1 && sh.scenes[j].follows);
+        if (on) drawRail(ctx, sh.scenes[j], t, ts.X, ts.Y, ts.R);
+      }
       for (const sc of sh.scenes) drawEggs(ctx, sc, t, ts.X, ts.Y, ts.R);
     } else drawSilk(ctx, scene);
     // The pulse lights the overlay's lines as it passes (fireworks keep their colours)

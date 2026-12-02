@@ -473,3 +473,10 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Owner: "take off all the knots". The constellation strings (red string of fate) are drawn plain everywhere: in play, on the site and in the show. The show-only `RenderScene.knots` flag is gone.
 - Kept: the silk's tie markers while tying (the two small loops where the butterfly has knotted a star), since they're the game's feedback.
 - Now unused: `fx/fateKnots.ts`'s `pickKnot`, `src/data/fate_knots.json` and `src/scripts/tie_knots.mjs`. `drawFateString` still takes a knot. Not deleted yet.
+
+## String lit to the pair (2026-12-02)
+
+- Owner: "have the red line keep up with the moth/cori rather than the notes".
+- `coda.ts` `leadersS`: the string is lit up to the point on it nearest the middle of Cori and the moth. The search only looks within 60 u (`FIND`) of where the music says they are (AHEAD of it), so a far stretch of string passing close can't catch it.
+- SkyPlay also draws a following scene's string once they're on it, so the coda's string lights as they reach it, before its music starts.
+- Checked over the whole show: the tip is within 1.3 u of the pair's middle 95% of the time (3.9 u at most). No jumps; it runs back in one frame.
