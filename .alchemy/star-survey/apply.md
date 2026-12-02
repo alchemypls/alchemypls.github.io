@@ -480,3 +480,13 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - `coda.ts` `leadersS`: the string is lit up to the point on it nearest the middle of Cori and the moth. The search only looks within 60 u (`FIND`) of where the music says they are (AHEAD of it), so a far stretch of string passing close can't catch it.
 - SkyPlay also draws a following scene's string once they're on it, so the coda's string lights as they reach it, before its music starts.
 - Checked over the whole show: the tip is within 1.3 u of the pair's middle 95% of the time (3.9 u at most). No jumps; it runs back in one frame.
+
+## Show camera on the string, zoomed in (2026-12-02)
+
+- Owner: "can we have it follow the string instead? I also wanna zoom in slightly".
+- `codaPose` now aims at the lit end of the string (`leadersS`), which is where Cori and the moth have got to. Aiming at the eggs (`nextNotes`/`LOOK`) is removed. After the coda's fff chord the camera still moves to its middle.
+- `VIEW` went from 1.35 to 1.2 (about 11% closer).
+- Path harness, in recording time:
+  - camera speed is 17.8 u/s at the 99th percentile and 19.5 at most (31 before);
+  - the pair sit a median 0.09 of the way to the screen edge, 0.44 at most;
+  - bursts land a median 0.51 of the way out, 0.83 at the 90th percentile, and 0.2% off screen.
