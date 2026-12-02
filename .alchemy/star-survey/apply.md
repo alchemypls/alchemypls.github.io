@@ -547,3 +547,14 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Cause: the camera followed the point on the string nearest the pair. During a spin they circle the star, so that point swung back and forth past it.
 - `coda.ts` `cameraS`: while they're in a spin leg, the camera holds on that star's place on the string; otherwise it follows them as before. All 25 tour spins and 3 coda spins are matched to their star.
 - Path harness over the show: the camera's backward running along the string fell from 123 u (823 frames) to 4 u. Two single-frame flicks remain in the coda (about 2.5 u each), smoothed by the camera's ease.
+
+## Static at the end of the show (2026-12-02)
+
+- Owner: "there is this sharp sound that triggers at the end of the finale, like static, right at the end, just before it goes back to the game".
+- Cause: the rubberband-stretched show copy ended in about 40 ms of garbage (a sample-to-sample jump of 33, far past full scale). The original ends in silence.
+- Fix in `song_recording.mjs`: the stretched copy is cut 0.25 s short of its end (`atrim`), and its last 0.5 s is faded out (silence after the final chord's ring).
+- Regenerated the copy, now 270.9 s:
+  - the last 2 s are silent;
+  - across the whole file the peak is 0.50 and the biggest sample jump is 0.081;
+  - the show still ends inside it (at 269.4 s);
+  - the original mp3 and `recording.ts` are unchanged.

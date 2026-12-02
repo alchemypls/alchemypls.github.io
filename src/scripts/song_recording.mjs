@@ -34,7 +34,12 @@ const OUT = "src/components/game/song/recording.ts";
 
 mkdirSync("public/audio", { recursive: true });
 execFileSync("ffmpeg", ["-v", "error", "-y", "-i", SRC, "-codec:a", "libmp3lame", "-b:a", "128k", "-map_metadata", "-1", MP3]);
-execFileSync("ffmpeg", ["-v", "error", "-y", "-i", SRC, "-af", `rubberband=tempo=${SHOW_TEMPO}:transients=mixed:detector=percussive:window=long:smoothing=on`, "-codec:a", "libmp3lame", "-b:a", "128k", "-map_metadata", "-1", SHOW_MP3]);
+// The stretch leaves a burst of noise in its last few ms (a static crack as
+// the show ends): cut just short of it and fade out the last half second
+// (silence, after the final chord's ring)
+const srcLength = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SRC]).toString());
+const showEnd = srcLength / SHOW_TEMPO - 0.25;
+execFileSync("ffmpeg", ["-v", "error", "-y", "-i", SRC, "-af", `rubberband=tempo=${SHOW_TEMPO}:transients=mixed:detector=percussive:window=long:smoothing=on,atrim=end=${showEnd.toFixed(3)},afade=t=out:st=${(showEnd - 0.5).toFixed(3)}:d=0.5`, "-codec:a", "libmp3lame", "-b:a", "128k", "-map_metadata", "-1", SHOW_MP3]);
 const length = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", MP3]).toString());
 const { beats } = JSON.parse(readFileSync(MAP, "utf8"));
 const { onsets } = JSON.parse(readFileSync(ONSETS, "utf8"));
