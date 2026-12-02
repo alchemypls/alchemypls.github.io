@@ -361,16 +361,32 @@ export function leadersS(c: CodaScene, t: number): number {
 }
 
 /**
- * The rail, the red string: faint ahead, lit as far as Cori and the moth
- * have got (owner, 2026-12-02: "keep up with the moth/cori rather than the
- * notes"), flaring as each firework goes up. A still line (owner,
+ * The string runs this far ahead of Cori and the moth (s of their flight):
+ * lit to where they'll be then (owner, 2026-12-02: "turn up the speed of
+ * the red string, so its very ahead of the duo. Kinda like it fires off
+ * first"). At the tour's opening it fires STRING_FIRE.early s before they
+ * take off, shooting out to its lead over STRING_FIRE.time s.
+ */
+const STRING_LEAD = 3;
+const STRING_FIRE = { early: 1, time: 1.2 };
+
+/** How far ahead of the pair the string is lit at `t` (s of their flight). */
+export function stringLead(c: CodaScene, t: number): number {
+  if (c.takeoff === undefined) return STRING_LEAD;
+  return STRING_LEAD * smooth((t - (c.takeoff - STRING_FIRE.early)) / STRING_FIRE.time);
+}
+
+/**
+ * The rail, the red string: faint ahead, lit out ahead of Cori and the
+ * moth (stringLead: it goes first, they follow), flaring as each firework
+ * goes up. A still line (owner,
  * 2026-12-01: its shimmer and plucks were "too much noise").
  */
 export function drawRail(
   ctx: CanvasRenderingContext2D, c: CodaScene, t: number,
   X: (x: number) => number, Y: (y: number) => number, R: (r: number) => number,
 ) {
-  const lit = leadersS(c, t);
+  const lit = leadersS(c, t + stringLead(c, t));
   const plucks = c.eggs.filter((e) => t >= e.at && t - e.at < 1.5);
   const pts = c.rail.map((p, i) => ({ x: X(p.x), y: Y(p.y), s: c.cum[i] }));
   const width = Math.max(1.4, R(0.09));

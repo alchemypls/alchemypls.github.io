@@ -525,3 +525,18 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - camera speed is at most 18.2 u/s.
 - At 0.9 the pair are out of frame 28% of the time, with the bursts no more central.
 - Not checked in the browser this round.
+
+## String runs ahead, fires first (2026-12-02)
+
+- Owner: "turn up the speed of the red string, so its very ahead of the duo. Kinda like it fires off first. the duo follows and lays the eggs, then the first notes play and the camera follows".
+- `coda.ts` `stringLead`: the string is lit to where Cori and the moth will be 3 s later (`STRING_LEAD`).
+- Opening (`HOLD` 2 s):
+  1. A second of stillness.
+  2. The string fires 1 s before they take off, shooting out to its lead over 1.2 s (`STRING_FIRE`), at up to 84 u/s.
+  3. The pair follow and lay the eggs.
+  4. The notes start and the camera follows them along the string.
+- Path harness:
+  - the tip runs a median 40 u ahead of the pair in the tour;
+  - it pauses at each star while the pair 3 s ahead spin round it;
+  - it never jumps or runs back (one frame);
+  - three single-frame flicks to about 150 u/s (about 2.5 u) in the coda's three-turn spins.
