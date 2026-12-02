@@ -53,6 +53,10 @@ let voices = 0;
 const lastPlayed = new Map<CueId, number>();
 
 function wake() {
+  // Only inside a real user gesture: a browser shortcut's keydown (F5, the
+  // DevTools keys) or a touch's pointerdown isn't one, and an AudioContext
+  // made or resumed then stays suspended (Chrome warns "was not allowed to start")
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -73,8 +77,8 @@ export function initSound() {
   if (listening || typeof window === "undefined") return;
   listening = true;
   const opts = { capture: true, passive: true } as const;
-  window.addEventListener("pointerdown", wake, opts);
-  window.addEventListener("keydown", wake, opts);
+  // A mouse press counts on pointerdown; a touch only on its pointerup / click
+  for (const type of ["pointerdown", "pointerup", "click", "keydown"]) window.addEventListener(type, wake, opts);
 }
 
 const hz = (semi: number) => BASE_HZ * Math.pow(2, semi / 12);

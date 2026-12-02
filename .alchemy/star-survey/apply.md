@@ -558,3 +558,5 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - across the whole file the peak is 0.50 and the biggest sample jump is 0.081;
   - the show still ends inside it (at 269.4 s);
   - the original mp3 and `recording.ts` are unchanged.
+
+- **Sound wakes only on a real gesture** (2026-12-02): `shared/lib/sound.ts` creates/resumes the AudioContext only while `navigator.userActivation.isActive`, and also listens on `pointerup` and `click`. A browser-shortcut keydown or a touch's `pointerdown` isn't a gesture, so the context was made suspended ("The AudioContext was not allowed to start"), and on touch screens nothing it listened to ever counted. Checked in Chrome with the gesture-required autoplay policy: mouse click and touch tap both start it running, no warning.
