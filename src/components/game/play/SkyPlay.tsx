@@ -305,7 +305,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const idx = sky.groups.get("Tri") ?? [];
       const scene = buildCoda(idx.map((i) => ({ i, x: sky.stars[i].x, y: sky.stars[i].y })), sky.lines.filter((l) => l.group === "Tri"));
       g.finale = null;
-      recall(g.world, TUNING);
+      recall(g.world, TUNING, true);
       startExcerpt(scene.start);
       g.coda = { scenes: [scene], last: scene.start, cur: -1 };
     };
@@ -315,7 +315,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (!sky) return;
       const scenes = buildTour(sky, bounds);
       g.finale = null;
-      recall(g.world, TUNING);
+      recall(g.world, TUNING, true);
       startExcerpt(scenes[0].start);
       g.coda = { scenes, last: scenes[0].start, cur: -1 };
     };
@@ -457,7 +457,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       stopSong();
       g.finale = null;
       g.world.run.knotAt.clear();
-      recall(g.world, TUNING);
+      recall(g.world, TUNING, true);
     }
   }), []);
 

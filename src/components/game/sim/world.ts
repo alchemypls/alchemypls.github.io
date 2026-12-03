@@ -178,7 +178,13 @@ export function holdStart(w: World, t: SimTuning): "launch" | "release" {
   return "release";
 }
 
-export function recall(w: World, t: SimTuning) {
+/**
+ * Call the butterfly back. Not while she's running a finished constellation
+ * ("firing"): cutting the run short would leave its last stars unpopped and the
+ * constellation impossible to finish. `force` (progress reset, dev hooks) cuts it anyway.
+ */
+export function recall(w: World, t: SimTuning, force = false) {
+  if (!force && w.silk.phase === "firing") return;
   recallButterfly(w.silk, w.flight.moth);
   drainSilk(w, t);
 }
