@@ -72,6 +72,9 @@ let ctx: CanvasRenderingContext2D | null = null;
 let raf = 0;
 let last = 0;
 let offPulse: (() => void) | null = null;
+/** While only still cracks are open: what they looked like last drawn, and when their hosts were last checked. */
+let stillKey = "";
+let shownAt = 0;
 
 /** At most this many cracks open at once; past it, dropouts flicker instead. */
 const MAX_OPEN = 3;
@@ -197,6 +200,9 @@ const busy = (el: Element) => [...cracks].some((c) => c.host === el);
 function onScreen(r: DOMRect) {
   return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth && (r.width > 0 || r.height > 0);
 }
+
+/** What a crack belongs to (a hidden bar or mark is hidden by the crack itself, so its parent). */
+const ownerOf = (c: Crack): Element => (c.kind === "bar" || c.kind === "mark" ? c.host.parentElement ?? c.host : c.host);
 
 function shown(el: Element) {
   return (el as HTMLElement).checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true;
@@ -357,6 +363,23 @@ function finish(c: Crack) {
 const jitter = (amp: number) => (Math.random() - 0.5) * amp;
 
 function draw(dt: number) {
+  // Only still, open cracks (nothing falling, nothing being repaired): redraw only
+  // when one's surface moves or hides. Redrawing the full-screen canvas every frame
+  // for a crack that sat still until the next pulse (up to 12 s) cost ~6 ms a frame.
+  const moving = bits.length > 0 || [...cracks].some((c) => c.state !== "open");
+  if (!moving) {
+    const now = performance.now();
+    if (now - shownAt > 250) {
+      shownAt = now;
+      for (const c of [...cracks]) if (!shown(ownerOf(c))) finish(c);
+    }
+    const key = `${window.innerWidth}x${window.innerHeight}|` + [...cracks].map((c) => {
+      const r = c.host.getBoundingClientRect();
+      return `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+    }).join(";");
+    if (key === stillKey) return;
+    stillKey = key;
+  } else stillKey = "";
   resize();
   if (!ctx) return;
   const g = ctx;
@@ -368,8 +391,7 @@ function draw(dt: number) {
   for (const c of [...cracks]) {
     // What it belongs to went away (faded out, hidden for play): mend it now
     // (a hidden bar or mark is hidden by the crack itself, so check its parent)
-    const owner = c.kind === "bar" || c.kind === "mark" ? c.host.parentElement ?? c.host : c.host;
-    if (!shown(owner)) {
+    if (!shown(ownerOf(c))) {
       finish(c);
       continue;
     }
