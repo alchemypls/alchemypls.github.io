@@ -214,6 +214,8 @@ export default function SiteCori() {
     me.current.pos = { x: o.x, y: o.y };
     me.current.idleAt = performance.now() + rand(8000, 20000);
     const t = window.setTimeout(() => {
+      // A tour still under way picks up at its stop (the tour effect lands her there)
+      if (useCoriSite.getState().stop !== null) return;
       if (!tourDone() && tourStops().length) useCoriSite.getState().start();
       else goSpot();
     }, 900);

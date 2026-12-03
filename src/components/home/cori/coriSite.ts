@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { useSurveyStore } from "@/store/surveyStore";
 import type { SectionId } from "@/components/home/sections";
 
 /**
@@ -116,3 +117,9 @@ export const useCoriSite = create<CoriSiteState>((set, get) => ({
     set({ stop: null });
   },
 }));
+
+// Launching ends the tour: its last stop asks for exactly that, and a player who
+// launches mid-tour has chosen to play (Replay tour in her menu brings it back).
+useSurveyStore.subscribe((state, prev) => {
+  if (state.isGameActive && !prev.isGameActive && useCoriSite.getState().stop !== null) useCoriSite.getState().end();
+});
