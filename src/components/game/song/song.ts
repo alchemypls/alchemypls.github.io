@@ -137,19 +137,18 @@ export const FINALE_TIME = FINALE_LEAD + RECORDING.length - RECORDING.beats[0];
  */
 export function startFinale(order: readonly string[]): { key: string; at: number; dur: number }[] {
   stopSong();
-  const now = audioNow();
-  const me: { start: number | null; audio: boolean } = { start: null, audio: now !== null };
+  const me: { start: number | null; audio: boolean } = { start: null, audio: true };
   finale = me;
-  if (now === null) me.start = performance.now() / 1000 + FINALE_LEAD;
-  else {
-    void loadRecording(RECORDING.url).then((buf) => {
-      const t = audioNow();
-      if (finale !== me || t === null) return; // left while it loaded
-      me.start = t + FINALE_LEAD;
-      if (buf) playRecording(buf, me.start - RECORDING.beats[0]);
-      else for (const [b, m, d] of ETUDE) queue.push({ m, at: me.start + recSec(b), d: recSec(b + d) - recSec(b) });
-    });
-  }
+  // The player's accept is a gesture, so the sound is usually waking as this runs:
+  // load first, then check. Still asleep (or none): the ride runs on the page's clock, silent.
+  void loadRecording(RECORDING.url).then((buf) => {
+    if (finale !== me) return; // left while it loaded
+    const t = audioNow();
+    if (t === null) { me.audio = false; me.start = performance.now() / 1000 + FINALE_LEAD; return; }
+    me.start = t + FINALE_LEAD;
+    if (buf) playRecording(buf, me.start - RECORDING.beats[0]);
+    else for (const [b, m, d] of ETUDE) queue.push({ m, at: me.start + recSec(b), d: recSec(b + d) - recSec(b) });
+  });
   return order.map((key, k) => {
     const [b0, b1] = spanAt(order, k);
     return { key, at: FINALE_LEAD + recSec(b0), dur: recSec(b1) - recSec(b0) };

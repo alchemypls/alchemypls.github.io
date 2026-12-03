@@ -108,6 +108,10 @@ const LINES: Partial<Record<CoriEventType, Variant[]>> = {
   all_complete: [
     () => "That's every constellation in the autumn sky. Survey complete — it's been a pleasure, partner.",
   ],
+  // The Index complete: she offers her reward, the finale. Waiting on the
+  // owner's line (sheet: Cori · Game, "Finale offer"); until then she says
+  // nothing in production and shows a marker in development.
+  finale_offer: [],
   // The moth slamming into a star: she laughs (owner, 2026-11-26: no HP to
   // lose, so it's a joke). Waiting on the owner's lines: drafts are in the
   // sheet (Cori · Game, "Slam"); until one's marked Done she says nothing.
@@ -139,7 +143,7 @@ const CHANCE: Partial<Record<CoriEventType, number>> = {
 };
 const PRIORITY: Record<CoriEventType, number> = {
   chain_fired: 4, session_start: 3, inspect: 3, near_star: 1, latched: 2, missed: 2, dropped: 1, knot: 1,
-  constellation_complete: 3, all_complete: 3, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0, slam: 2,
+  constellation_complete: 3, all_complete: 3, finale_offer: 4, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0, slam: 2,
 };
 
 function fill(text: string, c: CoriContext, e: CoriEvent): string {
@@ -267,6 +271,11 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
         }
         case "all_complete":
           return result(variant(e, c));
+        case "finale_offer": {
+          const v = variant(e, c);
+          if (v) return result({ ...v, hold: 6, mood: "happy" });
+          return process.env.NODE_ENV === "development" ? result(line("finale_offer", "[line needed: finale_offer]", 4, { hold: 6 })) : null;
+        }
         case "chain_fired": {
           const v = variant(e, c);
           return result(v && { ...v, hold: 1.2, mood: "happy" });

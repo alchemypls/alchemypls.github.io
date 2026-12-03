@@ -14,7 +14,7 @@ import { playCue, useSound } from "@/components/shared/lib/sound";
 const ARC_FROM = -90, ARC_TO = -180, RADIUS = 104;
 
 /** The menu's items, by where you are. Nearby and the Index are game only. */
-export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean): CoriMenuItem[] {
+export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean, finaleReady = false): CoriMenuItem[] {
   const hush: CoriMenuItem = {
     id: "hush",
     label: hushed ? "Chat" : "Hush",
@@ -29,6 +29,10 @@ export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean)
   };
   if (playing)
     return [
+      // Her reward once the Index is complete (label and hint wait on the owner's copy: sheet, Cori · Game)
+      ...(finaleReady
+        ? [{ id: "finale", label: "Finale", hint: "The whole song", run: () => useCoriMenu.getState().askFinale() }]
+        : []),
       { id: "hint", label: "Hint", hint: "Where to next", run: () => pressOrb("side") },
       { id: "nearby", label: "Nearby", hint: "Ring what's around", run: () => useCoriMenu.getState().showNearby() },
       { id: "index", label: "Index", hint: "The survey log", run: () => useCoriMenu.getState().setIndexOpen(true) },

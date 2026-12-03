@@ -70,6 +70,8 @@ export type CoriEvent =
   | { type: "constellation_complete"; constellation: string; name: string; done: number; total: number }
   /** The last constellation. */
   | { type: "all_complete" }
+  /** The Index is complete: she offers the finale (the player accepts from her menu or the ? tap). */
+  | { type: "finale_offer" }
   /** Flung off a finished star. */
   | { type: "slingshot" }
   /** The moth slammed into a star (no damage in this game: she laughs). `speed` = how hard, into it. */

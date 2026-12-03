@@ -54,14 +54,15 @@ import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
 import { gameDpr } from "../render/pixelRatio";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
-import { CoriWatch, STAMP_TIME, askCori, createCoriWatch, stepCori } from "../cori/watch";
+import { CoriWatch, STAMP_TIME, askCori, createCoriWatch, offerFinale, stepCori } from "../cori/watch";
 import { buildSights } from "../cori/sights";
 import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
 import { RideStop, RideView, buildRide } from "../fx/finaleRide";
-import { playCue } from "@/components/shared/lib/sound";
+import { loadRecording, playCue } from "@/components/shared/lib/sound";
+import { RECORDING } from "../song/recording";
 import { CodaScene, buildCoda, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
 import { buildTour, sceneAt, showPose } from "../finale/tour";
 import { FINALE_LEAD, FINALE_TIME, SHOW_TEMPO, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
@@ -138,6 +139,15 @@ function avatarProjection(
     bfly: { ...base, amp: at(bfly), ...dropoutWing(g.bflyDrop, time, still) },
     line: { ...base, amp: 0, drop: -1, dropA: 1, dropDx: 0, crack: null },
   };
+}
+
+/** How long after her offer the ? tap (or C) takes it up instead of asking her (ms). */
+const OFFER_MS = 15000;
+
+/** ? / C: while her finale offer is up, take it; otherwise ask her the usual way. */
+function askOrAccept(g: { cori: CoriWatch | null; finaleOfferAt: number; finaleWanted: boolean }) {
+  if (g.finaleOfferAt > 0 && performance.now() - g.finaleOfferAt < OFFER_MS && !useSurveyLog.getState().finaleAt) g.finaleWanted = true;
+  else if (g.cori) askCori(g.cori);
 }
 
 export default function SkyPlay({ nodes, features, dsos = [], field, layers, onReady }: {
@@ -228,6 +238,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     } | null,
     /** Is the Index complete? (checked when the log changes) */
     indexDone: false,
+    /** When Cori offered the finale this session (performance.now() ms): 0 not yet, −1 taken up. */
+    finaleOfferAt: 0,
+    /** The player asked for the finale (her menu, or ?/C while her offer is up); the frame starts it. */
+    finaleWanted: false,
     /** C.O-R.I, the buddy on the butterfly. */
     cori: null as CoriWatch | null,
   });
@@ -289,6 +303,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const l = useSurveyLog.getState();
       game.current.indexDone = [...sky.groups.keys()].every((k) => l.constellations[k])
         && sky.stars.every((s) => l.stars[String(s.gameId)]) && sights.every((o) => l.sights[o.id]);
+      useCoriMenu.getState().setFinaleReady(game.current.indexDone);
     };
     check();
     return useSurveyLog.subscribe(check);
@@ -400,7 +415,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         if (!e.repeat) holdStart(g.world, TUNING);
       }
       if (k === "r") recall(g.world, TUNING);
-      if (k === "c" && !e.repeat && g.cori) askCori(g.cori);
+      if (k === "c" && !e.repeat && g.cori) askOrAccept(g);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -449,6 +464,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
 
   // Progress reset from the HUD (a dev tool) clears the player's art and the
   // survey log too, so charted constellations don't come back on reload
+  // The finale from her menu: any time once the Index is complete
+  useEffect(() => useCoriMenu.subscribe((state, prev) => {
+    if (state.finaleAsks !== prev.finaleAsks) game.current.finaleWanted = true;
+  }), []);
+
   useEffect(() => useSurveyStore.subscribe((state, prev) => {
     const g = game.current;
     if (state.scannedNodeIds.length === 0 && prev.scannedNodeIds.length > 0) {
@@ -483,7 +503,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         if (useCoriMenu.getState().indexOpen) useCoriMenu.getState().setIndexOpen(false);
         else { g.stickHold = false; recall(g.world, TUNING); }
       }
-      else if (p === "side" && g.cori) askCori(g.cori);
+      else if (p === "side" && g.cori) askOrAccept(g);
     }
 
     // ── Sim, fixed steps ──────────────────────────────────────────────────
@@ -616,10 +636,20 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     for (const grp of g.pendingCharts) {
       if ((sky.groups.get(grp) ?? []).every((i) => w.run.popAt.has(i))) { songUnlock(`c:${grp}`); g.pendingCharts.delete(grp); }
     }
-    // The Index complete (first time, in play): Cori plays the whole song with every firework
-    if (playing && g.indexDone && !g.finale && !useSurveyLog.getState().finaleAt) {
-      useSurveyLog.getState().setFinale();
-      g.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null };
+    // The Index complete: Cori offers her reward, the finale (each session until it's been played
+    // to its end). The recording starts loading now, so accepting doesn't wait on it.
+    if (playing && g.indexDone && !g.finale && !g.coda && g.finaleOfferAt === 0 && g.cori && !useSurveyLog.getState().finaleAt) {
+      g.finaleOfferAt = performance.now();
+      offerFinale(g.cori);
+      void loadRecording(RECORDING.url);
+    }
+    // Accepted (or replayed from her menu): she plays the whole song with every firework
+    if (g.finaleWanted) {
+      g.finaleWanted = false;
+      if (playing && g.indexDone && !g.finale && !g.coda) {
+        g.finaleOfferAt = -1;
+        g.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null };
+      }
     }
     if (g.coda) {
       const c = g.coda, t = excerptTime();
@@ -642,9 +672,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       }
     }
     if (g.finale) {
-      const el = finaleElapsed() ?? Infinity;
+      const raw = finaleElapsed(), el = raw ?? Infinity;
       const fin = g.finale;
       while (fin.next < fin.plan.length && fin.plan[fin.next].at <= el) finaleFirework(fin.plan[fin.next++].key);
+      // Spent only once it has played to its end: leaving early, it's offered again next time
+      if (raw !== null && raw > FINALE_TIME && !useSurveyLog.getState().finaleAt) useSurveyLog.getState().setFinale();
       if (el > FINALE_TIME + 4 || !playing) {
         if (!playing) stopSong(); else endFinale();
         g.finale = null;

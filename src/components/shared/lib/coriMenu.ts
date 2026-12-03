@@ -32,6 +32,12 @@ interface CoriMenuState {
   /** Nearby (game): when Cori last ringed what's around (performance.now() ms), or −∞. */
   nearbyAt: number;
   showNearby: () => void;
+  /** The Index is complete (game): her menu offers the finale. Set by SkyPlay. */
+  finaleReady: boolean;
+  setFinaleReady: (ready: boolean) => void;
+  /** Counts the player's requests for the finale; SkyPlay starts it on each. */
+  finaleAsks: number;
+  askFinale: () => void;
 }
 
 /** How long Nearby's rings stay up (ms). */
@@ -58,6 +64,10 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
     playCue("nearby");
     set({ nearbyAt: performance.now() });
   },
+  finaleReady: false,
+  setFinaleReady: (finaleReady) => { if (finaleReady !== get().finaleReady) set({ finaleReady }); },
+  finaleAsks: 0,
+  askFinale: () => set((s) => ({ finaleAsks: s.finaleAsks + 1 })),
 }));
 
 export interface CoriMenuItem {

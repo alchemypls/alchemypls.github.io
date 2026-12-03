@@ -99,6 +99,8 @@ export interface CoriWatch {
   shownKey: number;
   /** Set by `ask()` (C key), consumed next step. */
   asked: boolean;
+  /** Set by `offerFinale()`, consumed next step. */
+  offering: boolean;
   /** Constellations whose chain fired, waiting for their fireworks to finish (game time fired). */
   charting: Map<string, number>;
   /** Star info (loaded in the background; null until then). */
@@ -123,6 +125,7 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
     wasScannable: false,
     shownKey: 0,
     asked: false,
+    offering: false,
     charting: new Map(),
     info: null,
     inspected: new Set(),
@@ -139,6 +142,11 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
 /** The player asked C.O-R.I for directions. */
 export function askCori(c: CoriWatch) {
   c.asked = true;
+}
+
+/** The Index is complete: she offers the finale. */
+export function offerFinale(c: CoriWatch) {
+  c.offering = true;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -418,6 +426,10 @@ export function stepCori(
     c.idleFor = -IDLE_AFTER; // next nudge after twice as long
   }
 
+  if (c.offering) {
+    c.offering = false;
+    events.push({ type: "finale_offer" });
+  }
   if (c.asked) {
     c.asked = false;
     events.push({ type: "ask" });

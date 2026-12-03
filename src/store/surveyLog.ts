@@ -16,7 +16,7 @@ import { loadJson, saveJson } from "@/components/game/io";
  * `song` is every unlock in the order it happened (game/song: each plays
  * the next stretch of the étude): "p:<gameId>" a star's firework,
  * "c:<group>" a constellation charted, "o:<sightId>" a sight scanned.
- * `finaleAt` = the day the Index was completed and Cori played it all.
+ * `finaleAt` = the day Cori's finale (offered once the Index is complete) first played to its end.
  */
 
 const LOG_KEY = "star-survey-log";
