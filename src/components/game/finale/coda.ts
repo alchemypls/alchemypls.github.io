@@ -399,11 +399,21 @@ export function stringLead(c: CodaScene, t: number): number {
  * goes up. A still line (owner,
  * 2026-12-01: its shimmer and plucks were "too much noise").
  */
+/**
+ * How far each scene's string has been lit (and when): it only ever grows.
+ * Where they are maps back onto the string, so without this it shrank as they
+ * turned back from its end for the run (owner, 2026-12-02: "it should just
+ * say complete when it reaches the end"). A clock that goes back starts over.
+ */
+const litSoFar = new WeakMap<CodaScene, { t: number; s: number }>();
+
 export function drawRail(
   ctx: CanvasRenderingContext2D, c: CodaScene, t: number,
   X: (x: number) => number, Y: (y: number) => number, R: (r: number) => number,
 ) {
-  const lit = leadersS(c, t + stringLead(c, t));
+  const was = litSoFar.get(c);
+  const lit = Math.max(leadersS(c, t + stringLead(c, t)), was && t >= was.t ? was.s : -Infinity);
+  litSoFar.set(c, { t, s: lit });
   const plucks = c.eggs.filter((e) => t >= e.at && t - e.at < 1.5);
   const pts = c.rail.map((p, i) => ({ x: X(p.x), y: Y(p.y), s: c.cum[i] }));
   const width = Math.max(1.4, R(0.09));
