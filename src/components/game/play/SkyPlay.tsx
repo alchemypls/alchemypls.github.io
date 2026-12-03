@@ -60,12 +60,11 @@ import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
 import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
-import { RideStop, RideView, buildRide } from "../fx/finaleRide";
 import { loadRecording, playCue } from "@/components/shared/lib/sound";
 import { RECORDING } from "../song/recording";
-import { CodaScene, buildCoda, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
+import { CodaScene, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
 import { buildTour, sceneAt, showPose } from "../finale/tour";
-import { FINALE_LEAD, FINALE_TIME, SHOW_TEMPO, endExcerpt, endFinale, excerptTime, finaleElapsed, pumpSong, setSongTotals, songUnlock, startExcerpt, startFinale, stopSong } from "../song/song";
+import { SHOW_TEMPO, endExcerpt, excerptTime, pumpSong, setSongTotals, songUnlock, startExcerpt, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -222,20 +221,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     /** Constellations charted whose song stretch waits for their last firework. */
     pendingCharts: new Set<string>(),
     /**
-     * The show (dev: __tour() the whole recording, __coda() its last scene):
-     * Cori and the moth lead through its scenes (the tour round the sky,
-     * then the coda carrying straight on from it; a scene that doesn't
+     * The finale, Cori's reward once the Index is complete (dev: __tour()):
+     * the show. Cori and the moth lead through its scenes (the tour round the
+     * sky, then the coda carrying straight on from it; a scene that doesn't
      * follow on is cut to). `last`: the recording time already handled; `cur`: the
      * scene on screen (-1 before the first).
      */
-    coda: null as { scenes: CodaScene[]; last: number; cur: number } | null,
-    /** The finale: Cori plays the whole song with every firework (the unlocks, in the player's order). */
-    finale: null as {
-      plan: { key: string; at: number; dur: number }[];
-      next: number;
-      /** The camera's ride through the unlocks (built on the first frame, when the view's size is known). */
-      ride: ((t: number) => RideView) | null;
-    } | null,
+    show: null as { scenes: CodaScene[]; last: number; cur: number } | null,
     /** Is the Index complete? (checked when the log changes) */
     indexDone: false,
     /** When Cori offered the finale this session (performance.now() ms): 0 not yet, −1 taken up. */
@@ -246,55 +238,6 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     cori: null as CoriWatch | null,
   });
 
-  /** Star index by its game id (the song's "p:<gameId>" keys). */
-  const starByGameId = useMemo(() => new Map(sky?.stars.map((s, i) => [String(s.gameId), i]) ?? []), [sky]);
-
-  /**
-   * Where an unlock is in the finale (sim units): its star, its sight, or
-   * its constellation's middle, with the half-height that frames it
-   * (`play` = the play view's half-height, `aspect` = the screen's w / h).
-   */
-  const unlockSpot = (key: string, play: number, aspect: number): { x: number; y: number; half: number } | null => {
-    const id = key.slice(2);
-    if (key[0] === "p") {
-      const i = starByGameId.get(id), st = i === undefined ? null : game.current.world.stars[i];
-      return st ? { x: st.x, y: st.y, half: play * 1.4 } : null;
-    }
-    if (key[0] === "o") {
-      const o = sights.find((x) => x.id === id);
-      return o ? { x: o.at.x, y: o.at.y, half: Math.max(play * 2, o.r * 2.5) } : null;
-    }
-    if (!sky || !sky.groups.get(id)?.length) return null;
-    const b = groupBounds(sky, id);
-    return {
-      x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2,
-      // Framed whole, but never far out (a big one like Pisces stays close; the ride is close up)
-      half: Math.min(play * 2.5, Math.max((b.maxY - b.minY) / 2, (b.maxX - b.minX) / 2 / aspect) * 1.25 + 2),
-    };
-  };
-
-  /**
-   * The finale's order: the player's song (their unlock order), then anything
-   * not in it yet (each constellation's stars and chart, then the sights), so
-   * the ride always visits every object (and the dev hook works on a fresh log).
-   */
-  const finaleOrder = useCallback((): string[] => {
-    const song = useSurveyLog.getState().song, have = new Set(song), out = [...song];
-    const add = (k: string) => { if (!have.has(k)) { have.add(k); out.push(k); } };
-    if (sky) for (const [grp, idx] of sky.groups) { for (const i of idx) add(`p:${sky.stars[i].gameId}`); add(`c:${grp}`); }
-    for (const o of sights) add(`o:${o.id}`);
-    return out;
-  }, [sky, sights]);
-
-  /** One unlock's firework in the finale: its star, its sight, or a big one over its constellation. */
-  const finaleFirework = (key: string) => {
-    const w = game.current.world, spin = Math.random() * Math.PI * 2;
-    const seed = Math.floor(Math.random() * 2 ** 31);
-    const at = unlockSpot(key, 1, 1);
-    if (!at) return;
-    const size = TUNING.fireworkSize * (key[0] === "p" ? 1.3 : key[0] === "o" ? 1.8 : 3);
-    addPiece(w.run, { seed, x: at.x, y: at.y, size, rotation: spin }, TUNING);
-  };
 
   // Is the Index complete? Every constellation, star and sight in the log
   useEffect(() => {
@@ -309,33 +252,22 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     return useSurveyLog.subscribe(check);
   }, [sky, sights]);
 
-  // Dev: poke at the live game from the console (window.__sky, window.__survey; __finale() plays the finale)
+  /** Start the show: the whole recording, every scene of the tour. */
+  const startShow = useCallback(() => {
+    const g = game.current;
+    if (!sky) return;
+    const scenes = buildTour(sky, bounds);
+    recall(g.world, TUNING, true);
+    g.keys.clear(); g.mouseHeld = false; g.stickHold = false;
+    startExcerpt(scenes[0].start);
+    g.show = { scenes, last: scenes[0].start, cur: -1 };
+  }, [sky, bounds]);
+
+  // Dev: poke at the live game from the console (window.__sky, window.__survey; __tour() plays the show)
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    const finale = () => { game.current.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null }; };
-    // The coda on its own: Triangulum, bars 130–138 of the recording
-    const coda = () => {
-      const g = game.current;
-      if (!sky) return;
-      const idx = sky.groups.get("Tri") ?? [];
-      const scene = buildCoda(idx.map((i) => ({ i, x: sky.stars[i].x, y: sky.stars[i].y })), sky.lines.filter((l) => l.group === "Tri"));
-      g.finale = null;
-      recall(g.world, TUNING, true);
-      startExcerpt(scene.start);
-      g.coda = { scenes: [scene], last: scene.start, cur: -1 };
-    };
-    // The whole tour (finale/tour.ts): every scene over the whole recording
-    const tour = () => {
-      const g = game.current;
-      if (!sky) return;
-      const scenes = buildTour(sky, bounds);
-      g.finale = null;
-      recall(g.world, TUNING, true);
-      startExcerpt(scenes[0].start);
-      g.coda = { scenes, last: scenes[0].start, cur: -1 };
-    };
-    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __finale: finale, __coda: coda, __tour: tour });
-  }, [scene, finaleOrder, sky, bounds]);
+    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __tour: startShow });
+  }, [scene, startShow]);
 
   // Load the sky + this player's art
   useEffect(() => {
@@ -407,7 +339,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const g = game.current;
     const active = () => useSurveyStore.getState().isGameActive;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!active() || !g.ready) return;
+      if (!active() || !g.ready || g.show) return; // the show flies itself
       const k = e.key.toLowerCase();
       g.keys.add(k);
       if (k === " ") {
@@ -420,10 +352,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       g.keys.delete(k);
-      if (k === " " && g.ready) launch(g.world, TUNING); // letting go launches when wound up
+      if (k === " " && g.ready && !g.show) launch(g.world, TUNING); // letting go launches when wound up
     };
     const onPointerDown = (e: PointerEvent) => {
-      if (!active() || !g.ready) return;
+      if (!active() || !g.ready || g.show) return;
       if (e.button === 0) {
         if (holdStart(g.world, TUNING) === "release") {
           // Capture so only this pointer's release ends the hold
@@ -439,7 +371,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const was = g.mouseHeld;
       g.mouseHeld = false;
       g.holdPointer = -1;
-      if (was && g.ready) launch(g.world, TUNING);
+      if (was && g.ready && !g.show) launch(g.world, TUNING);
     };
     const onContextMenu = (e: Event) => { if (active()) e.preventDefault(); };
     const onBlur = () => { g.keys.clear(); g.mouseHeld = false; g.holdPointer = -1; };
@@ -475,7 +407,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       clearArt(g.world.run);
       useSurveyLog.getState().reset();
       stopSong();
-      g.finale = null;
+      g.show = null;
       g.world.run.knotAt.clear();
       recall(g.world, TUNING, true);
     }
@@ -493,7 +425,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // ── The orb stick: its presses (button 1 ties the silk, again lets go;
     // button 2 recalls; the side asks C.O-R.I) ───────────────────────────
     const presses = orbInput.presses.splice(0);
-    if (!playing) g.stickHold = false;
+    if (!playing || g.show) g.stickHold = false; // the show flies itself: presses do nothing
     else for (const p of presses) {
       if (p === "button1") {
         if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
@@ -527,7 +459,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     };
     // The coda: Cori and the moth fly the script, not the stick. Its clock is
     // the recording's; each substep below gets its share of this frame's time
-    const coda = playing ? g.coda : null;
+    const coda = playing ? g.show : null;
     const codaT = coda ? excerptTime() : null;
     if (coda) { input.ix = 0; input.iy = 0; input.boost = false; input.hold = false; }
     const codaSteps = Math.min(MAX_SUBSTEPS, Math.floor((g.acc + Math.min(0.1, delta)) / FIXED_DT));
@@ -609,7 +541,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // ── What happened → C.O-R.I, and the survey store ─────────────────────
     g.cori ??= createCoriWatch();
     stepCori(g.cori, w, sky, w.out, Math.min(0.1, delta), {
-      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.finale || !!g.coda,
+      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.show,
       inputActive: input.ix !== 0 || input.iy !== 0 || input.boost || input.hold,
     });
     if (w.out.length) {
@@ -628,7 +560,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         if (note.type === "miss") playCue("silk.miss");
         if (note.type === "recall") playCue("silk.recall");
         // Not in the show: the moth flies a script there, through the stars on purpose
-        if (note.type === "slam" && !g.finale && !g.coda) playCue("slam", { gain: Math.min(1.5, note.speed / 12) });
+        if (note.type === "slam" && !g.show) playCue("slam", { gain: Math.min(1.5, note.speed / 12) });
       }
       w.out = [];
     }
@@ -638,24 +570,27 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
     // The Index complete: Cori offers her reward, the finale (each session until it's been played
     // to its end). The recording starts loading now, so accepting doesn't wait on it.
-    if (playing && g.indexDone && !g.finale && !g.coda && g.finaleOfferAt === 0 && g.cori && !useSurveyLog.getState().finaleAt) {
+    if (playing && g.indexDone && !g.show && g.finaleOfferAt === 0 && g.cori && !useSurveyLog.getState().finaleAt) {
       g.finaleOfferAt = performance.now();
       offerFinale(g.cori);
-      void loadRecording(RECORDING.url);
+      void loadRecording(RECORDING.show.url);
     }
     // Accepted (or replayed from her menu): she plays the whole song with every firework
     if (g.finaleWanted) {
       g.finaleWanted = false;
-      if (playing && g.indexDone && !g.finale && !g.coda) {
+      if (playing && g.indexDone && !g.show) {
         g.finaleOfferAt = -1;
-        g.finale = { plan: startFinale(finaleOrder()), next: 0, ride: null };
+        startShow();
       }
     }
-    if (g.coda) {
-      const c = g.coda, t = excerptTime();
-      if (t === null || !playing || t > c.scenes[c.scenes.length - 1].end) {
+    if (g.show) {
+      const c = g.show, t = excerptTime();
+      const ended = t !== null && t > c.scenes[c.scenes.length - 1].end;
+      // Spent only once it has played to its end: leaving early, she offers it again next time
+      if (ended && playing && !useSurveyLog.getState().finaleAt) useSurveyLog.getState().setFinale();
+      if (t === null || !playing || ended) {
         if (!playing) stopSong(); else endExcerpt();
-        g.coda = null;
+        g.show = null;
       } else if (t > c.last) {
         // Its fireworks play and fade: they aren't kept in the player's art
         const once = { ...TUNING, persistent: false };
@@ -671,23 +606,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         c.last = t;
       }
     }
-    if (g.finale) {
-      const raw = finaleElapsed(), el = raw ?? Infinity;
-      const fin = g.finale;
-      while (fin.next < fin.plan.length && fin.plan[fin.next].at <= el) finaleFirework(fin.plan[fin.next++].key);
-      // Spent only once it has played to its end: leaving early, it's offered again next time
-      if (raw !== null && raw > FINALE_TIME && !useSurveyLog.getState().finaleAt) useSurveyLog.getState().setFinale();
-      if (el > FINALE_TIME + 4 || !playing) {
-        if (!playing) stopSong(); else endFinale();
-        g.finale = null;
-      }
-    }
     pumpSong();
     // The page's UI stands back while the show's on (GameHUD, the orb)
-    const showing = !!g.finale || !!g.coda;
+    const showing = !!g.show;
     if (useSurveyStore.getState().showtime !== showing) useSurveyStore.getState().setShowtime(showing);
     // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
-    if (playing && g.cori && !g.finale && !g.coda) {
+    if (playing && g.cori && !g.show) {
       const sc = g.cori.scan;
       if (sc.target && sc.progress <= 0) {
         const ph = (g.cori.time / (2.4 - 1.6 * sc.near)) % 1;
@@ -718,10 +642,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const at = revealTime(w.run, show.group);
       if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
     }
-    if (playing && g.coda) {
+    if (playing && g.show) {
       // The show: on the string a little behind Cori and the moth (still at the
       // opening till the first notes); the coda pulls back over its run and ring
-      const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
+      const sh = g.show, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
       const v = showPose(sh.scenes, t, (size.height / 2) / PLAY_PX_PER_UNIT);
       // A new scene: cut straight to it (and their trails don't streak
       // across the sky), unless it carries straight on from the last
@@ -731,26 +655,6 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       cam.position.x += (v.look.x * K - cam.position.x) * (cut ? 1 : ease(6));
       cam.position.y += (v.look.y * K - cam.position.y) * (cut ? 1 : ease(6));
       cam.position.z += ((v.half * K) / tanHalf - cam.position.z) * (cut ? 1 : ease(4));
-    } else if (playing && g.finale) {
-      // The finale: a ride from unlock to unlock in the player's order, each
-      // in view while its stretch plays, rising to the whole field at the end
-      const fin = g.finale;
-      const aspect = size.width / Math.max(1, size.height);
-      if (!fin.ride) {
-        const play = (size.height / 2) / PLAY_PX_PER_UNIT;
-        const stops: RideStop[] = [{ at: 0, dur: FINALE_LEAD, x: cam.position.x / K, y: cam.position.y / K, half: tanHalf * cam.position.z / K }];
-        for (const p of fin.plan) {
-          const at = unlockSpot(p.key, play, aspect);
-          if (at) stops.push({ at: p.at, dur: p.dur, ...at });
-        }
-        const last = fin.plan.length ? fin.plan[fin.plan.length - 1] : { at: FINALE_LEAD, dur: 0 };
-        stops.push({ at: last.at + last.dur, dur: 8, x: bounds.cx, y: bounds.cy, half: Math.max(bounds.hh, bounds.hw / aspect) });
-        fin.ride = buildRide(stops);
-      }
-      const v = fin.ride(finaleElapsed() ?? 0);
-      cam.position.x += (v.x * K - cam.position.x) * ease(4);
-      cam.position.y += (v.y * K - cam.position.y) * ease(4);
-      cam.position.z += ((v.half * K) / tanHalf - cam.position.z) * ease(4);
     } else if (playing && g.showcase) {
       const b = groupBounds(sky, g.showcase.group);
       const aspect = size.width / Math.max(1, size.height);
@@ -812,7 +716,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (!g.warp && g.art.canvas) ctx.drawImage(g.art.canvas, 0, 0, v.w, v.h);
     }
     // The finale (or a scene of it): no HUD on the canvas either, just the show
-    const onShow = !!g.finale || !!g.coda;
+    const onShow = !!g.show;
     if (playing && !onShow) drawGuides(ctx, scene);
     // The scanner: pings off the nearest unlogged thing, Cori's scan beam, the logged flash
     if (playing && g.cori && !onShow) {
@@ -834,12 +738,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // The star nodes are the game's overlay: in play (and always without WebGL, where they're the stars)
     if (playing || !scene.flames) drawNodes(ctx, scene);
     drawStrings(ctx, scene);
-    if (playing && g.coda) {
+    if (playing && g.show) {
       const ts = toScreen(v);
       // Every scene's string so far (the tour's stays lit into the coda, and
       // the coda's shows as they reach it, before the music does), and every
       // egg laid (the coda's first are laid before it starts)
-      const sh = g.coda, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
+      const sh = g.show, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
       for (let j = 0; j < sh.scenes.length; j++) {
         const on = j === k || (j < k && sh.scenes[j + 1].follows) || (j === k + 1 && sh.scenes[j].follows);
         if (on) drawRail(ctx, sh.scenes[j], t, ts.X, ts.Y, ts.R);

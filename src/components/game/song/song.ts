@@ -32,8 +32,6 @@ const SIGHT_BEATS = 3;
 const BACKLOG = 3;
 /** Schedule notes this far ahead (s). */
 const LOOKAHEAD = 1;
-/** The finale starts this long after it's called (s). */
-const FINALE_LEAD = 1.2;
 
 let totals: Record<SlotKind, number> = { star: 143, constellation: 13, sight: 30 };
 /** How many of each there are in this sky (SkyPlay, at load). */
@@ -95,7 +93,6 @@ export function pumpSong() {
 export function stopSong() {
   queue.length = 0;
   cursor = 0;
-  finale = null;
   excerpt = null;
   stopNotes();
 }
@@ -109,65 +106,9 @@ export function songUnlock(key: string) {
   queueSpan(b0, b1);
 }
 
-// ── The finale ─────────────────────────────────────────────────────────────
-
-// The finale plays Neeman's recording (owner, 2026-11-30), so its time runs
-// on his beats, not the edition's ♩184: slower through B, a held last chord.
-
-/** Seconds from the recording's first note to score beat `b` (fractions between beats). */
-function recSec(b: number): number {
-  const B = RECORDING.beats, n = B.length - 1;
-  const i = Math.max(0, Math.min(n - 1, Math.floor(b)));
-  return B[i] + (B[i + 1] - B[i]) * (b - i) - B[0];
-}
-
-/** start: audio-clock time of the first note, null while the recording loads. */
-let finale: { start: number | null; audio: boolean } | null = null;
 const clock = (audio: boolean) => (audio ? audioNow() ?? performance.now() / 1000 : performance.now() / 1000);
 
-/** How long the finale runs (s): the lead-in and the recording to the end of its last chord's ring. */
-export const FINALE_TIME = FINALE_LEAD + RECORDING.length - RECORDING.beats[0];
-
-/**
- * Cori plays it all: the recording from the top. Returns when each unlock's
- * stretch comes round (s after the finale's clock starts), in the player's
- * order, for the fireworks and the ride. The clock holds at 0 while the
- * recording loads (the first finale fetches it); if it can't load, the
- * melody plays on the music box instead, in the recording's time.
- */
-export function startFinale(order: readonly string[]): { key: string; at: number; dur: number }[] {
-  stopSong();
-  const me: { start: number | null; audio: boolean } = { start: null, audio: true };
-  finale = me;
-  // The player's accept is a gesture, so the sound is usually waking as this runs:
-  // load first, then check. Still asleep (or none): the ride runs on the page's clock, silent.
-  void loadRecording(RECORDING.url).then((buf) => {
-    if (finale !== me) return; // left while it loaded
-    const t = audioNow();
-    if (t === null) { me.audio = false; me.start = performance.now() / 1000 + FINALE_LEAD; return; }
-    me.start = t + FINALE_LEAD;
-    if (buf) playRecording(buf, me.start - RECORDING.beats[0]);
-    else for (const [b, m, d] of ETUDE) queue.push({ m, at: me.start + recSec(b), d: recSec(b + d) - recSec(b) });
-  });
-  return order.map((key, k) => {
-    const [b0, b1] = spanAt(order, k);
-    return { key, at: FINALE_LEAD + recSec(b0), dur: recSec(b1) - recSec(b0) };
-  });
-}
-
-/** The finale's lead-in before the first note (s). */
-export { FINALE_LEAD };
-
-/** Seconds since the finale's clock started (its lead-in included; 0 while loading), or null when none is playing. */
-export function finaleElapsed(): number | null {
-  if (!finale) return null;
-  if (finale.start === null) return 0;
-  return clock(finale.audio) - (finale.start - FINALE_LEAD);
-}
-
-export function endFinale() { finale = null; }
-
-// ── Excerpts (a scene prototyped on its own, e.g. the coda) ────────────────
+// ── The show (the finale): the recording, from any point ───────────────────
 
 /**
  * The show plays the recording's slowed copy (RECORDING.show: pitch kept),
@@ -182,13 +123,14 @@ let excerpt: { from: number; at: number | null; audio: boolean } | null = null;
 /** Play the recording from `from` s (recording time, negative for a lead-in; after it loads, a lead of 0.3 s), slowed to SHOW_TEMPO. */
 export function startExcerpt(from: number) {
   stopSong();
-  const now = audioNow();
-  const me: { from: number; at: number | null; audio: boolean } = { from, at: null, audio: now !== null };
+  const me: { from: number; at: number | null; audio: boolean } = { from, at: null, audio: true };
   excerpt = me;
-  if (now === null) { me.at = performance.now() / 1000 + 0.3; return; }
+  // Started from a gesture (her offer taken up), the sound is usually waking as this runs:
+  // load first, then check. Still asleep (or none): the show runs on the page's clock, silent.
   void loadRecording(RECORDING.show.url).then((buf) => {
+    if (excerpt !== me) return; // left while it loaded
     const t = audioNow();
-    if (excerpt !== me || t === null) return;
+    if (t === null) { me.audio = false; me.at = performance.now() / 1000 + 0.3; return; }
     me.at = t + 0.3;
     // From before the recording's start (the show's opening): it comes in on its 0 s
     if (buf) playRecording(buf, t + 0.3 + Math.max(0, -from) / SHOW_TEMPO, 0.9, Math.max(0, from) / SHOW_TEMPO);
