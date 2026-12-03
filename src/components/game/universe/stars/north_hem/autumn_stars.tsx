@@ -8,6 +8,7 @@ import SkyStars, { SkyStarData } from "../../space/SkyStars";
 import MilkyWay from "../../space/MilkyWay";
 import Cirrus from "../../space/Cirrus";
 import NebulaField from "../../space/NebulaField";
+import SkyCache, { SKY_CACHE } from "../../space/SkyCache";
 import SkyPlay, { PlayLayers } from "../../../play/SkyPlay";
 import { ConstellationFeature, FIELD_BG_MARGIN_DEG, growField, skyField } from "../../../sim/sky";
 import { fetchJson } from "../../../io";
@@ -84,11 +85,24 @@ export default function Universe({ layers, onReady }: { layers: PlayLayers; onRe
 
   return (
     <group>
-      <MilkyWay field={bgField} />
-      <Cirrus field={bgField} />
-      <NebulaField />
+      {SKY_CACHE ? (
+        // Prototype: the still layers drawn once and reused (all add light, so the
+        // deep-sky objects can go in with them, under the stars)
+        <SkyCache>
+          <MilkyWay field={bgField} />
+          <Cirrus field={bgField} />
+          <NebulaField />
+          <DSOLayer dsos={data.dsos} />
+        </SkyCache>
+      ) : (
+        <>
+          <MilkyWay field={bgField} />
+          <Cirrus field={bgField} />
+          <NebulaField />
+        </>
+      )}
       <SkyStars data={data.sky} field={bgField} />
-      <DSOLayer dsos={data.dsos} />
+      {!SKY_CACHE && <DSOLayer dsos={data.dsos} />}
       <ConstellationZones zones={data.zones} />
       {/* The game: stars as plasma suns, red-string figures, moth + butterfly (drawn over the scene) */}
       <SkyPlay nodes={data.nodes} features={data.features} dsos={data.dsos} field={field} layers={layers} onReady={onReady} />
