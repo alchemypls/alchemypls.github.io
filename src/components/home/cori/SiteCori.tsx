@@ -297,7 +297,8 @@ export default function SiteCori() {
     const m = me.current;
 
     const frame = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
+      // The frame's timestamp can be earlier than `last` (set from performance.now()): never step backwards
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = window.innerWidth, H = window.innerHeight;

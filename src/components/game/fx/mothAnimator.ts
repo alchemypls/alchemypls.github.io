@@ -76,6 +76,8 @@ const ease = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 export function stepMothAnimator(
   m: MothAnimator, dt: number, input: MothFlightInput, tune: MothTuning = DEFAULT_MOTH_TUNING,
 ) {
+  // A negative step would blow the eases up (1 − e^(−dt/τ) grows without bound below 0)
+  if (!(dt > 0)) return;
   m.time += dt;
 
   // Effort: glide when coasting, cruise when thrusting, strong on the thruster
