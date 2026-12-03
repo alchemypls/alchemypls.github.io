@@ -5,8 +5,12 @@
  */
 
 /** True when the visitor asked for reduced motion (calm). Safe on the server. */
+let reducedQuery: MediaQueryList | null = null;
+/** The calm setting, live (the query is made once; it's read every frame in places). */
 export function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof window === "undefined") return false;
+  reducedQuery ??= window.matchMedia("(prefers-reduced-motion: reduce)");
+  return reducedQuery.matches;
 }
 
 /** Scroll behavior for scrollTo / scrollIntoView: instant when calm. */

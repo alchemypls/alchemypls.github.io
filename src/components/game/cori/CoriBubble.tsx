@@ -54,8 +54,11 @@ export default function CoriBubble() {
   useEffect(() => {
     if (!line) return;
     const start = performance.now();
+    let last = -1;
     const id = window.setInterval(() => {
       const n = Math.min(line.text.length, Math.floor(((performance.now() - start) / 1000) * TYPE_RATE));
+      if (n === last) return; // re-render only when another letter shows
+      last = n;
       setProgress({ line, n });
       if (n >= line.text.length) window.clearInterval(id);
     }, 1000 / 60);
@@ -66,12 +69,27 @@ export default function CoriBubble() {
   useEffect(() => {
     let raf = 0;
     const pos = { x: NaN, y: NaN, side: 1 };
+    // Her plate's size, from a ResizeObserver: reading offsetWidth every frame
+    // forced a style and layout pass each time
+    const size = { w: 0, h: 0 };
+    const ro = new ResizeObserver(() => {
+      const b = boxRef.current;
+      if (b) { size.w = b.offsetWidth; size.h = b.offsetHeight; }
+    });
+    if (boxRef.current) ro.observe(boxRef.current);
+    // Write a style or attribute only when it changes (each write invalidates style)
+    const last = new Map<string, string>();
+    const put = (key: string, write: (v: string) => void, v: string) => {
+      if (last.get(key) === v) return;
+      last.set(key, v);
+      write(v);
+    };
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const a = coriAnchor;
       const box = boxRef.current;
       if (box && a.live) {
-        const bw = box.offsetWidth, bh = box.offsetHeight;
+        const bw = size.w, bh = size.h;
         // Prefer up-right of the butterfly; flip left near the right edge
         if (a.x + OFFSET + bw > a.w - MARGIN) pos.side = -1;
         else if (a.x - OFFSET - bw < MARGIN) pos.side = 1;
@@ -84,16 +102,16 @@ export default function CoriBubble() {
         pos.x += (tx - pos.x) * 0.18;
         pos.y += (ty - pos.y) * 0.18;
         box.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`;
-        box.dataset.side = pos.side > 0 ? "right" : "left";
+        put("side", (v) => { box.dataset.side = v; }, pos.side > 0 ? "right" : "left");
       }
 
       // Leader from her plate to the butterfly while she speaks (Containers)
       const leader = leaderRef.current;
       if (leader && box) {
         const speaking = a.live && box.childElementCount > 0 && !Number.isNaN(pos.x);
-        leader.style.opacity = speaking ? "1" : "0";
+        put("leader", (v) => { leader.style.opacity = v; }, speaking ? "1" : "0");
         if (speaking) {
-          const bw = box.offsetWidth, bh = box.offsetHeight;
+          const bw = size.w, bh = size.h;
           const plate = new DOMRect(pos.x, pos.y, bw, bh);
           const start = anchorOn(plate, { x: a.x, y: a.y });
           // stop just short of her wings
@@ -108,11 +126,11 @@ export default function CoriBubble() {
       const p = a.live ? a.point : null;
       const inside = p && p.x > ARROW_INSET && p.x < a.w - ARROW_INSET && p.y > ARROW_INSET && p.y < a.h - ARROW_INSET;
       if (mark) {
-        mark.style.opacity = p && inside ? "1" : "0";
+        put("mark", (v) => { mark.style.opacity = v; }, p && inside ? "1" : "0");
         if (p && inside) mark.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
       }
       if (arrow) {
-        arrow.style.opacity = p && !inside ? "1" : "0";
+        put("arrow", (v) => { arrow.style.opacity = v; }, p && !inside ? "1" : "0");
         if (p && !inside) {
           // From the screen centre toward the target, clipped to an inset box
           const cx = a.w / 2, cy = a.h / 2, dx = p.x - cx, dy = p.y - cy;
@@ -124,7 +142,7 @@ export default function CoriBubble() {
       }
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, []);
 
   // What the live region says: the latest line, kept when she goes quiet

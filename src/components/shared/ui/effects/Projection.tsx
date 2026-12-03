@@ -30,7 +30,7 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
   useEffect(() => {
     const host = ref.current?.parentElement;
     if (!host) return;
-    let farness = 1, raf = 0;
+    let farness = 1, raf = 0, hasLine = false;
 
     const measure = () => {
       raf = 0;
@@ -41,6 +41,8 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
       const span = Math.hypot(window.innerWidth, window.innerHeight) || 1;
       host.dataset.far = d < span * 0.3 ? "0" : d < span * 0.65 ? "1" : "2";
       farness = 0.7 + Math.min(1, d / span) * 0.9; // 0.7 by the orb … 1.6 across the screen
+      // Read here, with the layout this pass already forced, not in each dropout
+      hasLine = getComputedStyle(host).borderTopWidth !== "0px";
     };
     const later = () => {
       if (!raf) raf = requestAnimationFrame(measure);
@@ -63,7 +65,6 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
       // Hidden (the shell fades out for play): nothing to drop out
       if (!(host.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)) return;
       const ticks = Array.from(host.querySelectorAll<HTMLElement>(":scope > [data-tick], :scope > [data-flicker]"));
-      const hasLine = getComputedStyle(host).borderTopWidth !== "0px";
       const sides = hasLine ? SIDES : [];
       const n = sides.length + ticks.length;
       if (!n) return;

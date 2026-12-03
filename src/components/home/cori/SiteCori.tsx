@@ -37,18 +37,20 @@ type Pt = { x: number; y: number };
 type Perch = { el: Element; fx: number; corner?: "left" | "right" };
 type Say = { key: number; text: string; tour: boolean };
 
-const visible = (el: Element | null): el is Element => {
+/** On screen (its rect only: cheap enough to follow every frame). */
+const onScreen = (el: Element | null): el is Element => {
   if (!el) return false;
   const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth
-    && getComputedStyle(el).visibility !== "hidden";
+  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
 };
+/** On screen and not hidden. */
+const visible = (el: Element | null): el is Element => onScreen(el) && getComputedStyle(el).visibility !== "hidden";
 const find = (sel: string) => Array.from(document.querySelectorAll(sel)).find(visible) ?? null;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Where she sits on a perch: on its top edge (or a top corner). */
-function perchPoint(p: Perch, span: number): Pt | null {
-  if (!visible(p.el)) return null;
+function perchPoint(p: Perch, span: number, style = true): Pt | null {
+  if (!(style ? visible(p.el) : onScreen(p.el))) return null;
   const r = p.el.getBoundingClientRect();
   const x = p.corner === "left" ? r.left : p.corner === "right" ? r.right : r.left + r.width * p.fx;
   return { x, y: r.top - span * 0.38 }; // her body above the edge, off what's under it
@@ -295,6 +297,14 @@ export default function SiteCori() {
     if (!canvas || !ctx) return;
     let raf = 0, last = performance.now();
     const m = me.current;
+    // Her plate's size from a ResizeObserver (re-pointed when a new line's plate mounts),
+    // and the leader's opacity written only when it changes: no forced layout each frame
+    let plateEl: HTMLElement | null = null, leaderShown = "";
+    const plateSize = { w: 0, h: 0 };
+    const ro = new ResizeObserver(() => {
+      if (plateEl) { plateSize.w = plateEl.offsetWidth; plateSize.h = plateEl.offsetHeight; }
+    });
+    const showLeader = (el: SVGPathElement, v: string) => { if (v !== leaderShown) { leaderShown = v; el.style.opacity = v; } };
 
     const frame = (now: number) => {
       // The frame's timestamp can be earlier than `last` (set from performance.now()): never step backwards
@@ -328,7 +338,8 @@ export default function SiteCori() {
           then();
         }
       } else if (m.perch) {
-        const at = perchPoint(m.perch, m.span);
+        // Followed every frame (it scrolls); its visibility style checked with the plate's, twice a second
+        const at = perchPoint(m.perch, m.span, now - m.plateCheck > 500);
         if (at) m.pos = at;
         else {
           m.perch = null; // what she sat on is gone: somewhere else
@@ -364,7 +375,13 @@ export default function SiteCori() {
       // Her plate: beside her, where it covers the least (never what she sits on)
       const plate = plateRef.current, leader = leaderRef.current;
       if (plate) {
-        const pw = plate.offsetWidth, ph = plate.offsetHeight;
+        if (plate !== plateEl) {
+          ro.disconnect();
+          plateEl = plate;
+          plateSize.w = plate.offsetWidth; plateSize.h = plate.offsetHeight;
+          ro.observe(plate);
+        }
+        const pw = plateSize.w, ph = plateSize.h;
         const moved = !m.plateAt || Math.hypot(m.pos.x - m.plateFor.x, m.pos.y - m.plateFor.y) > 6;
         if (moved || now - m.plateCheck > 500) {
           m.plateAt = placePlate(m.pos, pw, ph, W, H, plate);
@@ -376,15 +393,16 @@ export default function SiteCori() {
         if (leader) {
           const a = anchorOn(new DOMRect(x, y, pw, ph), m.pos);
           leader.setAttribute("d", leaderPath(a, m.pos));
-          leader.style.opacity = "1";
+          showLeader(leader, "1");
         }
-      } else if (leader) leader.style.opacity = "0";
+      } else if (leader) showLeader(leader, "0");
 
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
     // the loop reads live state through refs
