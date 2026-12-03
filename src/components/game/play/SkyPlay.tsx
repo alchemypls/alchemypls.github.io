@@ -51,6 +51,7 @@ import {
   drawSlingshot, drawStreaks, drawStrings, drawSwarm, toScreen, drawTieProgress, renderWarp, updateArt,
 } from "../render/skyRender";
 import { FlameLayer, createFlameLayer } from "../fx/flameLayer";
+import { rebuildOnContextLoss } from "../render/contextRestore";
 import { gameDpr } from "../render/pixelRatio";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
@@ -317,7 +318,15 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const g = game.current;
     g.flames = layers.flames ? createFlameLayer(layers.flames) : null;
     g.warp = HAS_ART && layers.art ? createWarpLayer(layers.art, { transparent: true }) : null;
+    // A lost context (GPU reset): the 2D flames stand in until it's back, then build it again
+    const offFlames = layers.flames
+      ? rebuildOnContextLoss(layers.flames, () => { g.flames = null; }, () => { g.flames = createFlameLayer(layers.flames); })
+      : () => {};
+    const offWarp = HAS_ART && layers.art
+      ? rebuildOnContextLoss(layers.art, () => { g.warp = null; }, () => { g.warp = createWarpLayer(layers.art!, { transparent: true }); })
+      : () => {};
     return () => {
+      offFlames(); offWarp();
       g.flames?.dispose(); g.flames = null;
       g.warp?.dispose(); g.warp = null;
     };

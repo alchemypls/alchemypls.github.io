@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useContextRestores } from "../../render/contextRestore";
 import { SkyField, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2, ROT2 } from "../../render/glsl";
 
@@ -198,6 +199,7 @@ function Sheet({ field, z, freq, bright, seed, order }: {
   field: SkyField; z: number; freq: number; bright: number; seed: number; order: number;
 }) {
   const gl = useThree((s) => s.gl);
+  const restores = useContextRestores(); // bake again after a WebGL context loss
   const w = (field.x1 - field.x0) * SCALE, h = (field.y1 - field.y0) * SCALE;
   const cx = ((field.x0 + field.x1) / 2) * SCALE, cy = ((field.y0 + field.y1) / 2) * SCALE;
 
@@ -233,7 +235,7 @@ function Sheet({ field, z, freq, bright, seed, order }: {
     gl.setRenderTarget(prev);
     geo.dispose();
     mat.dispose();
-  }, [gl, target, w, h, cx, cy, freq, seed]);
+  }, [gl, target, w, h, cx, cy, freq, seed, restores]);
   useEffect(() => () => target.dispose(), [target]);
 
   const uniforms = useMemo(() => ({

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useContextRestores } from "../../render/contextRestore";
 import { SkyField, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE3 } from "../../render/glsl";
 import { mulberry32 } from "../../fx/util";
@@ -198,6 +199,7 @@ function buildFaintStars(field: SkyField): THREE.BufferGeometry {
 /** `field`: the part of the sky to cover (degrees). */
 export default function MilkyWay({ field, intensity = 0.75 }: { field: SkyField; intensity?: number }) {
   const gl = useThree((s) => s.gl);
+  const restores = useContextRestores(); // bake again after a WebGL context loss
   const faint = useMemo(() => buildFaintStars(field), [field]);
   useEffect(() => () => faint.dispose(), [faint]);
 
@@ -242,7 +244,7 @@ export default function MilkyWay({ field, intensity = 0.75 }: { field: SkyField;
     gl.setRenderTarget(prev);
     geo.dispose();
     mat.dispose();
-  }, [gl, target, w, h, cx, cy]);
+  }, [gl, target, w, h, cx, cy, restores]);
   useEffect(() => () => target.dispose(), [target]);
 
   const showUniforms = useMemo(() => ({

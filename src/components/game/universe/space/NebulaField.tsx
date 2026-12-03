@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useContextRestores } from "../../render/contextRestore";
 import { projectSky, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2_QUINTIC, ROT2 } from "../../render/glsl";
 import { sightLevel } from "./sightLevels";
@@ -420,6 +421,7 @@ void main() {
 
 function NebulaPatch({ neb, seed, intensity }: { neb: Nebula; seed: number; intensity: number }) {
   const gl = useThree((s) => s.gl);
+  const restores = useContextRestores(); // bake again after a WebGL context loss
   const { ex, ey } = useMemo(() => bakeExtent(neb), [neb]);
 
   const target = useMemo(() => {
@@ -469,7 +471,7 @@ function NebulaPatch({ neb, seed, intensity }: { neb: Nebula; seed: number; inte
     gl.setRenderTarget(prev);
     geo.dispose();
     mat.dispose();
-  }, [gl, target, neb, seed, ex, ey]);
+  }, [gl, target, neb, seed, ex, ey, restores]);
   useEffect(() => () => target.dispose(), [target]);
 
   const uniforms = useMemo(() => ({

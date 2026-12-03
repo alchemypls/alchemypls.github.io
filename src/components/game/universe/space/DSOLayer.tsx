@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useContextRestores } from "../../render/contextRestore";
 import { useSurveyStore } from "@/store/surveyStore";
 import { projectSky, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2, ROT2 } from "../../render/glsl";
@@ -324,6 +325,7 @@ interface DSOItem {
 /** One object: baked once, then drawn from its texture. */
 function DSOPatch({ it }: { it: DSOItem }) {
   const gl = useThree((s) => s.gl);
+  const restores = useContextRestores(); // bake again after a WebGL context loss
   const target = useMemo(() => {
     const px = Math.min(it.px, gl.capabilities.maxTextureSize);
     return new THREE.WebGLRenderTarget(px, px, {
@@ -348,7 +350,7 @@ function DSOPatch({ it }: { it: DSOItem }) {
     gl.setRenderTarget(prev);
     geo.dispose();
     mat.dispose();
-  }, [gl, target, it]);
+  }, [gl, target, it, restores]);
   useEffect(() => () => target.dispose(), [target]);
 
   const uniforms = useMemo(() => ({ uTex: { value: target.texture }, uReveal: REVEAL, uLevel: sightLevel(it.sight) }), [target, it]);
