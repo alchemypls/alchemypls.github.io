@@ -6,12 +6,14 @@ import { prefersReducedMotion } from "./motion";
  * The projection (Projection): every overlay surface is projected from the
  * orb. This module is its one source: where the orb is, the pulse (the
  * update: a ring out from the orb at 1.4 px/ms), and the shared clock that
- * drifts the shimmer and pulses every ~12 s.
+ * pulses every ~12 s (each pulse reseeds the shimmer, so it changes then).
  *
  * DOM surfaces read it through <Projection/> (CSS vars --ox / --oy per
- * surface, --pulse-r on <html>); the game canvas reads `orbCenter()` and
- * `pulseRadius()` directly. Calm (reduced motion): no drift, no timed pulse;
- * an event pulse lights nothing (what it would draw in just fades).
+ * surface; --pulse-r / --pulse-r2 written only on the elements that draw the
+ * ring, never on <html>: an inherited variable there restyles the whole page
+ * every frame); the game canvas reads `orbCenter()` and `pulseRadius()`
+ * directly. Calm (reduced motion): no timed pulse; an event pulse lights
+ * nothing (what it would draw in just fades).
  */
 
 /** The pulse's speed, px per ms: the ring and the draw-in move together. */
@@ -26,6 +28,13 @@ let pulseAt = -Infinity;
 let pulseEnd = -Infinity;
 let raf = 0;
 const listeners = new Set<() => void>();
+
+/** The elements that draw the pulse rings (globals.css: .projection-scan, .projection-lit). */
+const ringEls = () => Array.from(document.querySelectorAll<HTMLElement>(".projection-scan, .projection-lit"));
+/** Write a ring variable on just those elements. */
+function setRing(els: HTMLElement[], name: string, px: string) {
+  for (const el of els) el.style.setProperty(name, px);
+}
 const pulseListeners = new Set<() => void>();
 
 /** Subscribe to pulse starts only (not orb moves): lines and marks light as the ring reaches them. */
@@ -74,7 +83,7 @@ export function echoRadius(now = performance.now()): number {
  */
 export function echoPulse() {
   if (typeof window === "undefined" || prefersReducedMotion()) return;
-  const root = document.documentElement;
+  const els = ringEls();
   const far = Math.hypot(window.innerWidth, window.innerHeight) + 40;
   echoAt = pulseAt + ECHO_MS;
   echoEnd = echoAt + far / PULSE_SPEED;
@@ -82,11 +91,11 @@ export function echoPulse() {
   const step = () => {
     const now = performance.now();
     if (now >= echoEnd) {
-      root.style.setProperty("--pulse-r2", "-100px");
+      setRing(els, "--pulse-r2", "-100px");
       return;
     }
     const r = echoRadius(now);
-    root.style.setProperty("--pulse-r2", `${r < 0 ? -100 : r.toFixed(1)}px`);
+    setRing(els, "--pulse-r2", `${r < 0 ? -100 : r.toFixed(1)}px`);
     echoRaf = requestAnimationFrame(step);
   };
   echoRaf = requestAnimationFrame(step);
@@ -118,15 +127,16 @@ export function pulse() {
   reseed();
   pulseListeners.forEach((fn) => fn());
   root.setAttribute("data-pulsing", "");
+  const els = ringEls();
   cancelAnimationFrame(raf);
   const step = () => {
     const r = pulseRadius();
     if (r < 0) {
       root.removeAttribute("data-pulsing");
-      root.style.setProperty("--pulse-r", "-100px");
+      setRing(els, "--pulse-r", "-100px");
       return;
     }
-    root.style.setProperty("--pulse-r", `${r.toFixed(1)}px`);
+    setRing(els, "--pulse-r", `${r.toFixed(1)}px`);
     raf = requestAnimationFrame(step);
   };
   raf = requestAnimationFrame(step);
@@ -148,24 +158,18 @@ function reseed() {
 let clockUsers = 0;
 let clockOff: (() => void) | null = null;
 
-/** The shared clock: shimmer drift (5 fps) and the timed pulse. Ref-counted. */
+/**
+ * The shared clock: the timed pulse. Ref-counted. (The shimmer used to drift
+ * here too, rewriting the filters 5× a second; every filtered line repainted
+ * each time, ~8 ms a frame on the site. Now it changes with each pulse's reseed.)
+ */
 export function startProjectionClock(): () => void {
   clockUsers += 1;
   if (!clockOff) {
-    let phase = 0;
-    const drift = window.setInterval(() => {
-      if (prefersReducedMotion() || document.hidden) return;
-      phase += 1;
-      const f = (0.012 + Math.sin(phase / 40) * 0.003).toFixed(4);
-      for (const t of turbulences()) t.setAttribute("baseFrequency", f);
-    }, 200);
     const timed = window.setInterval(() => {
       if (!prefersReducedMotion() && !document.hidden) pulse();
     }, PULSE_EVERY * 1000);
-    clockOff = () => {
-      clearInterval(drift);
-      clearInterval(timed);
-    };
+    clockOff = () => clearInterval(timed);
   }
   return () => {
     clockUsers -= 1;
