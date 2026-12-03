@@ -18,9 +18,10 @@ import { NOISE2, ROT2 } from "../../render/glsl";
  * Two sheets at slightly different depths, so it drifts with a little
  * parallax as the camera moves. Each sheet's (heavy, noise-built) shader runs
  * once when the sky loads, into a texture over the field (like the Milky Way
- * haze); each frame draws that, plus two cheap octaves of live grain so it
- * stays crisp at play zoom. (Shading it live every frame cost a laptop GPU
- * most of its frame budget.)
+ * haze); each frame draws that, plus a fine grain so it stays crisp at play
+ * zoom. The grain is baked too: one small tiling texture whose mipmaps fade it
+ * out where it would be sub-pixel. (Shading the clouds live every frame cost a
+ * laptop GPU most of its frame budget; the live grain alone, ~10 ms of it.)
  */
 
 const SCALE = GAME_UNITS_PER_DEGREE; // world units per degree
@@ -28,6 +29,48 @@ const SCALE = GAME_UNITS_PER_DEGREE; // world units per degree
 const BAKE_MAX = 2048;
 /** The bake stores sqrt(rgb × BAKE_GAIN) — precision in the faint wisps. */
 const BAKE_GAIN = 4.0;
+/** Grain texture: GRAIN_PX texels square, tiling every GRAIN_CELLS cells of its coarsest octave. */
+const GRAIN_PX = 1024, GRAIN_CELLS = 64;
+
+/**
+ * The grain: three octaves of value noise (each twice as fine and 0.6× as
+ * strong), periodic so the texture tiles. Mean 0.5; its mipmaps average toward
+ * that, which is how an octave fades out when it's finer than a pixel.
+ */
+let grainTex: THREE.DataTexture | null = null;
+function grainTexture(): THREE.DataTexture {
+  if (grainTex) return grainTex;
+  const N = GRAIN_PX, data = new Uint8Array(N * N), acc = new Float32Array(N * N);
+  const hash = (x: number, y: number, o: number) => {
+    let h = (x * 374761393 + y * 668265263 + o * 2147483647) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  let a = 0.5, total = 0;
+  for (let o = 0; o < 3; o++) {
+    const cells = GRAIN_CELLS << o, per = N / cells;
+    for (let y = 0; y < N; y++) {
+      const fy = y / per, iy = Math.floor(fy), ty = fy - iy, uy = ty * ty * (3 - 2 * ty);
+      const y0 = iy % cells, y1 = (iy + 1) % cells;
+      for (let x = 0; x < N; x++) {
+        const fx = x / per, ix = Math.floor(fx), tx = fx - ix, ux = tx * tx * (3 - 2 * tx);
+        const x0 = ix % cells, x1 = (ix + 1) % cells;
+        const top = hash(x0, y0, o) + (hash(x1, y0, o) - hash(x0, y0, o)) * ux;
+        const bot = hash(x0, y1, o) + (hash(x1, y1, o) - hash(x0, y1, o)) * ux;
+        acc[y * N + x] += a * (top + (bot - top) * uy);
+      }
+    }
+    total += a; a *= 0.6;
+  }
+  for (let i = 0; i < N * N; i++) data[i] = Math.round((acc[i] / total) * 255);
+  const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return (grainTex = t);
+}
 
 const VERT = /* glsl */ `
 varying vec2 vSky;
@@ -113,7 +156,7 @@ void main() {
 }
 `;
 
-/** Draws a baked sheet: decode, live grain, dither. */
+/** Draws a baked sheet: decode, baked grain, dither. */
 const SHOW_VERT = /* glsl */ `
 varying vec2 vUv;
 varying vec2 vSky;
@@ -126,26 +169,18 @@ void main() {
 
 const SHOW_FRAG = /* glsl */ `
 uniform sampler2D uTex;
+uniform sampler2D uGrain;
 uniform float uIntensity;
 uniform float uFreq;
+uniform vec2 uGrainOff;
 varying vec2 vUv;
 varying vec2 vSky;
-${NOISE2}
 void main() {
   vec4 t = texture2D(uTex, vUv);
   vec3 rgb = t.rgb * t.rgb * (4.0 / ${BAKE_GAIN.toFixed(1)});
-  // Detail finer than the bake resolves: three octaves of live grain, each
-  // faded out where it would be sub-pixel (no shimmer when zoomed out)
-  vec2 g = vSky * uFreq * 10.0;
-  float px = length(fwidth(g));
-  float grain = 0.0, wsum = 0.0, a = 0.5;
-  for (int i = 0; i < 3; i++) {
-    float keep = 1.0 - smoothstep(0.3, 0.6, px);
-    grain += a * mix(0.5, noise(g), keep);
-    wsum += a;
-    g = g * 2.2 + vec2(7.1, 3.7); px *= 2.2; a *= 0.6;
-  }
-  grain /= wsum;
+  // Detail finer than the bake resolves: the baked grain (its mipmaps fade
+  // each octave out where it would be sub-pixel, so no shimmer zoomed out)
+  float grain = texture2D(uGrain, vSky * uFreq * ${(10 / GRAIN_CELLS).toFixed(6)} + uGrainOff).r;
   rgb *= 0.45 + 1.1 * grain;
   float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(rgb * uIntensity + dither, t.a);
@@ -203,9 +238,11 @@ function Sheet({ field, z, freq, bright, seed, order }: {
 
   const uniforms = useMemo(() => ({
     uTex: { value: target.texture },
+    uGrain: { value: grainTexture() },
+    uGrainOff: { value: new THREE.Vector2(seed * 0.137, seed * 0.291) },
     uIntensity: { value: bright },
     uFreq: { value: freq },
-  }), [target, bright, freq]);
+  }), [target, bright, freq, seed]);
 
   return (
     <mesh position={[cx, cy, z]} renderOrder={order} frustumCulled={false}>
