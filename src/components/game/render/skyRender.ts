@@ -503,7 +503,8 @@ export function drawSilk(ctx: CanvasRenderingContext2D, s: RenderScene) {
 export function drawLiveFireworks(ctx: CanvasRenderingContext2D, s: RenderScene) {
   const { w, X, Y, R } = frame(s);
   // Fireworks still playing (settled persistent ones live in the art layer)
-  for (const fw of w.run.fireworks) if (!fireworkSettled(fw)) drawFirework(ctx, fw, { X, Y, R });
+  for (const fw of w.run.fireworks)
+    if (!fireworkSettled(fw) && onScreen(s.view, fw.x, fw.y, fireworkRadius(fw.spec))) drawFirework(ctx, fw, { X, Y, R });
 }
 
 /** The stars: one plasma flame each (WebGL, composited in). */

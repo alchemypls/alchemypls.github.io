@@ -258,6 +258,15 @@ export function getWashiTile(): HTMLCanvasElement {
 
 const patternCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasPattern>>();
 
+/**
+ * Where the context's (0, 0) sits on screen, CSS px: (0, 0) for the overlay,
+ * the sprite's corner while a step is drawn into one (drawFirework), so the
+ * patterns stay laid out in screen space either way.
+ */
+let patternOrigin = { x: 0, y: 0 };
+const originMatrix = (dpr: number) =>
+  new DOMMatrix().translateSelf(-patternOrigin.x, -patternOrigin.y).scaleSelf(1 / dpr);
+
 function screenPattern(ctx: CanvasRenderingContext2D, fill: Fill): CanvasPattern {
   const dpr = ctx.getTransform().a || 1;
   let m = patternCache.get(ctx);
@@ -266,11 +275,11 @@ function screenPattern(ctx: CanvasRenderingContext2D, fill: Fill): CanvasPattern
   let p = m.get(key);
   if (!p) {
     p = ctx.createPattern(patternTile(fill, dpr), "repeat")!;
-    // Tile is drawn at device resolution; undo the context's dpr scale.
-    // The angle is a fixed screen orientation — it never follows a piece.
-    p.setTransform(new DOMMatrix().scaleSelf(1 / dpr));
     m.set(key, p);
   }
+  // Tile is drawn at device resolution; undo the context's dpr scale.
+  // The angle is a fixed screen orientation — it never follows a piece.
+  p.setTransform(originMatrix(dpr));
   return p;
 }
 
@@ -279,6 +288,7 @@ function grainPattern(ctx: CanvasRenderingContext2D): CanvasPattern {
   if (!m) { m = new Map(); patternCache.set(ctx, m); }
   let p = m.get("__grain");
   if (!p) { p = ctx.createPattern(getGrainTile(), "repeat")!; m.set("__grain", p); }
+  p.setTransform(new DOMMatrix().translateSelf(-patternOrigin.x, -patternOrigin.y));
   return p;
 }
 
@@ -367,6 +377,19 @@ const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 
+/**
+ * Each firework's current step, drawn once into a sprite: a step lasts 1/12 s
+ * (stop-motion) but the overlay draws 60 times a second, and every piece is
+ * two pattern fills and a stroke (in the show, 8–17 fireworks at once cost
+ * ~20–30 ms a frame). Redrawn when the step changes (at the zoom of that
+ * moment); between steps the sprite is scaled with the zoom, which the show's
+ * camera changes every frame.
+ */
+interface StepSprite { c: HTMLCanvasElement; g: CanvasRenderingContext2D; step: number; px: number; dpr: number; half: number }
+const sprites = new WeakMap<ActiveFirework, StepSprite>();
+/** Past this many device px across, draw directly (a firework filling a zoomed-in screen). */
+const SPRITE_MAX = 2048;
+
 export function drawFirework(
   ctx: CanvasRenderingContext2D, fw: ActiveFirework, v: WorldToScreen,
 ) {
@@ -379,12 +402,45 @@ export function drawFirework(
   const t = step * STEP; // stop-motion time
   if (!fw.persistent && t >= spec.endAt) return;
   const fade = still ? clamp01(fw.age / CALM_FADE) : 1;
+  const cx = v.X(fw.x), cy = v.Y(fw.y), px = v.R(1);
+  const dpr = ctx.getTransform().a || 1;
+  // Room for the pieces, their boil and pop, and the keylines
+  const half = Math.ceil(fireworkRadius(spec) * px * 1.2 + 4);
+  if (half * 2 * dpr > SPRITE_MAX) {
+    drawLayers(ctx, fade, () => drawPieces(ctx, fw, v, step, t));
+    return;
+  }
+  let sp = sprites.get(fw);
+  if (!sp || sp.step !== step || sp.dpr !== dpr || Math.abs(sp.px / px - 1) > 0.25) {
+    if (!sp || sp.half < half || sp.dpr !== dpr) {
+      // With headroom, so a zoom-in doesn't resize it every step
+      const room = Math.min(Math.floor(SPRITE_MAX / 2 / dpr), Math.ceil(half * 1.25));
+      const c = sp?.c ?? document.createElement("canvas");
+      c.width = c.height = Math.ceil(room * 2 * dpr);
+      sp = { c, g: c.getContext("2d")!, step, px, dpr, half: room };
+      sprites.set(fw, sp);
+    }
+    Object.assign(sp, { step, px });
+    const g = sp.g, h = sp.half;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, sp.c.width, sp.c.height);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // The firework centred in the sprite; the patterns keep their screen place
+    const local: WorldToScreen = { X: (x) => h + v.X(x) - cx, Y: (y) => h + v.Y(y) - cy, R: v.R };
+    patternOrigin = { x: cx - h, y: cy - h };
+    try { drawPieces(g, fw, local, step, t); } finally { patternOrigin = { x: 0, y: 0 }; }
+  }
+  const { c } = sp, h = sp.half * (px / sp.px);
+  drawLayers(ctx, fade, () => ctx.drawImage(c, cx - h, cy - h, 2 * h, 2 * h));
+}
+
+function drawLayers(ctx: CanvasRenderingContext2D, fade: number, draw: () => void) {
   if (fade < 1) {
     ctx.save();
     ctx.globalAlpha *= fade;
-    drawPieces(ctx, fw, v, step, t);
+    draw();
     ctx.restore();
-  } else drawPieces(ctx, fw, v, step, t);
+  } else draw();
 }
 
 function drawPieces(ctx: CanvasRenderingContext2D, fw: ActiveFirework, v: WorldToScreen, step: number, t: number) {
