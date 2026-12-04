@@ -11,7 +11,7 @@
  * ring's timing). Calm: no cracks.
  */
 
-import { ECHO_MS, echoPulse, onPulse, pulseDelay } from "@/components/shared/lib/projection";
+import { crackAllowed, ECHO_MS, echoPulse, noteCrack, onPulse, pulseDelay } from "@/components/shared/lib/projection";
 import { binary, drawGlyph, glyphFont, type Glyph } from "@/components/shared/lib/glyphs";
 import { spillBits } from "@/components/shared/ui/effects/debris";
 
@@ -58,8 +58,9 @@ function listen() {
 
 /** Start a crack on mark `id` (a stretch t0 … t1 of it), unless it has one or too many are open. */
 export function crackMark(id: string, color: string, t0: number, t1: number, still: boolean): CanvasCrack | null {
-  if (still || cracks.has(id) || cracks.size >= MAX_OPEN) return null;
+  if (still || cracks.has(id) || cracks.size >= MAX_OPEN || !crackAllowed()) return null;
   listen();
+  noteCrack(); // the budget, and the pulse that mends it
   const c: CanvasCrack = {
     t0, t1, color, born: performance.now(), codedAt: Infinity, restoreAt: Infinity,
     spilled: false, mx: 0, my: 0, cells: [],

@@ -192,7 +192,7 @@ export interface DropoutClock {
   wing: number;
 }
 export const newDropoutClock = (now: number): DropoutClock =>
-  ({ id: `av${Math.random().toString(36).slice(2, 8)}`, next: now + 5 + Math.random() * 13, start: 0, dur: 0, kind: "stutter", wing: -1 });
+  ({ id: `av${Math.random().toString(36).slice(2, 8)}`, next: now + 10 + Math.random() * 26, start: 0, dur: 0, kind: "stutter", wing: -1 });
 
 /** How many dropouts crack (the rest flicker), as on the UI. */
 const CRACK_SHARE = 0.75;
@@ -205,7 +205,7 @@ const NO_DROP: Drop = { drop: -1, dropA: 1, dropDx: 0, crack: null };
 export function dropoutWing(c: DropoutClock, now: number, still: boolean): Drop {
   if (still) return NO_DROP;
   if (now >= c.next) {
-    c.next = now + 5 + Math.random() * 13;
+    c.next = now + 10 + Math.random() * 26;
     const wing = Math.floor(Math.random() * 4);
     const [t0, t1] = randomStretch();
     if (Math.random() < CRACK_SHARE && crackMark(`${c.id}:${wing}`, SIGNAL_RGB, t0, t1, still)) c.wing = -1;
@@ -247,7 +247,7 @@ export function markDrop(key: string, id: number, time: number, still: boolean, 
   const u = time / SLOT + (Math.abs(id) % 11) * 0.09;
   const slot = Math.floor(u);
   const hash = (n: number) => { const h = Math.sin(id * 12.9898 + slot * 78.233 + n) * 43758.5453; return h - Math.floor(h); };
-  if (hash(0) > 0.012) return { a: 1, crack: null }; // ~1 slot in 80 per mark
+  if (hash(0) > 0.006) return { a: 1, crack: null }; // ~1 slot in 170 per mark
   if (hash(3) < CRACK_SHARE && crackedSlot.get(key) !== slot) {
     crackedSlot.set(key, slot);
     const [t0, t1] = randomStretch();

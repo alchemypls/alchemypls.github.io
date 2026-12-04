@@ -53,10 +53,10 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
     const off = onProjection(measure);
     window.addEventListener("resize", later);
 
-    // Dropouts: every 5–18 s (sooner far from the orb) a side or a corner
-    // tick loses the signal. Mostly it cracks: its code spills out and the
-    // next pulse rebuilds it (./debris). Otherwise, and where a crack can't
-    // show (round sides), it flickers (shared/lib/flicker: a quick stutter,
+    // Dropouts: every 10–36 s (sooner far from the orb) a side or a corner
+    // tick loses the signal. Now and then it cracks (about once a minute
+    // across the page: shared/lib/projection's crack budget): its code spills
+    // out and a pulse rebuilds it (./debris). Otherwise it flickers (shared/lib/flicker: a quick stutter,
     // a waver, or a fade to nothing that flicks back on).
     let anim = 0, flick = 0;
     const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
@@ -100,7 +100,7 @@ export function Projection({ surface = true, dropouts = true, edge = true }: {
       flick = window.setTimeout(() => {
         dropout();
         schedule();
-      }, (5000 + Math.random() * 13000) / farness);
+      }, (10000 + Math.random() * 26000) / farness);
     };
     if (dropouts) schedule();
 

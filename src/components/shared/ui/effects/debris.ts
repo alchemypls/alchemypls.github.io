@@ -1,6 +1,6 @@
 "use client";
 
-import { ECHO_MS, echoPulse, onPulse, pulseDelay } from "@/components/shared/lib/projection";
+import { crackAllowed, ECHO_MS, echoPulse, noteCrack, onPulse, pulseDelay } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
 import { binary, drawGlyph, glyphFont, isBinary, pickGlyph, type Glyph } from "@/components/shared/lib/glyphs";
 
@@ -194,7 +194,7 @@ function pathPoint(path: SVGPathElement, t: number): DOMPoint | null {
 
 // ── Cracking ──────────────────────────────────────────────────────────────
 
-const canCrack = () => !prefersReducedMotion() && cracks.size < MAX_OPEN;
+const canCrack = () => !prefersReducedMotion() && cracks.size < MAX_OPEN && crackAllowed();
 const busy = (el: Element) => [...cracks].some((c) => c.host === el);
 
 function onScreen(r: DOMRect) {
@@ -326,6 +326,7 @@ function add(c: Omit<Crack, "state" | "born" | "timers">) {
   ensureLayer();
   const crack: Crack = { ...c, state: "open", born: performance.now(), timers: [] };
   cracks.add(crack);
+  noteCrack(); // the budget, and the pulse that mends it
   // No pulse within 15 s (a hidden tab, calm switched on): mend anyway
   crack.timers.push(window.setTimeout(() => finish(crack), 15000));
   run();

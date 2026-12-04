@@ -18,10 +18,38 @@ import { prefersReducedMotion } from "./motion";
 
 /** The pulse's speed, px per ms: the ring and the draw-in move together. */
 export const PULSE_SPEED = 1.4;
-/** Seconds between timed pulses. */
-const PULSE_EVERY = 12;
+/** Seconds between timed pulses (owner 2026-12-04: rarer, so a pulse reads as an event). */
+const PULSE_EVERY = 40;
 /** The repair echo: a second ring this long (ms) behind the pulse, sent only when something's cracked. */
 export const ECHO_MS = 400;
+
+// ── Cracks: an easter egg ────────────────────────────────────────────────
+// Owner 2026-12-04: the projection runs clean most of the time; about once a
+// minute something cracks (a UI surface or a mark on the game's avatars),
+// the pulse comes, and it rebuilds. One budget for the UI (debris.ts) and the
+// game canvas (canvasCracks.ts); the rest of the dropouts flicker.
+
+/** Seconds between cracks, anywhere. */
+const CRACK_EVERY: [number, number] = [45, 75];
+/** The first one, this long after load. */
+const FIRST_CRACK: [number, number] = [20, 50];
+/** The pulse that rebuilds it comes this long (ms) after the crack: long enough to see the code spill. */
+const REPAIR_AFTER: [number, number] = [2500, 4500];
+const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
+let nextCrackAt = -1;
+
+/** May something crack now? (The budget: about one a minute.) */
+export function crackAllowed(): boolean {
+  const now = performance.now();
+  if (nextCrackAt < 0) nextCrackAt = now + between(FIRST_CRACK) * 1000;
+  return now >= nextCrackAt;
+}
+
+/** Something cracked: spend the budget, and send the pulse that rebuilds it. */
+export function noteCrack() {
+  nextCrackAt = performance.now() + between(CRACK_EVERY) * 1000;
+  window.setTimeout(pulse, between(REPAIR_AFTER));
+}
 
 let orb = { x: 0, y: 0, r: 0 };
 let pulseAt = -Infinity;
