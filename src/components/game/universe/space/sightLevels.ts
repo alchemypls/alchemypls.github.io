@@ -28,10 +28,3 @@ export function stepSightLevels(target: (id: string) => number, dt: number) {
     u.value += (t - u.value) * (1 - Math.exp(-Math.min(0.1, dt) / tau));
   }
 }
-
-/** A number that changes whenever any sight's brightness does (for SkyCache: bake again). */
-export function sightLevelsKey(): number {
-  let k = 0, i = 1;
-  for (const u of levels.values()) k += Math.round(u.value * 255) * i++;
-  return k;
-}

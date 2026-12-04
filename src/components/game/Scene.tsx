@@ -20,9 +20,6 @@ import { coverOff } from "@/components/home/opening/Opening";
  * sky has loaded and drawn its first frames, so loading never shows (a skip
  * before then turns the site on and leaves the sky covered until it's drawn).
  */
-/** PROTOTYPE: `?aa=0` turns off the sky canvas's multisampling (measuring its cost). */
-const SKY_AA = typeof window === "undefined" || new URLSearchParams(window.location.search).get("aa") !== "0";
-
 export default function Scene({ children }: { children?: React.ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const artRef = useRef<HTMLCanvasElement>(null);
@@ -49,7 +46,11 @@ export default function Scene({ children }: { children?: React.ReactNode }) {
       <Canvas
         camera={{ position: [0, 0, 50], fov: 60 }}
         className="w-full h-full"
-        gl={{ antialias: SKY_AA, alpha: false }}
+        // No multisampling: nothing in the sky has a hard edge to smooth (soft
+        // haze, round stars, lines and text that smooth their own), and 4x MSAA
+        // made every full-screen layer blend four samples a pixel (Intel UHD,
+        // 1080p: ~39 -> ~48 fps on the site, Dec 3)
+        gl={{ antialias: false, alpha: false }}
         dpr={[1, SKY_MAX_DPR]}
       >
         <Suspense fallback={null}>
