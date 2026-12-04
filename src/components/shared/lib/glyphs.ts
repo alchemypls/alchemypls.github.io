@@ -45,26 +45,15 @@ export function glyphFont(px = GLYPH_PX): string {
   return `${px}px ${family || "monospace"}`;
 }
 
-/**
- * One glyph at (x, y), soft. `color` is "r,g,b". Set `ctx.font` to
- * glyphFont() and textAlign/textBaseline to center/middle first.
- */
-export function drawGlyph(
-  g: CanvasRenderingContext2D, glyph: Glyph, x: number, y: number, rot: number, color: string, a: number, scale = 1,
-  /** The glow under it (off where hundreds draw a frame: the moth's trail brings its own). */
-  soft = true,
-) {
-  if (a <= 0.01) return;
-  g.save();
-  g.translate(x, y);
-  if (rot) g.rotate(rot);
-  if (scale !== 1) g.scale(scale, scale);
-  g.globalAlpha = Math.min(1, a);
+/** Sprite pixels per CSS px: sharp up to a 2× canvas with the trail's ~1.4× scale. */
+const SPRITE_RES = 4;
+/** The glow's blur, CSS px (was shadowBlur 3 device px on the game's 1.5× canvas). */
+const SOFT_BLUR = 2;
+const sprites = new Map<string, { c: HTMLCanvasElement; half: number }>();
+
+/** The glyph drawn at the origin at full opacity (the sprite's content). */
+function paintGlyph(g: CanvasRenderingContext2D, glyph: Glyph, color: string) {
   g.fillStyle = g.strokeStyle = `rgb(${color})`;
-  if (soft) {
-    g.shadowColor = `rgba(${color},0.7)`;
-    g.shadowBlur = 3;
-  }
   if ("text" in glyph) g.fillText(glyph.text, 0, 0);
   else {
     const up = glyph.element === "fire" || glyph.element === "air";
@@ -81,7 +70,58 @@ export function drawGlyph(
     }
     g.stroke();
   }
-  g.restore();
+}
+
+/**
+ * A glyph's sprite (drawn once per glyph, colour, glow and font): hundreds a
+ * frame (the moth's trail, the debris) then cost a drawImage each instead of
+ * a fillText with a shadow blur.
+ */
+function glyphSprite(glyph: Glyph, color: string, soft: boolean, font: string) {
+  const key = `${"text" in glyph ? "t" + glyph.text : "e" + glyph.element}|${color}|${soft ? 1 : 0}|${font}`;
+  let sp = sprites.get(key);
+  if (sp) return sp;
+  const px = parseFloat(font) || GLYPH_PX;
+  const half = Math.ceil(px * 0.75 + (soft ? SOFT_BLUR * 2 : 1));
+  const c = document.createElement("canvas");
+  c.width = c.height = half * 2 * SPRITE_RES;
+  const g = c.getContext("2d")!;
+  g.setTransform(SPRITE_RES, 0, 0, SPRITE_RES, half * SPRITE_RES, half * SPRITE_RES);
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  if (soft) {
+    g.shadowColor = `rgba(${color},0.7)`;
+    g.shadowBlur = SOFT_BLUR * SPRITE_RES; // device px: not scaled by the transform
+  }
+  paintGlyph(g, glyph, color);
+  sprites.set(key, (sp = { c, half }));
+  return sp;
+}
+
+/**
+ * One glyph at (x, y), soft. `color` is "r,g,b". Set `ctx.font` to
+ * glyphFont() (it picks the size) and textAlign/textBaseline to
+ * center/middle first.
+ */
+export function drawGlyph(
+  g: CanvasRenderingContext2D, glyph: Glyph, x: number, y: number, rot: number, color: string, a: number, scale = 1,
+  /** The glow under it (off where hundreds draw a frame: the moth's trail brings its own). */
+  soft = true,
+) {
+  if (a <= 0.01) return;
+  const { c, half } = glyphSprite(glyph, color, soft, g.font);
+  const prev = g.globalAlpha;
+  g.globalAlpha = Math.min(1, a);
+  const h = half * scale;
+  if (rot) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.drawImage(c, -h, -h, 2 * h, 2 * h);
+    g.restore();
+  } else g.drawImage(c, x - h, y - h, 2 * h, 2 * h);
+  g.globalAlpha = prev;
 }
 
 /** "#rrggbb" → "r,g,b". */
