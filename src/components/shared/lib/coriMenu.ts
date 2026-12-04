@@ -38,6 +38,12 @@ interface CoriMenuState {
   /** Counts the player's requests for the finale; SkyPlay starts it on each. */
   finaleAsks: number;
   askFinale: () => void;
+  /** The game's first-flight tour is running (game): her menu offers to skip it. Set by Cori's watcher. */
+  touring: boolean;
+  setTouring: (touring: boolean) => void;
+  /** Counts the player's skips of the tour; the watcher ends it on each. */
+  tourSkips: number;
+  skipTour: () => void;
 }
 
 /** How long Nearby's rings stay up (ms). */
@@ -68,6 +74,10 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   setFinaleReady: (finaleReady) => { if (finaleReady !== get().finaleReady) set({ finaleReady }); },
   finaleAsks: 0,
   askFinale: () => set((s) => ({ finaleAsks: s.finaleAsks + 1 })),
+  touring: false,
+  setTouring: (touring) => { if (touring !== get().touring) set({ touring }); },
+  tourSkips: 0,
+  skipTour: () => set((s) => ({ tourSkips: s.tourSkips + 1 })),
 }));
 
 export interface CoriMenuItem {

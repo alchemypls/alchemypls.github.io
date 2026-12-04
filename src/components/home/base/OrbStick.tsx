@@ -99,12 +99,13 @@ export default function OrbStick() {
   const hushed = useCoriMenu((s) => s.hushed);
   const muted = useSound((s) => s.muted);
   const finaleReady = useCoriMenu((s) => s.finaleReady);
+  const touring = useCoriMenu((s) => s.touring);
   const sideRef = useRef<HTMLButtonElement>(null);
   const hold = useRef<{ id: number; timer: number; opened: boolean } | null>(null);
   const keyHeld = useRef(false);
   const [hot, setHot] = useState<number | null>(null);
   const [byKey, setByKey] = useState(false);
-  const items = coriMenuItems(playing, hushed, muted, finaleReady);
+  const items = coriMenuItems(playing, hushed, muted, finaleReady, touring);
   const openMenu = (keyboard: boolean) => {
     setHot(null);
     setByKey(keyboard);

@@ -27,11 +27,13 @@ export interface CoriMemory {
   sights: Record<string, number>;
   /** Game ids of stars inspected, in order. */
   stars: (string | number)[];
+  /** First flight (the opening tour): the step reached; absent = not started, its length = done or skipped. */
+  flight?: number;
 }
 
 export function loadMemory(): CoriMemory {
   const m = (loadJson(MEMORY_KEY) ?? {}) as Partial<CoriMemory>;
-  return { sessions: m.sessions ?? 0, once: m.once ?? [], sights: m.sights ?? {}, stars: m.stars ?? [] };
+  return { sessions: m.sessions ?? 0, once: m.once ?? [], sights: m.sights ?? {}, stars: m.stars ?? [], flight: m.flight };
 }
 
 export function saveMemory(m: CoriMemory) {

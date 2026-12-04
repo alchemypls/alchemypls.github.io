@@ -92,6 +92,11 @@ export function tell(d: Director, provider: CoriProvider, event: CoriEvent, ctx:
   enqueueAll(d, answer as CoriAnswer, now, floor);
 }
 
+/** Say these lines (a scripted sequence that doesn't come from an event: the first-flight tour). */
+export function say(d: Director, lines: CoriLine[], now: number) {
+  enqueueAll(d, lines, now, 0);
+}
+
 /** Advance: end the current line when it's done, start the next after a breath. */
 export function stepDirector(d: Director, now: number) {
   if (d.current && now >= d.current.end) {

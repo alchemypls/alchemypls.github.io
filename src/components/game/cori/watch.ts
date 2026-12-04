@@ -14,7 +14,8 @@ import { finishedStars, revealTime } from "../sim/run";
 import { nearestStar } from "../silk/silkRope";
 import { View } from "../render/skyRender";
 import { HUSHED_FLOOR, useCoriMenu } from "@/components/shared/lib/coriMenu";
-import { Director, createDirector, hush, quietFor, stepDirector, tell } from "./director";
+import { Director, createDirector, hush, quietFor, say, stepDirector, tell } from "./director";
+import { FIRST_FLIGHT, Flight, TOUR_REPLACES, createFlight, flightBefore, flightSaw, stepFlight } from "./firstFlight";
 import { CoriMemory, createScriptedCori, loadMemory, saveMemory } from "./scripted";
 import { coriAnchor, useCoriStore } from "./store";
 import { StarInfoTable, loadStarInfo } from "./starInfo";
@@ -108,6 +109,10 @@ export interface CoriWatch {
   /** Stars inspected this session. */
   inspected: Set<string>;
   scan: ScanState;
+  /** The first-flight tour, while it runs (null when done, skipped, or had before). */
+  flight: Flight | null;
+  /** The menu's skip count already handled. */
+  tourSkips: number;
 }
 
 export function createCoriWatch(provider?: CoriProvider): CoriWatch {
@@ -130,6 +135,8 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
     info: null,
     inspected: new Set(),
     scan: { target: null, near: 0, progress: 0, logged: null, stamps: [] },
+    flight: null,
+    tourSkips: useCoriMenu.getState().tourSkips,
   };
   loadStarInfo().then((t) => { c.info = t; }).catch((err) => console.warn("C.O-R.I: no star info", err));
   // The star log carries over from earlier visits
@@ -137,6 +144,13 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
   // …and into the Index's log (undated: Cori kept what, not when)
   useSurveyLog.getState().seed(memory.stars, memory.sights);
   return c;
+}
+
+/** The tour's over (finished or skipped): remembered, and her usual voice comes back. */
+function endFlight(c: CoriWatch) {
+  c.flight = null;
+  c.memory.flight = FIRST_FLIGHT.length;
+  saveMemory(c.memory);
 }
 
 /** The player asked C.O-R.I for directions. */
@@ -343,7 +357,16 @@ export function stepCori(
     // Constellations already finished in earlier visits
     const fin = new Set(finishedStars(w.run, w.stars));
     for (const [group, idx] of sky.groups) if (idx.every((i) => fin.has(i))) c.done.add(group);
-    events.push({ type: "session_start", returning: c.memory.sessions > 0 });
+    // First flight: not had yet, or left halfway
+    const at = c.memory.flight ?? 0;
+    if (at < FIRST_FLIGHT.length) {
+      c.flight = createFlight(at);
+      flightBefore(c.flight, c.done.size);
+      for (const k of TOUR_REPLACES) if (!c.memory.once.includes(k)) c.memory.once.push(k);
+      c.memory.flight = at;
+    }
+    // A new tour's first step says hello instead
+    if (!(c.flight && at === 0)) events.push({ type: "session_start", returning: c.memory.sessions > 0 });
     c.memory.sessions++;
     saveMemory(c.memory);
   }
@@ -462,7 +485,33 @@ export function stepCori(
 
   const clock = () => c.time;
   const floor = useCoriMenu.getState().hushed ? HUSHED_FLOOR : 0;
-  for (const e of events) tell(c.director, c.provider, e, ctxNow(), c.time, clock, floor);
+  const menu = useCoriMenu.getState();
+  if (c.flight && menu.tourSkips !== c.tourSkips) endFlight(c);
+  c.tourSkips = menu.tourSkips;
+  const touring = c.flight;
+  if (touring) {
+    flightSaw(touring, events);
+    // On the tour she waits quietly: no small talk or nudges, only what matters
+    // (milestones, answers when asked, and a scanned sight's fact: the scan step's reward)
+    for (const e of events) {
+      if (e.type === "chatter" || e.type === "idle") continue;
+      tell(c.director, c.provider, e, ctxNow(), c.time, clock, e.type === "sight" ? floor : Math.max(floor, HUSHED_FLOOR));
+    }
+    const x = ctxNow();
+    const inReach = scannable && !c.done.has(sky.stars[near!.star]?.group ?? "");
+    const { lines, finished } = stepFlight(touring, c.time, w, sky, {
+      sights: opts.sights, inReach,
+      next: x.tying?.next?.at ?? x.next?.at,
+      quiet: !c.director.current && !c.director.queue.length,
+      fill: (t) => t.replace(/\{const\}/g, x.tying?.name ?? x.next?.name ?? ""),
+    });
+    say(c.director, lines, c.time);
+    if (finished) endFlight(c);
+    else if (touring.step !== c.memory.flight) { c.memory.flight = touring.step; saveMemory(c.memory); }
+  } else {
+    for (const e of events) tell(c.director, c.provider, e, ctxNow(), c.time, clock, floor);
+  }
+  menu.setTouring(!!c.flight);
   // A line that got no answer still shouldn't trigger chatter straight away
   if (events.some((e) => e.type === "chatter")) c.director.quietSince = c.time;
 
