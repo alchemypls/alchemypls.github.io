@@ -6,13 +6,18 @@ import { CUES, type CueId, type Tone } from "./cues";
 
 /**
  * The sound system (todo 6). Everything that makes a sound calls
- * `playCue(id)`; what each cue sounds like lives in `cues.ts`, the one file
- * to change when the real sounds come. For now three temporary voices
- * stand in for all of them, synthesized here with Web Audio:
- * - blip: a short sine (UI, Cori, pings, plucks), with an optional glide;
- * - chime: a bell-ish triangle + its octave (logged, menus);
- * - (no whoosh: there's no air in space; the only sounds are the game's
- *   indicators and the song).
+ * `playCue(id)`; what each cue sounds like lives in `cues.ts`. One
+ * instrument (owner, 2026-12-04): a soft piano, so the game's indicators and
+ * the song's unlocks sound like the étude, and the full sound (Neeman's
+ * recording) is saved for the finale.
+ * - piano: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0: credit
+ *   required), a note every minor third from MIDI 39 to 99, trimmed to 2.4 s
+ *   mono (public/audio/piano, ~340 KB, fetched when the audio wakes). Each
+ *   note is the nearest sample re-pitched, through a gentle low-pass (soft).
+ * - blip / chime: the synth stand-ins, kept as the fallback while the
+ *   samples load (or if they can't).
+ * (No whoosh: there's no air in space; the only sounds are the game's
+ * indicators and the song.)
  *
  * The song (game/song) plays its notes through `playNote` on its own bus,
  * so the finale can be cut off when you leave.
@@ -30,6 +35,15 @@ const MASTER = 0.5;
 const BASE_HZ = 523.25;
 /** At most this many tones sounding at once (a big chain stays a tune, not a wall). */
 const MAX_VOICES = 24;
+
+/** The piano's samples: MIDI notes, one every minor third. */
+const PIANO_NOTES = Array.from({ length: 21 }, (_, i) => 39 + 3 * i);
+/** The samples peak near −14 dB: lift them to sit at the gains the cues were tuned at. */
+const PIANO_LIFT = 2.5;
+/** Soft: a low-pass over every piano note, so the game stays under the finale's recording. */
+const PIANO_TONE_HZ = 2800;
+/** The damper: a held note fades with this time constant (s) once let go. */
+const DAMP = 0.08;
 
 interface SoundState {
   muted: boolean;
@@ -51,6 +65,21 @@ let master: GainNode | null = null;
 let songBus: GainNode | null = null;
 let voices = 0;
 const lastPlayed = new Map<CueId, number>();
+const piano = new Map<number, AudioBuffer>();
+let pianoLoading = false;
+
+/** Fetch the piano's samples (once; a note that fails stays missing and falls back to the synth). */
+function loadPiano(c: AudioContext) {
+  if (pianoLoading) return;
+  pianoLoading = true;
+  for (const m of PIANO_NOTES) {
+    fetch(`/audio/piano/${m}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => c.decodeAudioData(b))
+      .then((buf) => { piano.set(m, buf); })
+      .catch(() => {});
+  }
+}
 
 function wake() {
   // Only inside a real user gesture: a browser shortcut's keydown (F5, the
@@ -67,6 +96,7 @@ function wake() {
     songBus = ctx.createGain();
     songBus.connect(master);
     listen(songBus);
+    loadPiano(ctx);
   }
   if (ctx.state === "suspended") void ctx.resume();
 }
@@ -92,13 +122,42 @@ function envelope(c: AudioContext, at: number, peak: number, attack: number, dur
   return g;
 }
 
+/**
+ * A piano note: `midi` held from `at` for `dur` s, then damped. False when
+ * no sample is near enough yet (still loading), so the caller can fall back.
+ */
+function pianoVoice(c: AudioContext, out: AudioNode, midi: number, at: number, dur: number, peak: number): boolean {
+  let best = -1;
+  for (const m of piano.keys()) if (best < 0 || Math.abs(m - midi) < Math.abs(best - midi)) best = m;
+  if (best < 0 || Math.abs(best - midi) > 2) return false;
+  const buf = piano.get(best)!;
+  const rate = Math.pow(2, (midi - best) / 12);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = PIANO_TONE_HZ;
+  lp.Q.value = 0.5;
+  const g = c.createGain();
+  g.gain.setValueAtTime(peak * PIANO_LIFT, at);
+  g.gain.setTargetAtTime(0, at + dur, DAMP);
+  src.connect(lp).connect(g).connect(out);
+  voices++;
+  src.onended = () => { voices--; };
+  src.start(at);
+  src.stop(Math.min(at + dur + DAMP * 6, at + buf.duration / rate));
+  return true;
+}
+
 function voice(c: AudioContext, out: AudioNode, t: Tone, at: number, semi: number, gain: number) {
   const f = hz(semi + (t.semi ?? 0));
   const peak = (t.gain ?? 0.3) * gain;
+  if (t.voice === "piano" && pianoVoice(c, out, 72 + semi + (t.semi ?? 0), at, t.dur ?? 0.6, peak)) return;
   voices++;
   const done = () => { voices--; };
-  if (t.voice === "blip") {
-    const dur = t.dur ?? 0.12;
+  if (t.voice === "blip" || t.voice === "piano") {
+    const dur = t.voice === "piano" ? 0.15 : t.dur ?? 0.12;
     const o = c.createOscillator();
     o.type = "sine";
     o.frequency.setValueAtTime(f, at);
@@ -128,13 +187,15 @@ export function audioNow(): number | null {
 
 /**
  * One note of the song at audio time `at` (see audioNow), `dur` seconds
- * long. TEMPORARY voice, a soft music box (a triangle, its octave, a quick
- * fade), until the owner picks the real one. Does nothing when muted.
+ * long, on the soft piano (a music-box synth until its samples load). Does
+ * nothing when muted.
  */
 export function playNote(midi: number, at: number, dur: number, gain = 0.22) {
   if (!ctx || !songBus || ctx.state !== "running" || useSound.getState().muted) return;
   if (voices >= MAX_VOICES) return;
   if (process.env.NODE_ENV !== "production") { const w = window as unknown as { __notes?: number }; w.__notes = (w.__notes ?? 0) + 1; }
+  // Held a little past its length, like a light pedal
+  if (pianoVoice(ctx, songBus, midi, at, Math.max(0.25, dur) + 0.15, gain)) return;
   const f = 440 * Math.pow(2, (midi - 69) / 12);
   const len = Math.max(0.25, dur) + 0.5;
   const g = envelope(ctx, at, gain, 0.006, len);

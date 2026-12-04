@@ -85,6 +85,8 @@ const MAX_SUBSTEPS = 10;
 const PLAY_PX_PER_UNIT = 24;
 /** Homepage camera height (scene units), over the start constellation. */
 const HOME_Z = 15;
+/** The scanner's ping, stepped up E minor from B5 as you close in (B, C, D, E, F♯, G). */
+const PING_STEPS = [0, 1, 3, 5, 7, 8];
 /** The constellation the moth starts at. */
 const START_GROUP = "Tri"; // smallest constellation (3 stars) — an easy first tie
 
@@ -624,7 +626,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const sc = g.cori.scan;
       if (sc.target && sc.progress <= 0) {
         const ph = (g.cori.time / (2.4 - 1.6 * sc.near)) % 1;
-        if (ph < g.pingPh) playCue("scan.ping", { semi: Math.round(sc.near * 5), gain: 0.5 + sc.near });
+        if (ph < g.pingPh) playCue("scan.ping", { semi: PING_STEPS[Math.round(sc.near * 5)], gain: 0.5 + sc.near });
         g.pingPh = ph;
       }
       const scanning = sc.progress > 0;

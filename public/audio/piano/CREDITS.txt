@@ -1,0 +1,6 @@
+Piano samples: Salamander Grand Piano V3 by Alexander Holm,
+licensed CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+Source: the per-note MP3s Tone.js hosts at https://tonejs.github.io/audio/salamander/
+Changed: one note every minor third, MIDI 39-99 (file name = MIDI note),
+trimmed to 2.4 s with a 1 s fade, mono, 48 kbps:
+  ffmpeg -i <note>.mp3 -t 2.4 -af "afade=t=out:st=1.4:d=1.0" -ac 1 -ar 44100 -b:a 48k <midi>.mp3
