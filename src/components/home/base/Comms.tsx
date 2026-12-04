@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/shared/ui/Button";
 import { Frame, Plate } from "@/components/shared/ui/containers/Frame";
 import { DUR, EASE } from "@/components/shared/lib/motion";
-import { CONTACT_EMAIL, SITE_LINKS } from "@/components/home/sections";
+import { SITE_LINKS } from "@/components/home/sections";
 
 function Links() {
   return (
@@ -24,53 +24,14 @@ function Links() {
           </Button>
         ),
       )}
-      <Contact />
     </>
   );
 }
 
 /**
- * Contact: assembles the address on click and copies it (a light guard against
- * scrapers that read the page's links). If the clipboard is blocked, it opens
- * the mail app instead. Disabled until the owner sets CONTACT_EMAIL.
- */
-function Contact() {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const { user, domain } = CONTACT_EMAIL;
-  if (!user || !domain) {
-    return (
-      <Button data-cori-spot="contact" size="sm" disabled title="Link coming soon">
-        Contact
-      </Button>
-    );
-  }
-
-  const onClick = async () => {
-    const address = [user, domain].join("@");
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.location.href = `mailto:${address}`;
-    }
-  };
-
-  return (
-    <Button data-cori-spot="contact" size="sm" onClick={onClick} aria-label="Contact: copy my email address">
-      {copied ? "Copied ✓" : "Contact"}
-      <span className="sr-only" aria-live="polite">{copied ? "Email address copied" : ""}</span>
-    </Button>
-  );
-}
-
-/**
- * The comms plate (Shell): GitHub ↗ · Résumé ↗ · Contact, top-right, one move
- * from anywhere. Below 1100 wide (phones in the design; the plate and the
+ * The comms plate (Shell): GitHub ↗ · Résumé ↗, top-right, one move
+ * from anywhere. (No Contact: the email is on the résumé and GitHub, owner
+ * 2026-12-04.) Below 1100 wide (phones in the design; the plate and the
  * 420px rail don't fit side by side until ~1100) it's one LINKS button opening
  * a small Frame (Esc or a tap outside closes it).
  */

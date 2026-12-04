@@ -33,9 +33,3 @@ export const SITE_LINKS: { label: string; href: string; external: boolean }[] = 
   { label: "Résumé", href: "https://docs.google.com/document/d/1w44cD122zzkPox6lM3REjoSlCgtTecn6/edit", external: true },
 ];
 
-/**
- * Contact: a site-only address (the owner's choice, 2026-11-25), kept in parts
- * so the page never holds it whole; the Contact button assembles it on click
- * and copies it. Both parts empty = Contact shows disabled.
- */
-export const CONTACT_EMAIL = { user: "", domain: "" };
