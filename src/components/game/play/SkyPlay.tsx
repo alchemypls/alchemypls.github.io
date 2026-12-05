@@ -434,7 +434,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
 
     // ── The orb stick: its presses (button 1 ties the silk, again lets go;
-    // button 2 recalls; the side asks C.O-R.I) ───────────────────────────
+    // button 2, from her menu now, recalls; the side asks C.O-R.I) ────────
     const presses = orbInput.presses.splice(0);
     if (!playing || g.show) g.stickHold = false; // the show flies itself: presses do nothing
     else for (const p of presses) {

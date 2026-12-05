@@ -24,21 +24,22 @@ import CoriMenu, { coriMenuItems, itemAt } from "./CoriMenu";
  *
  * Where a pointer goes down picks the zone: inside 70% of the radius is the
  * stick (a tap = button 1: up within 350 ms and under 6 px; anything else
- * steers); the ring within ±50° of 12 o'clock is button 2; the rest of the
- * ring does nothing. The side button (?) left of the ring is Cori: a tap
- * is her action for where you are, holding it (past TAP_MS) opens her menu
- * (CoriMenu; slide toward an item and let go to pick it).
+ * steers); the ring does nothing. The side button (?) left of the ring is
+ * Cori: a tap is her action for where you are, holding it (past TAP_MS)
+ * opens her menu (CoriMenu; slide toward an item and let go to pick it).
+ * (The ring's top button 2 is gone, owner 2026-12-04: hard to use; the game's
+ * recall moved into her menu.)
  *
- * Site: the stick points at a section notch, release goes there · button 1 =
- * next entry (a Readout scrolls down a step; on Play, LAUNCH) · button 2 =
- * previous entry (up) · ? = Cori flies to what matters here (on the tour:
- * NEXT). Game: the stick steers (past 85% = thruster) · button 1
- * ties the silk, again lets go · button 2 recalls · ? asks C.O-R.I.
+ * Site: the stick points at a section notch, release goes there (across) ·
+ * button 1 = next entry (a Readout scrolls down a step; on Play, LAUNCH) ·
+ * ? = down the section: she opens its next entry (round to the first after
+ * the last; a Readout scrolls a step) and flies to it; on Play she flies to
+ * LAUNCH; on the tour, NEXT. Game: the stick steers (past 85% = thruster) ·
+ * button 1 ties the silk, again lets go · ? asks C.O-R.I.
  */
 
 const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 350, TAP_PX = 6;
-type Zone = "stick" | "b2";
-type Lit = "b1" | "b2" | "side" | null;
+type Lit = "b1" | "side" | null;
 
 // Section i sits at i/6 of a turn clockwise from 12 o'clock
 const notchAt = (i: number) => {
@@ -46,26 +47,22 @@ const notchAt = (i: number) => {
   return { left: `${50 + 46 * Math.sin(a)}%`, top: `${50 - 46 * Math.cos(a)}%` };
 };
 
-/** Site actions for button 1 (+1) and button 2 (−1). */
-function stepSite(d: 1 | -1) {
+/** Down the section a step: the next entry (a Readout scrolls). `wrap`: after the last, the first again. */
+function stepSite(wrap = false) {
   const st = useSectionStore.getState();
   const layout = sectionById(st.section)?.layout;
-  if (layout === "launch") {
-    if (d > 0) useSurveyStore.getState().setGameActive(true);
-    return;
-  }
   if (layout === "menu-detail") {
     const n = getSectionContent(st.section).entries?.length ?? 0;
-    const to = Math.max(0, Math.min(n - 1, entryIndex(st) + d));
-    st.selectEntry(to);
+    const at = entryIndex(st);
+    st.selectEntry(at + 1 < n ? at + 1 : wrap ? 0 : at);
     return;
   }
-  // Readout: scroll its Frame a step
+  // Readout: scroll its Frame a step (back to the top from the bottom, wrapping)
   const box = document.querySelector<HTMLElement>("#content [data-scroll]");
-  box?.scrollBy({
-    top: d * box.clientHeight * 0.8,
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-  });
+  if (!box) return;
+  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (wrap && box.scrollTop + box.clientHeight >= box.scrollHeight - 1) box.scrollTo({ top: 0, behavior });
+  else box.scrollBy({ top: box.clientHeight * 0.8, behavior });
 }
 
 /** A part of the transmitter turning about its centre at its own speed (SMIL: rotates about 0,0). */
@@ -88,7 +85,7 @@ export default function OrbStick() {
 
   const orbRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLButtonElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number; t: number; moved: boolean; zone: Zone } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; t: number; moved: boolean } | null>(null);
   const aimedRef = useRef<SectionId | null>(null);
   const [aimed, setAimed] = useState<SectionId | null>(null);
   const [lit, setLit] = useState<Lit>(null);
@@ -167,7 +164,7 @@ export default function OrbStick() {
   };
 
   const press = (p: OrbPress) => {
-    flash(p === "button1" ? "b1" : p === "button2" ? "b2" : "side");
+    flash(p === "button1" ? "b1" : "side");
     playCue("ui.press");
     const tour = useCoriSite.getState();
     const menu = useCoriMenu.getState();
@@ -175,10 +172,14 @@ export default function OrbStick() {
     if (p === "side" && menu.indexOpen) menu.setIndexOpen(false);
     else if (useSurveyStore.getState().isGameActive) pressOrb(p);
     else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
-    else if (p === "side") useCoriMenu.getState().summon(); // Cori to what matters here
+    else if (p === "side") {
+      // Down the section: she opens the next entry and flies to it (on Play: to LAUNCH)
+      if (sectionById(useSectionStore.getState().section)?.layout !== "launch") stepSite(true);
+      menu.summon();
+    }
     else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
-    else if (p === "button1") stepSite(1);
-    else if (p === "button2") stepSite(-1);
+    else if (p === "button1" && sectionById(useSectionStore.getState().section)?.layout === "launch") useSurveyStore.getState().setGameActive(true);
+    else if (p === "button1") stepSite();
   };
 
   const aim = (id: SectionId | null) => {
@@ -201,20 +202,18 @@ export default function OrbStick() {
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current || e.button > 0) return;
-    // b2 and the side are real buttons: their own click
+    // The side is a real button: its own click
     if ((e.target as Element).closest("[data-orb-button]")) return;
-    const g = geom(), dx = e.clientX - g.cx, dy = e.clientY - g.cy, dist = Math.hypot(dx, dy) / g.R;
-    if (dist > 1) return;
-    const zone: Zone | null = dist <= 0.7 ? "stick" : Math.abs(Math.atan2(dx, -dy)) <= (50 * Math.PI) / 180 ? "b2" : null;
-    if (!zone) return;
+    const g = geom(), dist = Math.hypot(e.clientX - g.cx, e.clientY - g.cy) / g.R;
+    if (dist > 0.7) return; // the ring: nothing
     e.preventDefault();
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false, zone };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false };
     try {
       orbRef.current?.setPointerCapture(e.pointerId);
     } catch {
       /* not capturable */
     }
-    if (zone === "stick") setSteering(true);
+    setSteering(true);
   };
 
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -222,7 +221,6 @@ export default function OrbStick() {
     if (!d || e.pointerId !== d.id) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_PX) return;
     d.moved = true;
-    if (d.zone !== "stick") return;
     const g = geom(), inner = g.R * 0.7;
     let vx = (e.clientX - g.cx) / inner, vy = (e.clientY - g.cy) / inner;
     const m = Math.hypot(vx, vy);
@@ -254,10 +252,6 @@ export default function OrbStick() {
       /* already released */
     }
     const up = e.type === "pointerup";
-    if (d.zone === "b2") {
-      if (!d.moved && up) press("button2");
-      return;
-    }
     moveStick(0, 0, true);
     orbInput.x = orbInput.y = 0;
     orbInput.boost = false;
@@ -463,23 +457,6 @@ export default function OrbStick() {
       >
         {aimedRail}
       </span>
-
-      {/* Button 2: the ring's top */}
-      <button
-        type="button"
-        data-orb-button=""
-        aria-label="Recall / previous"
-        onClick={() => press("button2")}
-        className={cn(
-          "absolute top-[2%] left-[30%] h-[24%] w-[40%] rounded-t-full rounded-b-xl font-mono text-small text-signal hover:text-text [--glow-color:var(--color-signal)]",
-          ring,
-          focus,
-          lit === "b2" && "shadow-glow-active text-text",
-          transmitting && "opacity-0",
-        )}
-      >
-        <span aria-hidden="true">▴</span>
-      </button>
 
       {/* Button 1: the stick (a tap); Enter / Space on it from the keyboard */}
       <button
