@@ -56,9 +56,11 @@ function phasePath(k: number, r = PIP_R): string | null {
  * One pip on the rail: a moon in the phase for its distance from the current
  * section, no outline (its dark side a faint disc, so a new moon still shows).
  * A projected surface (rings, shimmer, the pulse; the moon itself flickers in
- * a dropout); its phase changes when the pulse reaches it.
+ * a dropout); its phase changes when the pulse reaches it. Clicking it goes
+ * to its section, like its label (a pointer shortcut: the labels are the
+ * tabs keyboards and screen readers use).
  */
-function MoonPip({ index, active }: { index: number; active: number }) {
+function MoonPip({ index, active, onSelect }: { index: number; active: number; onSelect: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const shown = useRewrite(active, ref);
   const d = Math.abs(index - shown);
@@ -69,9 +71,13 @@ function MoonPip({ index, active }: { index: number; active: number }) {
       ref={ref}
       aria-hidden="true"
       data-cori-spot={index === active ? "rail" : undefined}
+      onClick={onSelect}
       className={cn(
         "relative isolate mx-[3px] size-3 shrink-0 rounded-full transition-colors duration-(--duration-base)",
-        isActive ? "text-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "text-text/50",
+        "pointer-events-auto cursor-pointer",
+        // A bigger hit area than the 12px moon (44px tall on touch)
+        "before:absolute before:-inset-2 before:content-[''] pointer-coarse:before:-inset-y-4",
+        isActive ? "text-gold shadow-glow-dot [--glow-color:var(--color-gold)]" : "text-text/50 hover:text-text/80",
       )}
     >
       <Projection edge={false} />
@@ -159,7 +165,7 @@ export default function StarRail({ activeSection }: StarRailProps) {
                 {/* The line, broken round this section's pip */}
                 <div aria-hidden="true" className="my-1 flex w-full items-center">
                   <ProjLine className="h-px flex-1 bg-line" />
-                  <MoonPip index={i} active={activeIndex} />
+                  <MoonPip index={i} active={activeIndex} onSelect={() => goToSection(section.id)} />
                   <ProjLine className="h-px flex-1 bg-line" />
                 </div>
 
