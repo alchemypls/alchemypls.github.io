@@ -95,6 +95,11 @@ function placePlate(at: Pt, pw: number, ph: number, W: number, H: number, plate:
   return best;
 }
 
+/** Shortest flight (ms). */
+const FLIGHT_MIN = 850;
+/** Perched: what she sits on moving less than this a frame she rides with (a scroll), more than PERCH_HOP she hops after (px). */
+const PERCH_RIDE = 40, PERCH_HOP = 90;
+
 // A cubic bezier
 const bez = (a: number, b: number, c: number, d: number, t: number) => {
   const u = 1 - t;
@@ -122,7 +127,13 @@ export default function SiteCori() {
     pos: { x: -999, y: -999 } as Pt,
     vel: { x: 0, y: 0 } as Pt,
     anim: createMothAnimator(Math.PI / 2),
-    flight: null as null | { p: [Pt, Pt, Pt, Pt]; t0: number; dur: number; then: () => void },
+    /**
+     * A flight: from `a` to `to` along a cubic whose handles sit at fixed
+     * offsets from its ends (o1 off the start, o2 off the end), so when
+     * she's flying to a perch (`track`) the end can follow it as the page
+     * moves (a list opening or closing) and the curve keeps its shape.
+     */
+    flight: null as null | { a: Pt; to: Pt; o1: Pt; o2: Pt; track?: Perch; t0: number; dur: number; then: () => void },
     perch: null as Perch | null,
     loop: null as null | { c: Pt; t0: number; r: number; then: () => void },
     idleAt: 0,
@@ -135,7 +146,14 @@ export default function SiteCori() {
   });
 
   // ── Moves ──────────────────────────────────────────────────────────────
-  const flyTo = (to: Pt, then: () => void) => {
+  /**
+   * Fly to `to` (following `track` if given). The path: up off where she is,
+   * over, and down onto it, like a butterfly hopping between flowers; the
+   * lift grows with the distance (a short hop still clears the row she's
+   * on), long flights bend to one side. Never under FLIGHT_MIN, so even a
+   * hop to the next row reads as flying.
+   */
+  const flyTo = (to: Pt, then: () => void, track?: Perch) => {
     const m = me.current;
     m.perch = null;
     m.loop = null;
@@ -145,12 +163,13 @@ export default function SiteCori() {
       then();
       return;
     }
-    const a = m.pos, d = Math.hypot(to.x - a.x, to.y - a.y);
-    const nx = -(to.y - a.y) / (d || 1), ny = (to.x - a.x) / (d || 1);
-    const bend = rand(-0.35, 0.35) * d; // the flight varies
-    const c1 = { x: a.x + (to.x - a.x) * 0.3 + nx * bend, y: a.y + (to.y - a.y) * 0.3 + ny * bend - 30 };
-    const c2 = { x: a.x + (to.x - a.x) * 0.7 + nx * bend * 0.6, y: a.y + (to.y - a.y) * 0.7 + ny * bend * 0.6 - 30 };
-    m.flight = { p: [a, c1, c2, to], t0: performance.now(), dur: Math.min(2400, Math.max(600, d / 0.45)), then };
+    const a = { ...m.pos }, dx = to.x - a.x, dy = to.y - a.y, d = Math.hypot(dx, dy);
+    const lift = Math.max(48, Math.min(170, d * 0.4));
+    const side = d > 200 ? rand(-0.25, 0.25) * d : rand(-0.15, 0.15) * d; // the flight varies
+    const nx = -dy / (d || 1), ny = dx / (d || 1);
+    const o1 = { x: dx * 0.15 + nx * side, y: dy * 0.15 + ny * side - lift };
+    const o2 = { x: -dx * 0.15 + nx * side * 0.5, y: -dy * 0.15 + ny * side * 0.5 - lift * 0.9 };
+    m.flight = { a, to: { ...to }, o1, o2, track, t0: performance.now(), dur: Math.min(2400, Math.max(FLIGHT_MIN, d / 0.42 + 300)), then };
   };
 
   const landOn = (el: Element, then?: () => void, corner?: "left" | "right") => {
@@ -160,7 +179,7 @@ export default function SiteCori() {
     flyTo(at, () => {
       me.current.perch = p;
       then?.();
-    });
+    }, p);
     return true;
   };
 
@@ -321,8 +340,14 @@ export default function SiteCori() {
 
       if (m.flight) {
         const f = m.flight, t = Math.min(1, (now - f.t0) / f.dur);
+        // Flying to a perch: aim where it is now (the page may be moving under her)
+        if (f.track) {
+          const at = perchPoint(f.track, m.span, false);
+          if (at) f.to = at;
+        }
         const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease in-out
-        const [a, b, c, d] = f.p;
+        const a = f.a, d = f.to;
+        const b = { x: a.x + f.o1.x, y: a.y + f.o1.y }, c = { x: d.x + f.o2.x, y: d.y + f.o2.y };
         m.pos = { x: bez(a.x, b.x, c.x, d.x, e), y: bez(a.y, b.y, c.y, d.y, e) };
         if (t >= 1) {
           m.flight = null;
@@ -340,8 +365,18 @@ export default function SiteCori() {
       } else if (m.perch) {
         // Followed every frame (it scrolls); its visibility style checked with the plate's, twice a second
         const at = perchPoint(m.perch, m.span, now - m.plateCheck > 500);
-        if (at) m.pos = at;
-        else {
+        if (at) {
+          // What she sits on moved: a scroll she rides; a jump (a list opening
+          // or closing under her) she hops after; in between she glides there
+          const gap = Math.hypot(at.x - m.pos.x, at.y - m.pos.y);
+          if (gap > PERCH_HOP && !prefersReducedMotion()) {
+            const p = m.perch;
+            flyTo(at, () => { me.current.perch = p; }, p);
+          } else if (gap > PERCH_RIDE && !prefersReducedMotion()) {
+            const k = 1 - Math.exp(-dt * 14);
+            m.pos = { x: m.pos.x + (at.x - m.pos.x) * k, y: m.pos.y + (at.y - m.pos.y) * k };
+          } else m.pos = at;
+        } else {
           m.perch = null; // what she sat on is gone: somewhere else
           if (!goSpot()) { const o = orbCenter(); flyTo({ x: o.x, y: o.y - o.r }, () => {}); }
         }
