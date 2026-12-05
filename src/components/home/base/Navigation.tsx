@@ -29,6 +29,20 @@ function canScroll(el: EventTarget | null, dy: number): boolean {
  * arrows in the rail and the lists; a focused panel that can still scroll
  * that way (like the wheel).
  */
+/**
+ * Inside something that scrolls (it overflows): the wheel and swipes belong to
+ * it, even at its top or bottom, so scrolling a list to its end never carries
+ * on into the next section.
+ */
+function inScroller(el: EventTarget | null): boolean {
+  if (!(el instanceof Element)) return false;
+  for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return true;
+  }
+  return false;
+}
+
 function ownsKeys(t: EventTarget | null, key: string, dy: number): boolean {
   const el = t instanceof HTMLElement ? t : null;
   if (!el) return false;
@@ -79,7 +93,7 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
       const now = performance.now();
       const sameFlick = now - lastWheel.current < 150; // trackpad inertia keeps firing
       lastWheel.current = now;
-      if (Math.abs(e.deltaY) < 4 || canScroll(e.target, e.deltaY)) return;
+      if (Math.abs(e.deltaY) < 4 || inScroller(e.target)) return;
       // A flick that's still going after its step stays quiet, however long it lasts
       if (sameFlick && quietUntil.current > 0 && now < quietUntil.current + 150) {
         quietUntil.current = Math.max(quietUntil.current, now);
@@ -96,7 +110,7 @@ export default function OrreryNavigation({ hidden = false }: { hidden?: boolean 
       const dy = touch.y - e.changedTouches[0].clientY; // swipe up = next
       const from = touch.t;
       touch = null;
-      if (Math.abs(dy) < 50 || canScroll(from, dy)) return;
+      if (Math.abs(dy) < 50 || inScroller(from)) return;
       step(dy > 0 ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
