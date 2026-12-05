@@ -353,7 +353,8 @@ export default function OrbStick() {
       className={cn(
         // z 30 on the site (Shape's ladder); over the game canvas (40) in play
         "projected pointer-events-auto fixed touch-none select-none",
-        playing ? "z-50" : "z-30",
+        // …and over the content while Cori's menu is open, so it's never under a panel
+        playing || menuOpen ? "z-50" : "z-30",
         // Page edge + size per tier, as vars so the transmitter can centre from them
         "[--edge:12px] [--size:136px] tablet:[--edge:24px] tablet:[--size:168px] desktop:[--edge:48px] desktop:[--size:200px]",
         "right-[calc(var(--edge)+env(safe-area-inset-right))] bottom-[calc(var(--edge)+env(safe-area-inset-bottom))] size-(--size)",
