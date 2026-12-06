@@ -571,3 +571,12 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - **Milky Way haze**: already baked to a texture; measured ~0 ms (results-site-remains). Nothing left to do there.
 - **Firework sprites at 1×**: tried and reverted. In a four-run A/B of the show (1.5× / 1× alternating, prod build, Intel UHD) 1× was no faster (the show's fps varies far more by moment than by sprite size), so the sharper 1.5× stays.
 - **Cori**: on a selected entry she sits beside its left edge, level with its first line (`"side"` perch), instead of on its top edge, where she looked to be on the entry above. The site landing lines marked Done in the sheet (Work, Skills, Projects, Open Source, Play) are in; each section's line is said the first time she lands there in a visit, since a tap of ? now calls her on every entry.
+
+## Cori's arc (2026-12-06, bd6e3db)
+
+Owner's mock-up: the orb's ? grows into a band up the ring's upper left (9 o'clock to about 11, 30 px out, 24 px wide), a button and a slider in one. Button 2 stays gone.
+- Click: site = she comes over (tour: NEXT); game = disengage, except while her finale offer is up (then it takes it). Owner dropped double-click for hints: the slider does that job.
+- Slide: a step per 12° round the orb, the grip turns up to 16° and springs back. Site: up/down the section's entries (wrapping), she follows on release. Game: Nearby, stepping through unlogged things in reach, nearest first; the picked one gets corner brackets (off screen: a bigger edge arrow).
+- Hold (350 ms, still): her menu, rising from the press point. Keys on the ?: Enter/Space click, ↑/↓ slide, hold Enter/Space or the menu key opens the menu.
+- Asking her moved to Hint in her menu (OrbPress "ask") and C.
+- Phones: the band ends at 314° (334° elsewhere): in list sections the content frame reaches down past the orb's top and covered the band's upper quarter.
