@@ -11,15 +11,15 @@ import { pressOrb } from "@/components/game/play/orbInput";
 import { playCue, useSound } from "@/components/shared/lib/sound";
 
 /**
- * The stack: items in a column going up from the ? button (44px), the first
- * nearest it, right edges in line with the button's (a fan overlapped its
- * plates once there were more than a few, and put the site's one item far
- * off on phones). From the button's centre: the first row starts BASE up,
- * each ROW tall.
+ * The layout (owner, 2026-12-06: "under and wide"): rows of plates running
+ * left from the ? button (44 px), the first row level with it, the next ones
+ * below, the first item nearest the ?. Nothing covers Cori's arc above. Rows
+ * wrap at the width given (at most MAX_W, less where the screen runs out).
+ * (Before: a column rising from the ?, over the arc.)
  */
-const HALF = 22, BASE = HALF + 8, ROW = 28;
-/** Slide-to-pick reaches this far left of the button's centre (px). */
-const REACH_LEFT = 220;
+const HALF = 22, GAP = 8, ROW = 28;
+/** The rows' widest (px): about four plates. */
+export const MAX_W = 290;
 
 /** The menu's items, by where you are. Nearby and the Index are game only. */
 export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean, finaleReady = false, touring = false): CoriMenuItem[] {
@@ -56,20 +56,16 @@ export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean,
 }
 
 
-/** The enabled item nearest a pointer at (dx, dy) from the ? button's centre, or null near the centre. */
-export function itemAt(items: CoriMenuItem[], dx: number, dy: number): number | null {
-  // Letting go on the ? itself, below it, or off to the side picks nothing
-  if (Math.hypot(dx, dy) < HALF || dx > HALF + 16 || dx < -REACH_LEFT) return null;
-  const up = -dy - BASE;
-  if (up < -8) return null;
-  const i = Math.min(items.length - 1, Math.max(0, Math.floor(up / ROW)));
-  if (up > items.length * ROW + 24) return null; // well past the top
-  return items[i].run ? i : null;
+/** The enabled item under the pointer at (x, y) (viewport px), or null: the plate it's on, as laid out. */
+export function itemAt(items: CoriMenuItem[], x: number, y: number): number | null {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[role=menuitem][data-index]");
+  const i = el ? Number(el.dataset.index) : -1;
+  return i >= 0 && items[i]?.run ? i : null;
 }
 
 /**
- * Cori's hold menu (todo 3): a stack of plates rising from the orb's ?
- * button. Held open by a pointer, the row the pointer slides up to is hot
+ * Cori's hold menu (todo 3): rows of plates left of the orb's ? button.
+ * Held open by a pointer, the plate the pointer slides onto is hot
  * and letting go picks it; let go on the button and it stays open as a plain
  * menu (click an item, Esc or a tap elsewhere closes). From the keyboard it
  * opens focused on its first item: arrows move, Enter picks, Esc closes.
@@ -80,9 +76,12 @@ export default function CoriMenu({
   hot,
   keyboard,
   onClose,
+  width = MAX_W,
 }: {
   items: CoriMenuItem[];
   hot: number | null;
+  /** How wide the rows may run (px). */
+  width?: number;
   /** Opened from the keyboard: focus the first item. */
   keyboard: boolean;
   onClose: (refocus: boolean) => void;
@@ -132,9 +131,9 @@ export default function CoriMenu({
       e.stopPropagation(); // arrows here move focus, not the moth
       all[(at + d + all.length) % all.length]?.focus();
     };
-    // The stack goes up: ↑ is the next item, away from the button
-    if (e.key === "ArrowUp" || e.key === "ArrowRight") move(1);
-    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") move(-1);
+    // The rows run left from the button: ← (or ↓) is the next item, away from it
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") move(1);
+    else if (e.key === "ArrowRight" || e.key === "ArrowUp") move(-1);
     else if (e.key === "Home") move(-at);
     else if (e.key === "End") move(all.length - 1 - at);
     else if (e.key === "Tab") onClose(false);
@@ -146,35 +145,34 @@ export default function CoriMenu({
       role="menu"
       aria-label="Cori"
       onKeyDown={onKey}
-      // Centred on the ? button; the items sit around it
-      className={cn("absolute top-1/2 left-1/2 size-0", playing ? "z-50" : "z-40")}
+      // From the ? button's centre: right edge GAP left of the button, first row level with it
+      style={{ right: HALF + GAP, top: -ROW / 2, width }}
+      className={cn("absolute flex flex-row-reverse flex-wrap content-start gap-1", playing ? "z-50" : "z-40")}
     >
       {items.map((it, i) => {
-        // Row i: its bottom edge BASE + i·ROW above the button's centre, its right edge on the button's
-        const y = -(BASE + i * ROW + ROW / 2);
         const off = !it.run;
         return (
           <motion.button
             key={it.id}
             type="button"
             role="menuitem"
+            data-index={i}
             data-orb-button=""
             aria-disabled={off || undefined}
             title={it.hint}
             tabIndex={-1}
             onClick={() => pick(i)}
-            initial={calm ? { opacity: 0 } : { opacity: 0, x: 0, y: 0, scale: 0.6 }}
+            // Out from the ?, one after another
+            initial={calm ? { opacity: 0 } : { opacity: 0, x: 16, scale: 0.8 }}
             animate={{
               opacity: 1,
-              x: HALF,
-              y,
+              x: 0,
               scale: 1,
               transition: { duration: DUR.base, ease: EASE.enter, delay: calm ? 0 : i * 0.035 },
             }}
             exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE.exit } }}
-            style={{ translate: "-100% -50%" }}
             className={cn(
-              "projected absolute top-0 left-0 whitespace-nowrap border bg-void/70 px-2 py-1 font-mono text-micro uppercase tracking-wide backdrop-blur-xs",
+              "projected h-6 whitespace-nowrap border bg-void/70 px-2 py-1 font-mono text-micro uppercase tracking-wide backdrop-blur-xs",
               "transition-[border-color,box-shadow,color] duration-(--duration-fast) ease-(--ease-standard) [--glow-color:var(--color-flame)]",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal",
               off

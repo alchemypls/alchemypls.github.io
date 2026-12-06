@@ -16,7 +16,7 @@ import { useOpening } from "@/components/home/opening/openingStore";
 import { useCoriSite } from "@/components/home/cori/coriSite";
 import { useCoriMenu } from "@/components/shared/lib/coriMenu";
 import { playCue, useSound } from "@/components/shared/lib/sound";
-import CoriMenu, { coriMenuItems, itemAt } from "./CoriMenu";
+import CoriMenu, { MAX_W, coriMenuItems, itemAt } from "./CoriMenu";
 
 /**
  * The orb stick (Responsive, Orb): one round controller for the site and the
@@ -29,7 +29,7 @@ import CoriMenu, { coriMenuItems, itemAt } from "./CoriMenu";
  * small slider in one. A click is her action for where you are; sliding
  * along it steps (a detent every STEP_DEG, the grip moves a little and
  * springs back); holding it still (past TAP_MS) opens her menu (CoriMenu,
- * rising from where you hold; slide toward an item and let go to pick it).
+ * rows left of the ?; slide onto an item and let go to pick it).
  * (The ring's top button 2 is gone, owner 2026-12-04: hard to use; the
  * game's recall moved into her menu, and so did asking her: Hint, or C.)
  *
@@ -127,15 +127,16 @@ export default function OrbStick() {
   } | null>(null);
   /** The orb's radius (px), for drawing the arc. */
   const [radius, setRadius] = useState(0);
-  /** Where her menu rises from, from the orb's centre (px): where the hold went down, or the ?. */
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  /** How wide her menu's rows may run (px): to the screen's left edge, at most MAX_W. */
+  const [menuW, setMenuW] = useState(MAX_W);
   const keyHeld = useRef(false);
   const [hot, setHot] = useState<number | null>(null);
   const [byKey, setByKey] = useState(false);
   const items = coriMenuItems(playing, hushed, muted, finaleReady, touring);
-  const openMenu = (keyboard: boolean, at: { x: number; y: number } | null = null) => {
+  const openMenu = (keyboard: boolean) => {
     setHot(null);
-    setMenuAt(at);
+    const left = sideRef.current?.getBoundingClientRect().left ?? MAX_W;
+    setMenuW(Math.max(120, Math.min(MAX_W, left - 8 - 12)));
     setByKey(keyboard);
     playCue("menu.open");
     useCoriMenu.getState().setOpen(true);
@@ -333,8 +334,7 @@ export default function OrbStick() {
     const h = { id: e.pointerId, opened: false, timer: 0, x: e.clientX, y: e.clientY, deg: angleOf(e.clientX, e.clientY), sliding: false, steps: 0 };
     h.timer = window.setTimeout(() => {
       h.opened = true;
-      const g = geom();
-      openMenu(false, { x: h.x - g.cx, y: h.y - g.cy });
+      openMenu(false);
     }, TAP_MS);
     hold.current = h;
   };
@@ -342,7 +342,7 @@ export default function OrbStick() {
     const h = hold.current;
     if (!h || e.pointerId !== h.id) return;
     if (h.opened) {
-      setHot(itemAt(items, e.clientX - h.x, e.clientY - h.y));
+      setHot(itemAt(items, e.clientX, e.clientY));
       return;
     }
     if (!h.sliding && Math.hypot(e.clientX - h.x, e.clientY - h.y) < TAP_PX) return;
@@ -382,7 +382,7 @@ export default function OrbStick() {
       return;
     }
     // Let go on an item: pick it; in the middle: the menu stays open
-    const i = up ? itemAt(items, e.clientX - h.x, e.clientY - h.y) : null;
+    const i = up ? itemAt(items, e.clientX, e.clientY) : null;
     if (i !== null) {
       flash("side");
       closeMenu(false);
@@ -600,16 +600,10 @@ export default function OrbStick() {
           className="pointer-events-none absolute top-[calc(50%-26px)] right-[calc(100%+48px)] size-2 rounded-full bg-signal shadow-[0_0_6px_var(--color-signal)]"
         />
       )}
-      {/* Her menu, rising from where the hold went down (from the keyboard: the ?) */}
-      <div
-        style={menuAt ? { left: `calc(50% + ${menuAt.x}px)`, top: `calc(50% + ${menuAt.y}px)` } : undefined}
-        className={cn(
-          "pointer-events-none absolute size-0 [&_[role=menuitem]]:pointer-events-auto",
-          !menuAt && "top-1/2 right-[calc(100%+30px)]",
-        )}
-      >
+      {/* Her menu: rows left of the ?, from its centre (nothing over the arc) */}
+      <div className="pointer-events-none absolute top-1/2 right-[calc(100%+30px)] size-0 [&_[role=menuitem]]:pointer-events-auto">
         <AnimatePresence>
-          {menuOpen && <CoriMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} />}
+          {menuOpen && <CoriMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} width={menuW} />}
         </AnimatePresence>
       </div>
     </div>

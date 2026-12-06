@@ -580,3 +580,4 @@ Owner's mock-up: the orb's ? grows into a band up the ring's upper left (9 o'clo
 - Hold (350 ms, still): her menu, rising from the press point. Keys on the ?: Enter/Space click, ↑/↓ slide, hold Enter/Space or the menu key opens the menu.
 - Asking her moved to Hint in her menu (OrbPress "ask") and C.
 - Phones: the band ends at 314° (334° elsewhere): in list sections the content frame reaches down past the orb's top and covered the band's upper quarter.
+- Her menu (owner, same day, "under and wide"): rows of plates running left from the ?, the first row level with it and the rest below, first item nearest the ?; rows wrap at 290 px or the screen's left edge (phones: 3 rows). Slide-to-pick hit-tests the plates themselves, so a hold anywhere on the arc can slide onto any plate. Keys in the menu: ←/↓ next, →/↑ back.
