@@ -2,7 +2,7 @@
  * The orb stick's line into the game (Responsive): the stick vector and the
  * button presses. OrbStick writes it; SkyPlay reads it every frame, like WASD.
  */
-/** button1: the stick · button2: recall (Cori's menu) · side: a click of Cori's arc (disengage, or take her finale offer) · ask: Hint (her menu, C). */
+/** button1: the stick · button2: recall (Cori's menu) · side: a click of Cori's arc (the silk back, or take her finale offer) · ask: Hint (her menu, C). */
 export type OrbPress = "button1" | "button2" | "side" | "ask";
 
 export const orbInput = {

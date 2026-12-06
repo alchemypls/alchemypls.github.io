@@ -38,8 +38,8 @@ import CoriMenu, { MAX_W, coriMenuItems, itemAt } from "./CoriMenu";
  * the arc: click = she comes over (on the tour, NEXT); slide = up and down
  * the section's entries (round at the ends; a Readout scrolls a step), and
  * she follows when you let go. Game: the stick steers (past 85% = thruster)
- * · button 1 ties the silk, again lets go · the arc: click = disengage (or
- * take her finale offer while it's up); slide = Nearby, stepping through
+ * · button 1 ties the silk, again lets go · the arc: click = the silk lets
+ * go and comes back (recall; or take her finale offer while it's up); slide = Nearby, stepping through
  * the unlogged things in reach, nearest first.
  */
 
@@ -203,7 +203,7 @@ export default function OrbStick() {
     const menu = useCoriMenu.getState();
     // A window opened from Cori's menu (the Index): clicking her again closes it
     if (p === "side" && menu.indexOpen) menu.setIndexOpen(false);
-    else if (useSurveyStore.getState().isGameActive) pressOrb(p); // the arc: disengage (or her offer)
+    else if (useSurveyStore.getState().isGameActive) pressOrb(p); // the arc: the silk back (or her offer)
     else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
     else if (p === "side") menu.summon(); // she comes over to the entry you're on
     else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
@@ -562,7 +562,7 @@ export default function OrbStick() {
         data-orb-button=""
         data-cori-button=""
         aria-label={
-          (playing ? "Cori: disengage (arrows: Nearby; hold: her menu)" : "Cori: call her over (arrows: entries; hold: her menu)") +
+          (playing ? "Cori: silk back (arrows: Nearby; hold: her menu)" : "Cori: call her over (arrows: entries; hold: her menu)") +
           (hasNew ? ", new in the Index" : "")
         }
         aria-haspopup="menu"

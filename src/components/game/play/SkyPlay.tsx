@@ -451,10 +451,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         else { g.stickHold = false; recall(g.world, TUNING); }
       }
       else if (p === "ask" && g.cori) askOrAccept(g);
-      // A click of Cori's arc: disengage, unless her finale offer is up (then it takes it)
+      // A click of Cori's arc: the silk lets go of the stars and comes back
+      // (owner: "disengage" from the tying, not from the game), unless her
+      // finale offer is up (then it takes it)
       else if (p === "side") {
         if (offerUp(g)) g.finaleWanted = true;
-        else store.setGameActive(false);
+        else { g.stickHold = false; recall(g.world, TUNING); }
       }
     }
 
@@ -514,6 +516,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         resetFxAt(g.fx, g.resumeAt);
       } else if (!playing) {
         g.resumeAt = { ...f.moth };
+        // He goes home without his silk: whatever it held (a sling, a tie
+        // under way) lets go, or it would trail from the stars to the tank
+        g.stickHold = false;
+        recall(w, TUNING);
         // The site's sky stays where you were: the camera only pulls back
         g.homeAt = { x: cam.position.x / K, y: cam.position.y / K };
         pulse(); // recall: the field comes up with a pulse as he beams into his tank
