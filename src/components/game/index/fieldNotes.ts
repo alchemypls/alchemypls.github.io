@@ -17,5 +17,5 @@ export interface FieldNote {
   poem?: string[];
 }
 
-/** Waiting on the owner's text (suggested milestones: 3, 7 and all 13). */
+/** Waiting on the owner's text (sheet tab "Index · Field notes": milestones 3, 7 and all 13). */
 export const FIELD_NOTES: FieldNote[] = [];

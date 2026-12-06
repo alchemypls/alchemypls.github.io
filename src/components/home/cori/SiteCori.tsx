@@ -34,7 +34,9 @@ import { SPOTS, lineOrMarker, tourDone, tourStops, useCoriSite } from "./coriSit
  */
 
 type Pt = { x: number; y: number };
-type Perch = { el: Element; fx: number; corner?: "left" | "right" };
+/** corner: a top corner; "side": the left edge, beside it (her body off the text). */
+type Corner = "left" | "right" | "side";
+type Perch = { el: Element; fx: number; corner?: Corner };
 type Say = { key: number; text: string; tour: boolean };
 
 /** On screen (its rect only: cheap enough to follow every frame). */
@@ -48,10 +50,14 @@ const visible = (el: Element | null): el is Element => onScreen(el) && getComput
 const find = (sel: string) => Array.from(document.querySelectorAll(sel)).find(visible) ?? null;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Where she sits on a perch: on its top edge (or a top corner). */
+/** Where she sits on a perch: on its top edge (or a top corner, or beside its left edge). */
 function perchPoint(p: Perch, span: number, style = true): Pt | null {
   if (!(style ? visible(p.el) : onScreen(p.el))) return null;
   const r = p.el.getBoundingClientRect();
+  if (p.corner === "side") {
+    // Level with its first line (a tall open entry: its heading), clear of the screen's edge
+    return { x: Math.max(span * 0.45, r.left - span * 0.3), y: r.top + Math.min(r.height / 2, 18) };
+  }
   const x = p.corner === "left" ? r.left : p.corner === "right" ? r.right : r.left + r.width * p.fx;
   return { x, y: r.top - span * 0.38 }; // her body above the edge, off what's under it
 }
@@ -139,6 +145,8 @@ export default function SiteCori() {
     idleAt: 0,
     drop: newDropoutClock(0),
     sayKey: 0,
+    /** Sections whose landing line she's said this visit. */
+    said: new Set<string>(),
     plateAt: null as Pt | null,
     plateFor: { x: 0, y: 0 } as Pt,
     plateCheck: 0,
@@ -172,7 +180,7 @@ export default function SiteCori() {
     m.flight = { a, to: { ...to }, o1, o2, track, t0: performance.now(), dur: Math.min(2400, Math.max(FLIGHT_MIN, d / 0.42 + 300)), then };
   };
 
-  const landOn = (el: Element, then?: () => void, corner?: "left" | "right") => {
+  const landOn = (el: Element, then?: () => void, corner?: Corner) => {
     const p: Perch = { el, fx: corner ? 0 : rand(0.3, 0.7), corner };
     const at = perchPoint(p, me.current.span);
     if (!at) return false;
@@ -190,14 +198,23 @@ export default function SiteCori() {
     setSay({ key: me.current.sayKey, text, tour });
   };
 
-  // A spot in the section showing: land, pulse, speak its line if any
-  // (hushed, she only speaks when called: a tap of the orb's ?)
+  // A spot in the section showing: land, pulse, speak its line if any, once
+  // a visit per section (a tap of ? steps through the entries and calls her
+  // each time; the line isn't said again). Hushed, she only speaks when called.
   const goSpot = (called = false) => {
-    const spots = SPOTS[useSectionStore.getState().section] ?? [];
-    const talk = called || !useCoriMenu.getState().hushed;
+    const section = useSectionStore.getState().section;
+    const spots = SPOTS[section] ?? [];
+    const talk = (called || !useCoriMenu.getState().hushed) && !me.current.said.has(section);
     for (const s of spots) {
       const el = find(s.target);
-      if (el && landOn(el, () => { pulse(); if (talk) speak(s.line, false); })) return true;
+      const land = () => {
+        pulse();
+        if (talk && s.line) {
+          me.current.said.add(section);
+          speak(s.line, false);
+        }
+      };
+      if (el && landOn(el, land, s.side ? "side" : undefined)) return true;
     }
     return false;
   };

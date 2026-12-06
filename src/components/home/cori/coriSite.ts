@@ -63,14 +63,15 @@ export const TOUR: TourStop[] = [
   },
 ];
 
-/** Landing spots per section: what matters there (lines from the owner). */
-export const SPOTS: Record<SectionId, { target: string; line: string; weight: number }[]> = {
+/** Landing spots per section: what matters there (lines from the owner; sheet Cori · Site, Done 2026-12). */
+/** `side`: she sits on its left edge, beside it (an entry: on its top edge she looked to be on the one above). */
+export const SPOTS: Record<SectionId, { target: string; line: string; weight: number; side?: boolean }[]> = {
   about: [{ target: COMMS, line: "Oh, look at these buttons, they look so important... so... pressable....", weight: 1 }],
-  work: [{ target: ENTRY, line: "", weight: 1 }],
-  skills: [{ target: "#content h1", line: "", weight: 1 }],
-  projects: [{ target: ENTRY, line: "", weight: 1 }],
-  osc: [{ target: ENTRY, line: "", weight: 1 }],
-  play: [{ target: "[data-cori-spot=launch]", line: "", weight: 1 }],
+  work: [{ target: ENTRY, line: "Hmm, the creator's work logs... lots of humans helping other humans. I think that's what jobs are?", weight: 1, side: true }],
+  skills: [{ target: "#content h1", line: "Ooo, a skill tree! Well... a list. A skill list. List of earth skills.... Skills to pay earth bills?... Nailed it.", weight: 1 }],
+  projects: [{ target: ENTRY, line: "These are the things the creator built! Pick one and I'll pretend I understand it. :D", weight: 1, side: true }],
+  osc: [{ target: ENTRY, line: "Open source... so they gave their code away? For free? Humans are so weird... I like it.", weight: 1, side: true }],
+  play: [{ target: "[data-cori-spot=launch]", line: "Oh! Oh! That's the button! The one I need help with... pls?", weight: 1 }],
 };
 
 /** In development, empty lines show as a marker so the flow can be seen. */
