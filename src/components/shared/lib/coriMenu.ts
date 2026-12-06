@@ -39,7 +39,8 @@ interface CoriMenuState {
    * slide also brings Nearby's rings up (or keeps them up).
    */
   nearbyFocus: number | null;
-  stepNearby: (dir: 1 | -1) => void;
+  /** `quiet`: no sound (the slide already made its one). */
+  stepNearby: (dir: 1 | -1, quiet?: boolean) => void;
   /** The Index is complete (game): her menu offers the finale. Set by SkyPlay. */
   finaleReady: boolean;
   setFinaleReady: (ready: boolean) => void;
@@ -79,10 +80,11 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
     set({ nearbyAt: performance.now(), nearbyFocus: null });
   },
   nearbyFocus: null,
-  stepNearby: (dir) => {
+  stepNearby: (dir, quiet = false) => {
     const now = performance.now(), { nearbyAt, nearbyFocus } = get();
     const fresh = now - nearbyAt > NEARBY_MS || nearbyFocus === null;
-    playCue(fresh ? "nearby" : "ui.step");
+    // One sound per slide (owner: "once, and one at a time"), Nearby's own
+    if (!quiet) playCue("nearby");
     set({ nearbyAt: now, nearbyFocus: fresh ? (dir > 0 ? 0 : -1) : nearbyFocus + dir });
   },
   finaleReady: false,

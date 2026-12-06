@@ -123,7 +123,7 @@ export default function OrbStick() {
   /** A press on the arc: where it went down (px, and its angle round the orb), the detents passed. */
   const hold = useRef<{
     id: number; timer: number; opened: boolean;
-    x: number; y: number; deg: number; sliding: boolean; steps: number;
+    x: number; y: number; deg: number; sliding: boolean; steps: number; sounded: boolean;
   } | null>(null);
   /** The orb's radius (px), for drawing the arc. */
   const [radius, setRadius] = useState(0);
@@ -294,12 +294,15 @@ export default function OrbStick() {
   };
 
   // ── Cori's arc: a click, a slide (steps), or a hold that opens her menu ──
-  /** One detent of the slider: `dir` 1 = down (the next), -1 = up (the one before). */
-  const slideStep = (dir: 1 | -1) => {
+  /**
+   * One detent of the slider: `dir` 1 = down (the next), -1 = up (the one
+   * before). `quiet`: no sound; a slide sounds once, on its first step.
+   */
+  const slideStep = (dir: 1 | -1, quiet = false) => {
     flash("side");
-    if (useSurveyStore.getState().isGameActive) useCoriMenu.getState().stepNearby(dir);
+    if (useSurveyStore.getState().isGameActive) useCoriMenu.getState().stepNearby(dir, quiet);
     else {
-      playCue("ui.step");
+      if (!quiet) playCue("ui.step");
       if (sectionById(useSectionStore.getState().section)?.layout !== "launch") stepSite(true, dir);
     }
   };
@@ -331,7 +334,7 @@ export default function OrbStick() {
     } catch {
       /* not capturable */
     }
-    const h = { id: e.pointerId, opened: false, timer: 0, x: e.clientX, y: e.clientY, deg: angleOf(e.clientX, e.clientY), sliding: false, steps: 0 };
+    const h = { id: e.pointerId, opened: false, timer: 0, x: e.clientX, y: e.clientY, deg: angleOf(e.clientX, e.clientY), sliding: false, steps: 0, sounded: false };
     h.timer = window.setTimeout(() => {
       h.opened = true;
       openMenu(false);
@@ -358,7 +361,8 @@ export default function OrbStick() {
     while (h.steps !== steps) {
       const dir = steps > h.steps ? 1 : -1;
       h.steps += dir;
-      slideStep(dir > 0 ? -1 : 1);
+      slideStep(dir > 0 ? -1 : 1, h.sounded);
+      h.sounded = true;
     }
   };
   const onSideUp = (e: ReactPointerEvent<Element>) => {
