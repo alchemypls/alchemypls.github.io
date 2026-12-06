@@ -15,8 +15,10 @@ import { binary, drawGlyph, glyphFont, isBinary, pickGlyph, type Glyph } from "@
  * laid along the gap), and a quick echo ring right behind restores it.
  * Text never cracks.
  *
- * One fixed canvas over the page draws it all; its loop runs only while
- * something is cracked or still falling. The game spills its own cracks'
+ * One fixed canvas draws it all, sized to what it draws (the open cracks
+ * and the falling code, not the whole screen: a still, full-screen canvas
+ * cost ~3.5 ms a frame just to composite) and hidden when there's nothing;
+ * its loop runs only while something is cracked or still falling. The game spills its own cracks'
  * code here too (`spillBits`). Calm: no cracks.
  */
 
@@ -75,6 +77,8 @@ let offPulse: (() => void) | null = null;
 /** While only still cracks are open: what they looked like last drawn, and when their hosts were last checked. */
 let stillKey = "";
 let shownAt = 0;
+/** Where the canvas sits now (viewport px), "" while hidden. */
+let placed = "";
 
 /** At most this many cracks open at once; past it, dropouts flicker instead. */
 const MAX_OPEN = 3;
@@ -82,6 +86,8 @@ const MAX_OPEN = 3;
 const MIN_OPEN_MS = 1500;
 const GRAVITY = 220; // px/s²
 const PITCH = 5; // px of line per bit of code
+/** Room round what's drawn (a glyph's glow, a splinter), and the grid the canvas's box snaps to (fewer reallocations as code falls). */
+const PAD = 12, SNAP = 64;
 
 // ── Colour: any CSS colour → "r,g,b" + alpha, via a 1px canvas ─────────────
 
@@ -111,21 +117,56 @@ function ensureLayer() {
   canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   canvas.id = "projection-debris";
-  Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", pointerEvents: "none", zIndex: "45" });
+  Object.assign(canvas.style, { position: "fixed", left: "0", top: "0", width: "0", height: "0", display: "none", pointerEvents: "none", zIndex: "45" });
   document.body.appendChild(canvas);
   ctx = canvas.getContext("2d");
   offPulse = onPulse(repairAll);
 }
 
-function resize() {
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** What this frame draws covers (viewport px), on screen; null if nothing. */
+function bounds(rects: Map<Crack, DOMRect>): Box | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = (l: number, t: number, r: number, b: number) => {
+    if (l < x0) x0 = l;
+    if (t < y0) y0 = t;
+    if (r > x1) x1 = r;
+    if (b > y1) y1 = b;
+  };
+  for (const r of rects.values()) take(r.left, r.top, r.right, r.bottom);
+  for (const b of bits) take(b.x, b.y, b.x, b.y);
+  const W = window.innerWidth, H = window.innerHeight;
+  const snapDown = (v: number) => Math.floor(v / SNAP) * SNAP, snapUp = (v: number) => Math.ceil(v / SNAP) * SNAP;
+  const box = {
+    x0: Math.max(0, snapDown(x0 - PAD)), y0: Math.max(0, snapDown(y0 - PAD)),
+    x1: Math.min(snapUp(W), snapUp(x1 + PAD)), y1: Math.min(snapUp(H), snapUp(y1 + PAD)),
+  };
+  return box.x1 > box.x0 && box.y1 > box.y0 ? box : null;
+}
+
+/** Put the canvas over `box` (null: hide it), its drawing in viewport px. */
+function place(box: Box | null) {
   if (!canvas || !ctx) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
+  if (!box) {
+    if (placed) canvas.style.display = "none";
+    placed = "";
+    return;
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = box.x1 - box.x0, h = box.y1 - box.y0;
+  const key = `${box.x0},${box.y0},${w},${h},${dpr}`;
+  if (key !== placed) {
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    Object.assign(canvas.style, { display: "block", left: `${box.x0}px`, top: `${box.y0}px`, width: `${w}px`, height: `${h}px` });
+    placed = key;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, -box.x0 * dpr, -box.y0 * dpr);
+  ctx.clearRect(box.x0, box.y0, w, h);
 }
 
 function run() {
@@ -136,7 +177,7 @@ function run() {
     last = now;
     draw(dt);
     raf = cracks.size || bits.length ? requestAnimationFrame(step) : 0;
-    if (!raf && ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!raf) place(null);
   };
   raf = requestAnimationFrame(step);
 }
@@ -381,22 +422,36 @@ function draw(dt: number) {
     if (key === stillKey) return;
     stillKey = key;
   } else stillKey = "";
-  resize();
   if (!ctx) return;
+  // What each crack belongs to went away (faded out, hidden for play): mend it now
+  // (a hidden bar or mark is hidden by the crack itself, so check its parent)
+  const rects = new Map<Crack, DOMRect>();
+  for (const c of [...cracks]) {
+    if (!shown(ownerOf(c))) finish(c);
+    else rects.set(c, c.host.getBoundingClientRect());
+  }
+  // Falling code moves first, so the canvas's box holds where it is now
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const b = bits[i];
+    b.age += dt;
+    if (b.age >= b.life) {
+      bits.splice(i, 1);
+      continue;
+    }
+    b.vy += GRAVITY * dt;
+    b.vx *= Math.pow(0.6, dt);
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.rot += b.vr * dt;
+  }
+  place(bounds(rects));
+  if (!placed) return;
   const g = ctx;
-  g.clearRect(0, 0, window.innerWidth, window.innerHeight);
   g.font = glyphFont();
   g.textAlign = "center";
   g.textBaseline = "middle";
 
-  for (const c of [...cracks]) {
-    // What it belongs to went away (faded out, hidden for play): mend it now
-    // (a hidden bar or mark is hidden by the crack itself, so check its parent)
-    if (!shown(ownerOf(c))) {
-      finish(c);
-      continue;
-    }
-    const r = c.host.getBoundingClientRect();
+  for (const [c, r] of rects) {
     if (c.kind === "side") drawBrokenSide(c, r);
     else if (c.kind === "bar") drawBrokenBar(c, r);
     // 1st repair pass: the gap rebuilt in code, scrambling as it settles
@@ -410,18 +465,7 @@ function draw(dt: number) {
   }
 
   // Falling code: tumbling, a little noisy, fading out
-  for (let i = bits.length - 1; i >= 0; i--) {
-    const b = bits[i];
-    b.age += dt;
-    if (b.age >= b.life) {
-      bits.splice(i, 1);
-      continue;
-    }
-    b.vy += GRAVITY * dt;
-    b.vx *= Math.pow(0.6, dt);
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    b.rot += b.vr * dt;
+  for (const b of bits) {
     if (isBinary(b.glyph) && Math.random() < 0.04) b.glyph = binary(); // flips as it falls
     const fade = 1 - Math.max(0, b.age / b.life - 0.35) / 0.65;
     drawGlyph(g, b.glyph, b.x + jitter(0.8), b.y + jitter(0.8), b.rot, b.color, fade * (0.6 + Math.random() * 0.35));
@@ -472,6 +516,7 @@ export function disposeDebris() {
   offPulse = null;
   canvas?.remove();
   canvas = null;
+  placed = "";
   ctx = null;
 }
 
