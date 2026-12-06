@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { loadJson, saveJson } from "@/components/game/io";
-import { CUES, type CueId, type Tone } from "./cues";
+import { CUES, CUES_ON, type CueId, type Tone } from "./cues";
 
 /**
  * The sound system (todo 6). Everything that makes a sound calls
@@ -298,6 +298,7 @@ export function playCue(id: CueId, opts: { semi?: number; gain?: number; delay?:
     const log = ((window as unknown as { __cues?: string[] }).__cues ??= []);
     log.push(ctx?.state === "running" ? id : `(${id})`);
   }
+  if (!CUES_ON.has(id)) return; // only the unlocks and the finale sound now (cues.ts)
   if (!ctx || !master || ctx.state !== "running" || useSound.getState().muted) return;
   const cue = CUES[id];
   const now = ctx.currentTime;

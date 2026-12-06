@@ -37,6 +37,13 @@ const piano = (semi: number, o: Omit<Tone, "voice" | "semi"> = {}): Tone => ({ v
 const run = (semis: number[], step: number, o: Omit<Tone, "voice" | "semi" | "at"> = {}): Tone[] =>
   semis.map((semi, i) => piano(semi, { at: i * step, ...o }));
 
+/**
+ * Off (owner, 2026-12-06: "take off all the sounds except unlocks and the
+ * finale"). The unlocks' étude and the finale play through song.ts, not
+ * these. The table stays so a cue can come back: list its id in CUES_ON.
+ */
+export const CUES_ON: ReadonlySet<string> = new Set<string>([]);
+
 export const CUES = {
   // ── Silk (fireworks and charting play the song) ────────────────────────
   /** A knot: a low E. */
