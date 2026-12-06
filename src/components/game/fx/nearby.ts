@@ -24,12 +24,15 @@ const EDGE = 28;
 
 /**
  * `things` in sim units; `X`/`Y`/`R` to screen; `w`/`h` the screen; `alpha`
- * the fade (0–1); `time` (s) turns the dashes unless `still`.
+ * the fade (0–1); `time` (s) turns the dashes unless `still`. `picked` (one
+ * of `things`, from the slider on Cori's arc) gets corner brackets round its
+ * ring, or a bigger arrow on the edge.
  */
 export function drawNearby(
   ctx: CanvasRenderingContext2D, things: readonly NearbyThing[],
   X: (x: number) => number, Y: (y: number) => number, R: (r: number) => number,
   w: number, h: number, alpha: number, time: number, still: boolean,
+  picked: NearbyThing | null = null,
 ) {
   if (alpha <= 0) return;
   ctx.save();
@@ -37,6 +40,22 @@ export function drawNearby(
   for (const t of things) {
     const x = X(t.x), y = Y(t.y), r = R(t.r) + 7;
     const on = x > -r && x < w + r && y > -r && y < h + r;
+    if (t === picked) {
+      ctx.strokeStyle = ctx.fillStyle = `rgba(${SIGNAL},${alpha.toFixed(3)})`;
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1.5;
+      if (on) {
+        // Corner brackets, a little out from the ring
+        const q = r + 6, l = Math.max(5, q * 0.4);
+        ctx.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          ctx.moveTo(x + sx * q, y + sy * (q - l));
+          ctx.lineTo(x + sx * q, y + sy * q);
+          ctx.lineTo(x + sx * (q - l), y + sy * q);
+        }
+        ctx.stroke();
+      }
+    }
     ctx.strokeStyle = ctx.fillStyle = `rgba(${SIGNAL},${((t.logged ? 0.45 : 0.95) * alpha).toFixed(3)})`;
     if (on) {
       ctx.lineWidth = t.logged ? 1 : 1.5;
@@ -48,13 +67,13 @@ export function drawNearby(
     // Off screen: an arrow on the edge, on the line from the centre to it
     const dx = x - cx, dy = y - cy;
     const k = Math.min((cx - EDGE) / Math.abs(dx || 1e-6), (cy - EDGE) / Math.abs(dy || 1e-6));
-    const ax = cx + dx * k, ay = cy + dy * k, a = Math.atan2(dy, dx);
+    const ax = cx + dx * k, ay = cy + dy * k, a = Math.atan2(dy, dx), z = t === picked ? 1.8 : 1;
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(ax + Math.cos(a) * 7, ay + Math.sin(a) * 7);
-    ctx.lineTo(ax + Math.cos(a + 2.5) * 6, ay + Math.sin(a + 2.5) * 6);
-    ctx.lineTo(ax + Math.cos(a - 2.5) * 6, ay + Math.sin(a - 2.5) * 6);
+    ctx.moveTo(ax + Math.cos(a) * 7 * z, ay + Math.sin(a) * 7 * z);
+    ctx.lineTo(ax + Math.cos(a + 2.5) * 6 * z, ay + Math.sin(a + 2.5) * 6 * z);
+    ctx.lineTo(ax + Math.cos(a - 2.5) * 6 * z, ay + Math.sin(a - 2.5) * 6 * z);
     ctx.closePath();
     if (t.logged) ctx.stroke(); else ctx.fill();
   }

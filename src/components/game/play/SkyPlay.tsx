@@ -143,12 +143,16 @@ function avatarProjection(
   };
 }
 
-/** How long after her offer the ? tap (or C) takes it up instead of asking her (ms). */
+/** How long after her offer a click of her arc (or C) takes it up instead of asking her (ms). */
 const OFFER_MS = 15000;
 
-/** ? / C: while her finale offer is up, take it; otherwise ask her the usual way. */
+/** Her finale offer is up: a click of her arc (or C) takes it. */
+const offerUp = (g: { finaleOfferAt: number }) =>
+  g.finaleOfferAt > 0 && performance.now() - g.finaleOfferAt < OFFER_MS && !useSurveyLog.getState().finaleAt;
+
+/** C / Hint: while her finale offer is up, take it; otherwise ask her the usual way. */
 function askOrAccept(g: { cori: CoriWatch | null; finaleOfferAt: number; finaleWanted: boolean }) {
-  if (g.finaleOfferAt > 0 && performance.now() - g.finaleOfferAt < OFFER_MS && !useSurveyLog.getState().finaleAt) g.finaleWanted = true;
+  if (offerUp(g)) g.finaleWanted = true;
   else if (g.cori) askCori(g.cori);
 }
 
@@ -446,7 +450,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         if (useCoriMenu.getState().indexOpen) useCoriMenu.getState().setIndexOpen(false);
         else { g.stickHold = false; recall(g.world, TUNING); }
       }
-      else if (p === "side" && g.cori) askOrAccept(g);
+      else if (p === "ask" && g.cori) askOrAccept(g);
+      // A click of Cori's arc: disengage, unless her finale offer is up (then it takes it)
+      else if (p === "side") {
+        if (offerUp(g)) g.finaleWanted = true;
+        else store.setGameActive(false);
+      }
     }
 
     // ── Sim, fixed steps ──────────────────────────────────────────────────
@@ -743,7 +752,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         const things: NearbyThing[] = [];
         for (const st of sky.stars) if (near(st.x, st.y)) things.push({ x: st.x, y: st.y, r: st.r, logged: !!log.stars[String(st.gameId)] });
         for (const o of sights) if (near(o.at.x, o.at.y)) things.push({ x: o.at.x, y: o.at.y, r: Math.min(o.r, 8), logged: !!log.sights[o.id] });
-        drawNearby(ctx, things, ts.X, ts.Y, ts.R, v.w, v.h, fade, age / 1000, prefersReducedMotion());
+        // The arc's slider: one unlogged thing, nearest the moth first, picked out
+        const focus = useCoriMenu.getState().nearbyFocus;
+        const fresh = things.filter((t) => !t.logged).sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y));
+        const picked = focus !== null && fresh.length ? fresh[((focus % fresh.length) + fresh.length) % fresh.length] : null;
+        drawNearby(ctx, things, ts.X, ts.Y, ts.R, v.w, v.h, fade, age / 1000, prefersReducedMotion(), picked);
       }
     }
     // The star nodes are the game's overlay: in play (and always without WebGL, where they're the stars)

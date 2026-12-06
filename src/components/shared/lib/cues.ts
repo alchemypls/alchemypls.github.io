@@ -74,6 +74,8 @@ export const CUES = {
 
   // ── Site UI ────────────────────────────────────────────────────────────
   "ui.press": cue([piano(16, { dur: 0.06, gain: 0.07 })], 0.03),
+  /** A step of the slider on Cori's arc. */
+  "ui.step": cue([piano(11, { dur: 0.05, gain: 0.05 })], 0.03),
   "ui.section": cue([piano(11, { dur: 0.1, gain: 0.06 })], 0.15),
 } satisfies Record<string, Cue>;
 

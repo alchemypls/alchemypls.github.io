@@ -6,8 +6,9 @@ import { playCue } from "./sound";
 
 /**
  * Cori's hold menu and the state it sets, shared by the site and the game.
- * The orb's ? button: a tap is Cori's action for where you are; holding it
- * opens this menu (OrbStick, CoriMenu).
+ * The orb's Cori arc: a click is her action for where you are (the site:
+ * she comes over; the game: disengage), a slide steps (the site: entries;
+ * the game: Nearby), holding it opens this menu (OrbStick, CoriMenu).
  *
  * Hush: she keeps quiet unless asked. On the site she still flies, but only
  * speaks on the tour or when called; in the game only lines of priority 3 and
@@ -32,6 +33,13 @@ interface CoriMenuState {
   /** Nearby (game): when Cori last ringed what's around (performance.now() ms), or −∞. */
   nearbyAt: number;
   showNearby: () => void;
+  /**
+   * The slider on Cori's arc (game): which of the unlogged things in reach
+   * she's pointing at, nearest first (0), wrapping; null until a slide. A
+   * slide also brings Nearby's rings up (or keeps them up).
+   */
+  nearbyFocus: number | null;
+  stepNearby: (dir: 1 | -1) => void;
   /** The Index is complete (game): her menu offers the finale. Set by SkyPlay. */
   finaleReady: boolean;
   setFinaleReady: (ready: boolean) => void;
@@ -68,7 +76,14 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   nearbyAt: -Infinity,
   showNearby: () => {
     playCue("nearby");
-    set({ nearbyAt: performance.now() });
+    set({ nearbyAt: performance.now(), nearbyFocus: null });
+  },
+  nearbyFocus: null,
+  stepNearby: (dir) => {
+    const now = performance.now(), { nearbyAt, nearbyFocus } = get();
+    const fresh = now - nearbyAt > NEARBY_MS || nearbyFocus === null;
+    playCue(fresh ? "nearby" : "ui.step");
+    set({ nearbyAt: now, nearbyFocus: fresh ? (dir > 0 ? 0 : -1) : nearbyFocus + dir });
   },
   finaleReady: false,
   setFinaleReady: (finaleReady) => { if (finaleReady !== get().finaleReady) set({ finaleReady }); },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
@@ -24,21 +24,37 @@ import CoriMenu, { coriMenuItems, itemAt } from "./CoriMenu";
  *
  * Where a pointer goes down picks the zone: inside 70% of the radius is the
  * stick (a tap = button 1: up within 350 ms and under 6 px; anything else
- * steers); the ring does nothing. The side button (?) left of the ring is
- * Cori: a tap is her action for where you are, holding it (past TAP_MS)
- * opens her menu (CoriMenu; slide toward an item and let go to pick it).
- * (The ring's top button 2 is gone, owner 2026-12-04: hard to use; the game's
- * recall moved into her menu.)
+ * steers); the ring does nothing. Cori's arc (owner, 2026-12-06) hugs the
+ * ring's upper left, from her ? at 9 o'clock up toward 12: a button and a
+ * small slider in one. A click is her action for where you are; sliding
+ * along it steps (a detent every STEP_DEG, the grip moves a little and
+ * springs back); holding it still (past TAP_MS) opens her menu (CoriMenu,
+ * rising from where you hold; slide toward an item and let go to pick it).
+ * (The ring's top button 2 is gone, owner 2026-12-04: hard to use; the
+ * game's recall moved into her menu, and so did asking her: Hint, or C.)
  *
  * Site: the stick points at a section notch, release goes there (across) ·
  * button 1 = next entry (a Readout scrolls down a step; on Play, LAUNCH) ·
- * ? = down the section: she opens its next entry (round to the first after
- * the last; a Readout scrolls a step) and flies to it; on Play she flies to
- * LAUNCH; on the tour, NEXT. Game: the stick steers (past 85% = thruster) ·
- * button 1 ties the silk, again lets go · ? asks C.O-R.I.
+ * the arc: click = she comes over (on the tour, NEXT); slide = up and down
+ * the section's entries (round at the ends; a Readout scrolls a step), and
+ * she follows when you let go. Game: the stick steers (past 85% = thruster)
+ * · button 1 ties the silk, again lets go · the arc: click = disengage (or
+ * take her finale offer while it's up); slide = Nearby, stepping through
+ * the unlogged things in reach, nearest first.
  */
 
 const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 350, TAP_PX = 6;
+/**
+ * Cori's arc, in degrees clockwise from 12 o'clock round the orb's centre:
+ * her ? sits at ARC_FROM, the band runs to ARC_TO (on phones ARC_TO_PHONE:
+ * the content's frame comes down to the orb's top there), its middle ARC_OUT px out
+ * from the ring, ARC_W px wide. A slide steps once per STEP_DEG; the grip
+ * travels at most GRIP_DEG either way.
+ */
+const ARC_FROM = 270, ARC_TO = 334, ARC_TO_PHONE = 314, ARC_OUT = 30, ARC_W = 24, STEP_DEG = 12, GRIP_DEG = 16;
+const rad = (deg: number) => (deg * Math.PI) / 180;
+/** A point `r` px out from the centre at `deg` (clockwise from 12), y down. */
+const polar = (deg: number, r: number) => ({ x: r * Math.sin(rad(deg)), y: -r * Math.cos(rad(deg)) });
 type Lit = "b1" | "side" | null;
 
 // Section i sits at i/6 of a turn clockwise from 12 o'clock
@@ -47,22 +63,27 @@ const notchAt = (i: number) => {
   return { left: `${50 + 46 * Math.sin(a)}%`, top: `${50 - 46 * Math.cos(a)}%` };
 };
 
-/** Down the section a step: the next entry (a Readout scrolls). `wrap`: after the last, the first again. */
-function stepSite(wrap = false) {
+/**
+ * A step through the section: `dir` 1 = the next entry, -1 = the one before
+ * (a Readout scrolls a step). `wrap`: past an end, round to the other.
+ */
+function stepSite(wrap = false, dir: 1 | -1 = 1) {
   const st = useSectionStore.getState();
   const layout = sectionById(st.section)?.layout;
   if (layout === "menu-detail") {
     const n = getSectionContent(st.section).entries?.length ?? 0;
-    const at = entryIndex(st);
-    st.selectEntry(at + 1 < n ? at + 1 : wrap ? 0 : at);
+    if (!n) return;
+    const at = entryIndex(st), to = at + dir;
+    st.selectEntry(to >= 0 && to < n ? to : wrap ? (to + n) % n : at);
     return;
   }
-  // Readout: scroll its Frame a step (back to the top from the bottom, wrapping)
+  // Readout: scroll its Frame a step (round to the other end when wrapping)
   const box = document.querySelector<HTMLElement>("#content [data-scroll]");
   if (!box) return;
   const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  if (wrap && box.scrollTop + box.clientHeight >= box.scrollHeight - 1) box.scrollTo({ top: 0, behavior });
-  else box.scrollBy({ top: box.clientHeight * 0.8, behavior });
+  const atEnd = dir > 0 ? box.scrollTop + box.clientHeight >= box.scrollHeight - 1 : box.scrollTop <= 1;
+  if (wrap && atEnd) box.scrollTo({ top: dir > 0 ? 0 : box.scrollHeight, behavior });
+  else box.scrollBy({ top: dir * box.clientHeight * 0.8, behavior });
 }
 
 /** A part of the transmitter turning about its centre at its own speed (SMIL: rotates about 0,0). */
@@ -98,13 +119,23 @@ export default function OrbStick() {
   const finaleReady = useCoriMenu((s) => s.finaleReady);
   const touring = useCoriMenu((s) => s.touring);
   const sideRef = useRef<HTMLButtonElement>(null);
-  const hold = useRef<{ id: number; timer: number; opened: boolean } | null>(null);
+  const gripRef = useRef<SVGGElement>(null);
+  /** A press on the arc: where it went down (px, and its angle round the orb), the detents passed. */
+  const hold = useRef<{
+    id: number; timer: number; opened: boolean;
+    x: number; y: number; deg: number; sliding: boolean; steps: number;
+  } | null>(null);
+  /** The orb's radius (px), for drawing the arc. */
+  const [radius, setRadius] = useState(0);
+  /** Where her menu rises from, from the orb's centre (px): where the hold went down, or the ?. */
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const keyHeld = useRef(false);
   const [hot, setHot] = useState<number | null>(null);
   const [byKey, setByKey] = useState(false);
   const items = coriMenuItems(playing, hushed, muted, finaleReady, touring);
-  const openMenu = (keyboard: boolean) => {
+  const openMenu = (keyboard: boolean, at: { x: number; y: number } | null = null) => {
     setHot(null);
+    setMenuAt(at);
     setByKey(keyboard);
     playCue("menu.open");
     useCoriMenu.getState().setOpen(true);
@@ -129,6 +160,7 @@ export default function OrbStick() {
     const report = () => {
       const r = el.getBoundingClientRect();
       setOrbCenter(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
+      setRadius(el.offsetWidth / 2); // untransformed (the transmitter scales it)
     };
     report();
     // Docking moves it by transform (no resize): follow it for the move's length
@@ -168,15 +200,11 @@ export default function OrbStick() {
     playCue("ui.press");
     const tour = useCoriSite.getState();
     const menu = useCoriMenu.getState();
-    // A window opened from Cori's menu (the Index): tapping her again closes it
+    // A window opened from Cori's menu (the Index): clicking her again closes it
     if (p === "side" && menu.indexOpen) menu.setIndexOpen(false);
-    else if (useSurveyStore.getState().isGameActive) pressOrb(p);
+    else if (useSurveyStore.getState().isGameActive) pressOrb(p); // the arc: disengage (or her offer)
     else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
-    else if (p === "side") {
-      // Down the section: she opens the next entry and flies to it (on Play: to LAUNCH)
-      if (sectionById(useSectionStore.getState().section)?.layout !== "launch") stepSite(true);
-      menu.summon();
-    }
+    else if (p === "side") menu.summon(); // she comes over to the entry you're on
     else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
     else if (p === "button1" && sectionById(useSectionStore.getState().section)?.layout === "launch") useSurveyStore.getState().setGameActive(true);
     else if (p === "button1") stepSite();
@@ -264,15 +292,35 @@ export default function OrbStick() {
     if (go && !useSurveyStore.getState().isGameActive) goToSection(go);
   };
 
-  // ── Cori's ? : a tap, or a hold that opens her menu ────────────────────
-  const sideCentre = () => {
-    const r = sideRef.current!.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  // ── Cori's arc: a click, a slide (steps), or a hold that opens her menu ──
+  /** One detent of the slider: `dir` 1 = down (the next), -1 = up (the one before). */
+  const slideStep = (dir: 1 | -1) => {
+    flash("side");
+    if (useSurveyStore.getState().isGameActive) useCoriMenu.getState().stepNearby(dir);
+    else {
+      playCue("ui.step");
+      if (sectionById(useSectionStore.getState().section)?.layout !== "launch") stepSite(true, dir);
+    }
   };
-  const onSideDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  /** The site after a slide (or arrow keys): she comes over to where you stopped. */
+  const slideDone = () => {
+    if (!useSurveyStore.getState().isGameActive && useCoriSite.getState().stop === null) useCoriMenu.getState().summon();
+  };
+  const moveGrip = (deg: number, ease: boolean) => {
+    const el = gripRef.current;
+    if (!el) return;
+    el.style.transition = ease && !calm ? "transform 220ms cubic-bezier(0.2, 1.4, 0.4, 1)" : "none";
+    el.style.transform = deg ? `rotate(${deg}deg)` : "";
+  };
+  /** Degrees clockwise from 12 round the orb's centre. */
+  const angleOf = (x: number, y: number) => {
+    const g = geom();
+    return (Math.atan2(x - g.cx, -(y - g.cy)) * 180) / Math.PI;
+  };
+  const onSideDown = (e: ReactPointerEvent<Element>) => {
     if (hold.current || e.button > 0) return;
     e.preventDefault();
-    // Open already (let go in the middle): a press on ? closes it
+    // Open already (let go in the middle): a press on the arc closes it
     if (menuOpen) {
       closeMenu(false);
       return;
@@ -282,20 +330,38 @@ export default function OrbStick() {
     } catch {
       /* not capturable */
     }
-    const h = { id: e.pointerId, opened: false, timer: 0 };
+    const h = { id: e.pointerId, opened: false, timer: 0, x: e.clientX, y: e.clientY, deg: angleOf(e.clientX, e.clientY), sliding: false, steps: 0 };
     h.timer = window.setTimeout(() => {
       h.opened = true;
-      openMenu(false);
+      const g = geom();
+      openMenu(false, { x: h.x - g.cx, y: h.y - g.cy });
     }, TAP_MS);
     hold.current = h;
   };
-  const onSideMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onSideMove = (e: ReactPointerEvent<Element>) => {
     const h = hold.current;
-    if (!h || e.pointerId !== h.id || !h.opened) return;
-    const c = sideCentre();
-    setHot(itemAt(items, e.clientX - c.x, e.clientY - c.y));
+    if (!h || e.pointerId !== h.id) return;
+    if (h.opened) {
+      setHot(itemAt(items, e.clientX - h.x, e.clientY - h.y));
+      return;
+    }
+    if (!h.sliding && Math.hypot(e.clientX - h.x, e.clientY - h.y) < TAP_PX) return;
+    if (!h.sliding) {
+      h.sliding = true;
+      clearTimeout(h.timer); // a slide never opens the menu
+    }
+    // Round the orb: clockwise (up the arc) is up the list
+    let d = angleOf(e.clientX, e.clientY) - h.deg;
+    d = ((d + 540) % 360) - 180;
+    moveGrip(Math.max(-GRIP_DEG, Math.min(GRIP_DEG, d)), false);
+    const steps = Math.trunc(d / STEP_DEG);
+    while (h.steps !== steps) {
+      const dir = steps > h.steps ? 1 : -1;
+      h.steps += dir;
+      slideStep(dir > 0 ? -1 : 1);
+    }
   };
-  const onSideUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onSideUp = (e: ReactPointerEvent<Element>) => {
     const h = hold.current;
     if (!h || e.pointerId !== h.id) return;
     hold.current = null;
@@ -306,13 +372,17 @@ export default function OrbStick() {
       /* already released */
     }
     const up = e.type === "pointerup";
+    if (h.sliding) {
+      moveGrip(0, true);
+      if (h.steps) slideDone();
+      return;
+    }
     if (!h.opened) {
       if (up) press("side");
       return;
     }
     // Let go on an item: pick it; in the middle: the menu stays open
-    const c = sideCentre();
-    const i = up ? itemAt(items, e.clientX - c.x, e.clientY - c.y) : null;
+    const i = up ? itemAt(items, e.clientX - h.x, e.clientY - h.y) : null;
     if (i !== null) {
       flash("side");
       closeMenu(false);
@@ -321,10 +391,16 @@ export default function OrbStick() {
     } else if (!up) closeMenu(false);
     else setHot(null);
   };
-  // Keys: Enter / Space taps; holding one, ↑, or the menu key opens the menu
+  // Keys: Enter / Space click; ↑ / ↓ slide a step; holding Enter / Space, or the menu key, opens the menu
   const onSideKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     const tapKey = e.key === "Enter" || e.key === " ";
-    if ((tapKey && e.repeat) || e.key === "ArrowUp" || e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !menuOpen) {
+      e.preventDefault();
+      slideStep(e.key === "ArrowUp" ? -1 : 1);
+      slideDone();
+      return;
+    }
+    if ((tapKey && e.repeat) || e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
       e.preventDefault();
       if (tapKey) keyHeld.current = true;
       if (!menuOpen) openMenu(true);
@@ -476,13 +552,19 @@ export default function OrbStick() {
         <PressBurst />
       </button>
 
-      {/* The side: Cori (a tap: the game asks her, the site calls her over; hold: her menu) */}
+      {/* Cori's arc: the band up the ring's upper left (slide it; it's one control with the ? below) */}
+      {radius > 0 && <CoriArc radius={radius} lit={lit === "side"} hidden={transmitting} gripRef={gripRef}
+        onPointerDown={onSideDown} onPointerMove={onSideMove} onPointerUp={onSideUp} onPointerCancel={onSideUp} />}
+      {/* Her ? at the arc's foot (a click: the site calls her over, the game disengages; slide: steps; hold: her menu) */}
       <button
         ref={sideRef}
         type="button"
         data-orb-button=""
         data-cori-button=""
-        aria-label={hasNew ? "Cori (hold for her menu), new in the Index" : "Cori (hold for her menu)"}
+        aria-label={
+          (playing ? "Cori: disengage (arrows: Nearby; hold: her menu)" : "Cori: call her over (arrows: entries; hold: her menu)") +
+          (hasNew ? ", new in the Index" : "")
+        }
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onPointerDown={onSideDown}
@@ -518,12 +600,87 @@ export default function OrbStick() {
           className="pointer-events-none absolute top-[calc(50%-26px)] right-[calc(100%+48px)] size-2 rounded-full bg-signal shadow-[0_0_6px_var(--color-signal)]"
         />
       )}
-      {/* Her menu, centred on the ? */}
-      <div className="pointer-events-none absolute top-1/2 right-[calc(100%+30px)] size-0 [&_[role=menuitem]]:pointer-events-auto">
+      {/* Her menu, rising from where the hold went down (from the keyboard: the ?) */}
+      <div
+        style={menuAt ? { left: `calc(50% + ${menuAt.x}px)`, top: `calc(50% + ${menuAt.y}px)` } : undefined}
+        className={cn(
+          "pointer-events-none absolute size-0 [&_[role=menuitem]]:pointer-events-auto",
+          !menuAt && "top-1/2 right-[calc(100%+30px)]",
+        )}
+      >
         <AnimatePresence>
           {menuOpen && <CoriMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} />}
         </AnimatePresence>
       </div>
     </div>
+  );
+}
+
+/**
+ * Cori's arc, drawn: a band ARC_W px wide, ARC_OUT px out from the ring, from
+ * the ? (ARC_FROM, under the ? button) to ARC_TO (phones: ARC_TO_PHONE), with a grip of three ticks
+ * mid-way that the slider turns a little (OrbStick moves it by `gripRef`).
+ * The band takes the pointer (its own shape only); the keyboard has the ?.
+ */
+function CoriArc({
+  radius, lit, hidden, gripRef, ...handlers
+}: {
+  radius: number;
+  lit: boolean;
+  hidden: boolean;
+  gripRef: RefObject<SVGGElement | null>;
+  onPointerDown: (e: ReactPointerEvent<Element>) => void;
+  onPointerMove: (e: ReactPointerEvent<Element>) => void;
+  onPointerUp: (e: ReactPointerEvent<Element>) => void;
+  onPointerCancel: (e: ReactPointerEvent<Element>) => void;
+}) {
+  const to = radius < 80 ? ARC_TO_PHONE : ARC_TO; // the phone orb is 136 px
+  const rc = radius + ARC_OUT, h = ARC_W / 2, ro = rc + h, ri = rc - h, S = Math.ceil(ro + 4);
+  const p = (deg: number, r: number) => {
+    const q = polar(deg, r);
+    return `${q.x.toFixed(2)} ${q.y.toFixed(2)}`;
+  };
+  // The band starts where its edges meet the ?'s rim (22 px radius), square
+  // there with no edge line (it runs under the ?), and ends round
+  const from = ARC_FROM + (Math.sqrt(22 * 22 - h * h) / rc) * (180 / Math.PI);
+  const edge =
+    `M ${p(from, ro)} A ${ro} ${ro} 0 0 1 ${p(to, ro)} A ${h} ${h} 0 0 1 ${p(to, ri)} ` +
+    `A ${ri} ${ri} 0 0 0 ${p(from, ri)}`;
+  const band = `${edge} Z`;
+  // The grip sits mid-way along what shows past the ?
+  const mid = (from + to) / 2;
+  return (
+    <svg
+      aria-hidden="true"
+      data-orb-button=""
+      viewBox={`${-S} ${-S} ${2 * S} ${2 * S}`}
+      width={2 * S}
+      height={2 * S}
+      style={{ left: `calc(50% - ${S}px)`, top: `calc(50% - ${S}px)` }}
+      className={cn(
+        "pointer-events-none absolute overflow-visible transition-opacity duration-(--duration-slow)",
+        hidden && "opacity-0",
+      )}
+    >
+      <path
+        d={band}
+        {...handlers}
+        onContextMenu={(e) => e.preventDefault()}
+        style={{ pointerEvents: hidden ? "none" : "fill", fill: "color-mix(in srgb, var(--color-void) 35%, transparent)" }}
+      />
+      <path
+        d={edge}
+        fill="none"
+        className={cn(
+          "pointer-events-none stroke-flame transition-[filter] duration-(--duration-fast)",
+          lit && "drop-shadow-[0_0_6px_var(--color-flame)]",
+        )}
+      />
+      <g ref={gripRef} className="pointer-events-none stroke-flame/80" strokeLinecap="round">
+        {[-4, 0, 4].map((o) => (
+          <line key={o} x1={polar(mid + o, ri + 6).x} y1={polar(mid + o, ri + 6).y} x2={polar(mid + o, ro - 6).x} y2={polar(mid + o, ro - 6).y} />
+        ))}
+      </g>
+    </svg>
   );
 }
