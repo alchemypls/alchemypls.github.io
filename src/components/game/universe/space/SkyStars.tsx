@@ -74,8 +74,28 @@ void main() {
 }
 `;
 
-/** public/data/sky_stars.json: flat [x°, y°, mag, class, …]. */
-export interface SkyStarData { magLimit: number; stars: number[] }
+/** The background catalogue, flat [x°, y°, mag, class, …]. */
+export interface SkyStarData { stars: Float32Array }
+
+/**
+ * public/data/sky_stars.bin (src/scripts/generate_sky_stars.mjs): packed
+ * little-endian columns for n stars, Int16 x·100, Int16 y·100, Uint8 mag·10,
+ * Uint8 class.
+ */
+export async function fetchSkyStars(url = "/data/sky_stars.bin"): Promise<SkyStarData> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const v = new DataView(await res.arrayBuffer());
+  const n = Math.floor(v.byteLength / 6);
+  const stars = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    stars[i * 4] = v.getInt16(i * 2, true) / 100;
+    stars[i * 4 + 1] = v.getInt16(n * 2 + i * 2, true) / 100;
+    stars[i * 4 + 2] = v.getUint8(n * 4 + i) / 10;
+    stars[i * 4 + 3] = v.getUint8(n * 5 + i);
+  }
+  return { stars };
+}
 
 /** `field`: where to draw (degrees) — stars outside it are left out. */
 export default function SkyStars({ data, field }: { data: SkyStarData; field: SkyField }) {

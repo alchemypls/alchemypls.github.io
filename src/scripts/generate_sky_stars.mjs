@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * Regenerates public/data/sky_stars.json — the real background sky.
+ * Regenerates public/data/sky_stars.bin — the real background sky.
  *
  * Every catalogue star (HYG, via src/data/game_universe.json) down to MAG_LIMIT within
  * the play field (the node stars plus a margin), minus the playable node stars (those are
  * drawn as suns by the game).
  *
- * Output: { magLimit, stars: [x, y, mag, cls, x, y, mag, cls, …] } flat, with
+ * Output: packed little-endian columns for n stars, one after another
+ * (gzips to ~130 KB; the old flat JSON was 215 KB gzipped and ~15 ms to
+ * parse): Int16 x·100, Int16 y·100, Uint8 mag·10, Uint8 cls; read by
+ * fetchSkyStars (game/universe/space/SkyStars.tsx). With
  *   x = -(raAdj * 15), y = dec   (degrees, pre-scale — × SCALE=2 for world units,
  *                                 the same projection as autumn_stars.tsx)
  *   cls = spectral class index: 0 O, 1 B, 2 A, 3 F, 4 G, 5 K, 6 M (G if unknown)
@@ -49,5 +52,13 @@ for (const s of universe) {
   n++;
 }
 
-writeFileSync(resolve(ROOT, 'public/data/sky_stars.json'), JSON.stringify({ magLimit: MAG_LIMIT, stars: out }));
+/** Planar columns: x, y (Int16 ·100), mag (Uint8 ·10), cls (Uint8). */
+const buf = Buffer.alloc(n * 6);
+for (let i = 0; i < n; i++) {
+  buf.writeInt16LE(Math.round(out[i * 4] * 100), i * 2);
+  buf.writeInt16LE(Math.round(out[i * 4 + 1] * 100), n * 2 + i * 2);
+  buf.writeUInt8(Math.round(out[i * 4 + 2] * 10), n * 4 + i);
+  buf.writeUInt8(out[i * 4 + 3], n * 5 + i);
+}
+writeFileSync(resolve(ROOT, 'public/data/sky_stars.bin'), buf);
 console.log(`${n} stars to mag ${MAG_LIMIT} in x ${box.x0.toFixed(0)}…${box.x1.toFixed(0)}, y ${box.y0.toFixed(0)}…${box.y1.toFixed(0)}`);

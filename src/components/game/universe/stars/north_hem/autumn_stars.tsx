@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from "react";
 import { GameStar } from "../../../types";
 import ConstellationZones, { ZoneData } from "../ConstellationZones";
 import DSOLayer, { DSOData } from "../../space/DSOLayer";
-import SkyStars, { SkyStarData } from "../../space/SkyStars";
+import SkyStars, { fetchSkyStars, SkyStarData } from "../../space/SkyStars";
 import MilkyWay from "../../space/MilkyWay";
 import Cirrus from "../../space/Cirrus";
 import NebulaField from "../../space/NebulaField";
@@ -36,7 +36,7 @@ function loadUniverseData() {
     fetchJson<GameStar[]>('/data/autumn_nodes.json'),
     fetchJson<ZoneData[]>('/data/constellation_zones.json'),
     fetchJson<{ features?: ConstellationFeature[] }>('/data/constellations.json'),
-    fetchJson<SkyStarData>('/data/sky_stars.json'),
+    fetchSkyStars(),
     fetchJson<DSOData[]>('/data/autumn_dsos.json'),
   ]).then(([nodes, zones, consts, sky, dsos]) => ({
     nodes,

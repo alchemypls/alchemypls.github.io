@@ -5,7 +5,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import MilkyWay from "../universe/space/MilkyWay";
 import Cirrus from "../universe/space/Cirrus";
 import NebulaField, { NEBULAE, bakeExtent } from "../universe/space/NebulaField";
-import SkyStars, { SkyStarData } from "../universe/space/SkyStars";
+import SkyStars, { fetchSkyStars, SkyStarData } from "../universe/space/SkyStars";
 import DSOLayer, { DSOData } from "../universe/space/DSOLayer";
 import { FIELD_BG_MARGIN_DEG, GAME_UNITS_PER_DEGREE, growField, projectSky, skyField } from "../sim/sky";
 import { GameStar } from "../types";
@@ -37,7 +37,8 @@ export default function NebulaSandbox() {
   // the URL during render would differ from the server's HTML; nothing draws
   // before the data arrives, so the view is right on the first frame)
   useEffect(() => {
-    Promise.all(["/data/autumn_nodes.json", "/data/sky_stars.json", "/data/autumn_dsos.json"].map((u) => fetch(u).then((r) => r.json())))
+    const json = (u: string) => fetch(u).then((r) => r.json());
+    Promise.all([json("/data/autumn_nodes.json"), fetchSkyStars(), json("/data/autumn_dsos.json")])
       .then(([nodes, sky, dsos]) => {
         const q = new URLSearchParams(window.location.search);
         const n = (k: string, d: number) => (q.get(k) != null ? Number(q.get(k)) : d);

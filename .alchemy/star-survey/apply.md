@@ -560,3 +560,14 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - the original mp3 and `recording.ts` are unchanged.
 
 - **Sound wakes only on a real gesture** (2026-12-02): `shared/lib/sound.ts` creates/resumes the AudioContext only while `navigator.userActivation.isActive`, and also listens on `pointerup` and `click`. A browser-shortcut keydown or a touch's `pointerdown` isn't a gesture, so the context was made suspended ("The AudioContext was not allowed to start"), and on touch screens nothing it listened to ever counted. Checked in Chrome with the gesture-required autoplay policy: mouse click and touch tap both start it running, no warning.
+
+## Perf plan, last items (2026-12-05)
+
+- **Debris canvas sized to what it draws** (`shared/ui/effects/debris.ts`): it was a full-screen fixed canvas from the first crack on, and compositing it cost ~3.5 ms a frame even while still. Now it covers the open cracks' hosts and the falling code (12 px of room, snapped to a 64 px grid so falling code reallocates it a few times, not every frame), drawn in viewport px through a translated transform, and `display: none` when nothing is cracked or falling. Checked headless on a prod build: a rail crack opened a 128×128 canvas that grew to 128×448 as its code fell, back to 128×128, then hidden on repair; the bits were drawn inside it ~120 px under the rail.
+- **Lighter first load**:
+  - Constellation names are drawn once to a canvas in the page's own Rajdhani 700 and shown on a plane (`ConstellationZones.tsx` `ZoneLabel`). drei's `Text` brought troika (248 KB, 85 KB gzipped) and its own font file; both are gone (`public/fonts/` removed). Checked: the labels render in place.
+  - The background catalogue is packed binary (`public/data/sky_stars.bin`, planar Int16/Int16/Uint8/Uint8 columns, `fetchSkyStars` in `SkyStars.tsx`): 215 KB raw / ~131 KB gzipped, was 657 KB JSON / 215 KB gzipped and ~14 ms to parse. Value for value identical to the old JSON (35,820 stars, 0 mismatches).
+  - Not done: the Opening's own deadline (R7). The owner is redesigning the loading screen.
+- **Milky Way haze**: already baked to a texture; measured ~0 ms (results-site-remains). Nothing left to do there.
+- **Firework sprites at 1×**: tried and reverted. In a four-run A/B of the show (1.5× / 1× alternating, prod build, Intel UHD) 1× was no faster (the show's fps varies far more by moment than by sprite size), so the sharper 1.5× stays.
+- **Cori**: on a selected entry she sits beside its left edge, level with its first line (`"side"` perch), instead of on its top edge, where she looked to be on the entry above. The site landing lines marked Done in the sheet (Work, Skills, Projects, Open Source, Play) are in; each section's line is said the first time she lands there in a visit, since a tap of ? now calls her on every entry.
