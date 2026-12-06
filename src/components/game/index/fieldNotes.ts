@@ -1,6 +1,6 @@
 /**
  * Field notes (the Index's fourth tab): the moth's own pages, the place for
- * Townsperson#B to show some character. The owner's writing: three notes,
+ * C.A.L.E.B (Celestial Atlas & Lunar Exploration Bureau) to show some character. The owner's writing: three notes,
  * each unlocked by a number of constellations charted, the owner's poem in
  * three parts closing them (owner, 2026-11-26). Nothing here until the owner
  * writes it; the tab only shows once a written note is unlocked.
