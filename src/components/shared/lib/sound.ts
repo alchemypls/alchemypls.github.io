@@ -44,6 +44,14 @@ const PIANO_LIFT = 2.5;
 const PIANO_TONE_HZ = 2800;
 /** The damper: a held note fades with this time constant (s) once let go. */
 const DAMP = 0.08;
+/**
+ * The unlocks' notes (owner, 2026-12-07: "softer, with a touch of fading
+ * echo, resonant; it's very sharp"): darker, the hammer eased in, let ring,
+ * and sent to the space (an echo and a short hall) besides the dry note.
+ */
+const NOTE = { tone: 1500, attack: 0.025, damp: 0.45, gain: 0.15, send: 0.55 } as const;
+/** The space: an echo (s apart, each this much quieter, darker each time) and a hall (s long), at these levels. */
+const ECHO_S = 0.34, ECHO_FB = 0.3, ECHO_TONE = 1400, ECHO_WET = 0.28, HALL_S = 2.4, HALL_WET = 0.32;
 
 interface SoundState {
   muted: boolean;
@@ -63,6 +71,8 @@ export const useSound = create<SoundState>((set, get) => ({
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let songBus: GainNode | null = null;
+/** Where the unlocks' notes go for their echo and hall (to the master, so tails outlive a stop; mute still cuts them). */
+let spaceSend: GainNode | null = null;
 let voices = 0;
 const lastPlayed = new Map<CueId, number>();
 const piano = new Map<number, AudioBuffer>();
@@ -96,6 +106,7 @@ function wake() {
     songBus = ctx.createGain();
     songBus.connect(master);
     listen(songBus);
+    spaceSend = makeSpace(ctx, master);
     loadPiano(ctx);
   }
   if (ctx.state === "suspended") void ctx.resume();
@@ -122,11 +133,49 @@ function envelope(c: AudioContext, at: number, peak: number, attack: number, dur
   return g;
 }
 
+/** The space the unlocks ring in: an echo that darkens as it fades, and a short hall. Returns its input. */
+function makeSpace(c: AudioContext, out: AudioNode): GainNode {
+  const send = c.createGain();
+  // Echo: a delay feeding back through a low-pass, so each repeat is softer and duller
+  const delay = c.createDelay(1);
+  delay.delayTime.value = ECHO_S;
+  const fb = c.createGain();
+  fb.gain.value = ECHO_FB;
+  const dark = c.createBiquadFilter();
+  dark.type = "lowpass";
+  dark.frequency.value = ECHO_TONE;
+  const echo = c.createGain();
+  echo.gain.value = ECHO_WET;
+  send.connect(delay);
+  delay.connect(dark).connect(fb).connect(delay);
+  dark.connect(echo).connect(out);
+  // Hall: decaying noise as the impulse (stereo, each side its own), darkened after
+  const len = Math.round(c.sampleRate * HALL_S);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  }
+  const hall = c.createConvolver();
+  hall.buffer = ir;
+  const hallTone = c.createBiquadFilter();
+  hallTone.type = "lowpass";
+  hallTone.frequency.value = 2200;
+  const hallWet = c.createGain();
+  hallWet.gain.value = HALL_WET;
+  send.connect(hall).connect(hallTone).connect(hallWet).connect(out);
+  return send;
+}
+
+/** How a piano note is shaped: low-pass (Hz), fade-in (s), damper (s), and its send to the space (0 = dry). */
+type Shape = { tone: number; attack: number; damp: number; send: number };
+const CUE_SHAPE: Shape = { tone: PIANO_TONE_HZ, attack: 0, damp: DAMP, send: 0 };
+
 /**
  * A piano note: `midi` held from `at` for `dur` s, then damped. False when
  * no sample is near enough yet (still loading), so the caller can fall back.
  */
-function pianoVoice(c: AudioContext, out: AudioNode, midi: number, at: number, dur: number, peak: number): boolean {
+function pianoVoice(c: AudioContext, out: AudioNode, midi: number, at: number, dur: number, peak: number, shape: Shape = CUE_SHAPE): boolean {
   let best = -1;
   for (const m of piano.keys()) if (best < 0 || Math.abs(m - midi) < Math.abs(best - midi)) best = m;
   if (best < 0 || Math.abs(best - midi) > 2) return false;
@@ -137,16 +186,25 @@ function pianoVoice(c: AudioContext, out: AudioNode, midi: number, at: number, d
   src.playbackRate.value = rate;
   const lp = c.createBiquadFilter();
   lp.type = "lowpass";
-  lp.frequency.value = PIANO_TONE_HZ;
+  lp.frequency.value = shape.tone;
   lp.Q.value = 0.5;
   const g = c.createGain();
-  g.gain.setValueAtTime(peak * PIANO_LIFT, at);
-  g.gain.setTargetAtTime(0, at + dur, DAMP);
+  if (shape.attack > 0) {
+    // The hammer eased in: softer onset, no click
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(peak * PIANO_LIFT, at + shape.attack);
+  } else g.gain.setValueAtTime(peak * PIANO_LIFT, at);
+  g.gain.setTargetAtTime(0, at + dur, shape.damp);
   src.connect(lp).connect(g).connect(out);
+  if (shape.send > 0 && spaceSend) {
+    const s = c.createGain();
+    s.gain.value = shape.send;
+    g.connect(s).connect(spaceSend);
+  }
   voices++;
   src.onended = () => { voices--; };
   src.start(at);
-  src.stop(Math.min(at + dur + DAMP * 6, at + buf.duration / rate));
+  src.stop(Math.min(at + dur + shape.damp * 6, at + buf.duration / rate));
   return true;
 }
 
@@ -190,12 +248,12 @@ export function audioNow(): number | null {
  * long, on the soft piano (a music-box synth until its samples load). Does
  * nothing when muted.
  */
-export function playNote(midi: number, at: number, dur: number, gain = 0.22) {
+export function playNote(midi: number, at: number, dur: number, gain: number = NOTE.gain) {
   if (!ctx || !songBus || ctx.state !== "running" || useSound.getState().muted) return;
   if (voices >= MAX_VOICES) return;
   if (process.env.NODE_ENV !== "production") { const w = window as unknown as { __notes?: number }; w.__notes = (w.__notes ?? 0) + 1; }
   // Held a little past its length, like a light pedal
-  if (pianoVoice(ctx, songBus, midi, at, Math.max(0.25, dur) + 0.15, gain)) return;
+  if (pianoVoice(ctx, songBus, midi, at, Math.max(0.25, dur) + 0.15, gain, NOTE)) return;
   const f = 440 * Math.pow(2, (midi - 69) / 12);
   const len = Math.max(0.25, dur) + 0.5;
   const g = envelope(ctx, at, gain, 0.006, len);
