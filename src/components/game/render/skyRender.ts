@@ -103,6 +103,8 @@ export interface RenderScene {
   mothScale?: number;
   /** The feed's projection on the moth and the butterfly (Avatars); none in the sandboxes. */
   proj?: { moth: AvatarProjection; bfly: AvatarProjection; line: AvatarProjection };
+  /** The constellations' red strings, 0–1 (default 1): the finale's tour dims them under its own. */
+  strings?: number;
 }
 
 function frame(s: RenderScene) {
@@ -405,7 +407,8 @@ export function drawStrings(ctx: CanvasRenderingContext2D, s: RenderScene) {
       // Projected: 90% like the UI's overlay, and now and then one drops out
       // (mostly a crack: a stretch goes and its code spills; else a flicker)
       const drop = pl ? markDrop(`string:${k}`, k, pl.time, pl.still, STRING_RGB) : { a: 1, crack: null };
-      const alpha = (s.tuning.lineHint + (1 - s.tuning.lineHint) * ease) * (pl ? 0.9 * drop.a : 1);
+      const alpha = (s.tuning.lineHint + (1 - s.tuning.lineHint) * ease) * (pl ? 0.9 * drop.a : 1) * (s.strings ?? 1);
+      if (alpha <= 0.002) return;
       const a = w.stars[i], b = w.stars[j];
       if (!a || !b || !segmentOnScreen(v, a, b, R(Math.hypot(b.x - a.x, b.y - a.y)) * s.tuning.lineSag)) return;
       // End just inside each flame's bright core so the star sits on top

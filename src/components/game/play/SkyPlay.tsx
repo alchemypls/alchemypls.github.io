@@ -143,6 +143,9 @@ function avatarProjection(
   };
 }
 
+/** The red strings during the finale's tour (0–1), and how fast they go there and back (time constant, s). */
+const STRINGS_ON_SHOW = 0.15, STRINGS_FADE = 0.6;
+
 /** How long after her offer a click of her arc (or C) takes it up instead of asking her (ms). */
 const OFFER_MS = 15000;
 
@@ -235,6 +238,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
      * scene on screen (-1 before the first).
      */
     show: null as { scenes: CodaScene[]; last: number; cur: number } | null,
+    /** The red strings' level (0–1): down to STRINGS_ON_SHOW while the tour plays, back up after (owner, 2026-12-07). */
+    strings: 1,
     /** Is the Index complete? (checked when the log changes) */
     indexDone: false,
     /** When Cori offered the finale this session (performance.now() ms): 0 not yet, −1 taken up. */
@@ -727,8 +732,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, v.w, v.h);
     }
+    // The tour: the finished constellations' strings dim under its own, and fade back after
+    g.strings += ((g.show ? STRINGS_ON_SHOW : 1) - g.strings) * (1 - Math.exp(-Math.min(0.1, delta) / STRINGS_FADE));
     const scene = {
-      world: w, fx: g.fx, tuning: TUNING, view: v,
+      world: w, fx: g.fx, tuning: TUNING, view: v, strings: g.strings,
       starClass, flames: g.flames, warp: g.warp,
       // Moth + butterfly: mothSpan / bflySpan px at the default zoom, scaling with it
       spriteScale: v.scale / PLAY_PX_PER_UNIT,
