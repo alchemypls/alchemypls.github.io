@@ -8,9 +8,11 @@
  * The unlocks share the piece out by beats (quarter notes):
  * - a star's firework: 1 beat (one melody note);
  * - a sight scanned: 3 beats (a bar);
- * - a constellation charted: the rest shared evenly — with 143 stars,
- *   30 sights and 13 constellations that's exactly 14 beats each, so the
- *   186 unlocks cover the 415 beats whatever order they come in.
+ * - a constellation charted: one note, after a beat's rest, left to ring
+ *   (owner, 2026-12-07: a one-note finish, not a jingle; for Triangulum
+ *   "bing-bing-bing--bing"). Before, it shared out the rest of the piece
+ *   (14 beats each). Now the 186 unlocks play 246 of the 415 beats, so the
+ *   piece isn't finished by the time the Index is; the finale plays it whole.
  * Field notes don't play.
  *
  * Notes go through a queue pumped every frame (`pumpSong`), so a chain of
@@ -28,22 +30,20 @@ export type SlotKind = "star" | "constellation" | "sight";
 const SPB = 60 / ETUDE_BPM;
 const STAR_BEATS = 1;
 const SIGHT_BEATS = 3;
+/** A constellation's finish: its one note's beat, the rest before it, how long it rings (beats). */
+const CHART_BEATS = 1, CHART_REST = 1, CHART_RING = 2;
 /** Past this much waiting music (s), unlocks play faster until it catches up. */
 const BACKLOG = 3;
 /** Schedule notes this far ahead (s). */
 const LOOKAHEAD = 1;
 
-let totals: Record<SlotKind, number> = { star: 143, constellation: 13, sight: 30 };
-/** How many of each there are in this sky (SkyPlay, at load). */
-export function setSongTotals(t: Record<SlotKind, number>) { totals = t; }
 
 export const slotKind = (key: string): SlotKind => (key[0] === "p" ? "star" : key[0] === "c" ? "constellation" : "sight");
 
 function beatsFor(kind: SlotKind): number {
   if (kind === "star") return STAR_BEATS;
   if (kind === "sight") return SIGHT_BEATS;
-  const rest = ETUDE_BEATS - totals.star * STAR_BEATS - totals.sight * SIGHT_BEATS;
-  return Math.max(SIGHT_BEATS, rest / Math.max(1, totals.constellation));
+  return CHART_BEATS;
 }
 
 /** The stretch of the piece (beats [b0, b1)) the k-th unlock in `order` plays. */
@@ -69,12 +69,23 @@ function notesIn(b0: number, b1: number): { t: number; m: number; d: number }[] 
 const queue: { m: number; at: number; d: number }[] = [];
 let cursor = 0;
 
-/** Play beats [b0, b1) after whatever's already queued. */
-function queueSpan(b0: number, b1: number) {
+/**
+ * Play beats [b0, b1) after whatever's already queued. `finish`: a
+ * constellation's, only the stretch's first note, after CHART_REST beats'
+ * rest, ringing CHART_RING beats.
+ */
+function queueSpan(b0: number, b1: number, finish = false) {
   const now = audioNow();
   if (now === null) return;
-  const start = Math.max(now + 0.03, cursor);
+  let start = Math.max(now + 0.03, cursor);
   const rate = start - now > BACKLOG ? 1.5 : 1;
+  if (finish) {
+    start += (CHART_REST * SPB) / rate;
+    const n = notesIn(b0, b1)[0];
+    queue.push({ m: n.m, at: start, d: (CHART_RING * SPB) / rate });
+    cursor = start + (CHART_RING * SPB) / rate;
+    return;
+  }
   for (const n of notesIn(b0, b1)) queue.push({ m: n.m, at: start + ((n.t - b0) * SPB) / rate, d: (n.d * SPB) / rate });
   cursor = start + ((b1 - b0) * SPB) / rate;
 }
@@ -103,7 +114,7 @@ export function songUnlock(key: string) {
   const k = log.addToSong(key);
   if (k === null) return;
   const [b0, b1] = spanAt(useSurveyLog.getState().song, k);
-  queueSpan(b0, b1);
+  queueSpan(b0, b1, slotKind(key) === "constellation");
 }
 
 const clock = (audio: boolean) => (audio ? audioNow() ?? performance.now() / 1000 : performance.now() / 1000);

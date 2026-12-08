@@ -585,3 +585,4 @@ Owner's mock-up: the orb's ? grows into a band up the ring's upper left (9 o'clo
 
 ## Sounds cut to the song (2026-12-06)
 Owner: "take off all the sounds except unlocks and the finale". Every cue in `shared/lib/cues.ts` is off (`CUES_ON` is empty; `playCue` returns early): silk, slam, Cori talking, scanner, Nearby, Index/menu, beam, site UI. Still sounding: the étude stretches on unlocks (star fireworks, constellations charted, sights scanned) and the finale, both through `game/song/song.ts`. A star scanned into the Index (scan.logged) was a cue, so it's quiet now. To bring one back, add its id to `CUES_ON`.
+- Constellation charted (2026-12-07, owner): one note, not a jingle ("bing-bing-bing--bing" for Triangulum): a beat's rest after its stars' pops, then the next melody note, ringing 2 beats. It used to play 14 beats. The unlocks now play 246 of the étude's 415 beats, so the piece isn't finished when the Index is; the finale still plays the whole recording.
