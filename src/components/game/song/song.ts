@@ -1,93 +1,70 @@
 /**
- * The survey's song (owner, 2026-11-27): Chopin's Étude Op. 25 No. 5, one
- * stretch per unlock, in the order the player unlocks things, so finishing
- * the Index plays the whole piece once. Then Cori plays it start to end
- * with a full firework display (the finale, run from SkyPlay), on Edward
- * Neeman's recording (song/recording.ts).
+ * The survey's music. Unlocks (owner, 2026-12-07): any piano notes, as long
+ * as they sound whole. Only the finale has to be Chopin (Étude Op. 25 No. 5,
+ * on Edward Neeman's recording: song/recording.ts, run from SkyPlay).
  *
- * The unlocks share the piece out by beats (quarter notes):
- * - a star's firework: 1 beat (one melody note);
- * - a sight scanned: 3 beats (a bar);
- * - a constellation charted: one note, after a beat's rest, left to ring
- *   (owner, 2026-12-07: a one-note finish, not a jingle; for Triangulum
- *   "bing-bing-bing--bing"). Before, it shared out the rest of the piece
- *   (14 beats each). Now the 186 unlocks play 246 of the 415 beats, so the
- *   piece isn't finished by the time the Index is; the finale plays it whole.
- * Field notes don't play.
+ * - A constellation's chain: one note per star's firework, a short phrase in
+ *   the étude's key (E minor) sized to its stars, bars of three rising
+ *   through Em, C, Am and B, so the last star lands on D#; then, after a
+ *   beat's rest, its charting plays the finish: E, left to ring. Triangulum
+ *   (3 stars): F#, B, D# … E ("bing-bing-bing--bing", the owner's).
+ * - A sight scanned: E, G, B up, the chord on its own.
+ * Each plays once ever (the survey log's `song`). Field notes don't play.
+ * (Before: every unlock played the next stretch of the étude, which cut
+ * phrases off mid-way.)
  *
  * Notes go through a queue pumped every frame (`pumpSong`), so a chain of
  * pops plays in tempo one after another instead of all at once.
  */
 
-import { ETUDE, ETUDE_BEATS, ETUDE_BPM } from "./etude";
 import { RECORDING } from "./recording";
 import { audioNow, loadRecording, playNote, playRecording, stopNotes } from "@/components/shared/lib/sound";
 import { useSurveyLog } from "@/store/surveyLog";
 
-export type SlotKind = "star" | "constellation" | "sight";
-
-/** Seconds per beat at the edition's tempo. */
-const SPB = 60 / ETUDE_BPM;
-const STAR_BEATS = 1;
-const SIGHT_BEATS = 3;
-/** A constellation's finish: its one note's beat, the rest before it, how long it rings (beats). */
-const CHART_BEATS = 1, CHART_REST = 1, CHART_RING = 2;
+/** Seconds per beat (the étude's quarter = 184). */
+const SPB = 60 / 184;
 /** Past this much waiting music (s), unlocks play faster until it catches up. */
 const BACKLOG = 3;
 /** Schedule notes this far ahead (s). */
 const LOOKAHEAD = 1;
+/** The finish: the beats' rest before it, how long it rings (beats), the note (E5). */
+const FINISH_REST = 1, FINISH_RING = 2, FINISH = 76;
 
+/** The bars a chain's phrase is made of (MIDI, rising), from its end back: B, Am, C, Em, then round again. */
+const BARS_FROM_END: readonly (readonly number[])[] = [
+  [66, 71, 75], // B: F# B D#, up to the leading note
+  [69, 72, 76], // Am
+  [64, 67, 72], // C
+  [64, 67, 71], // Em
+];
 
-export const slotKind = (key: string): SlotKind => (key[0] === "p" ? "star" : key[0] === "c" ? "constellation" : "sight");
-
-function beatsFor(kind: SlotKind): number {
-  if (kind === "star") return STAR_BEATS;
-  if (kind === "sight") return SIGHT_BEATS;
-  return CHART_BEATS;
+/** A chain of `n` stars: its notes, in pop order. */
+export function chainPhrase(n: number): number[] {
+  const out: number[] = [];
+  for (let bar = 0; out.length < n; bar++) out.unshift(...BARS_FROM_END[bar % BARS_FROM_END.length]);
+  return out.slice(out.length - n); // a short first bar: its last notes
 }
 
-/** The stretch of the piece (beats [b0, b1)) the k-th unlock in `order` plays. */
-export function spanAt(order: readonly string[], k: number): [number, number] {
-  let b0 = 0;
-  for (let i = 0; i < k; i++) b0 += beatsFor(slotKind(order[i]));
-  const len = beatsFor(slotKind(order[k]));
-  b0 %= ETUDE_BEATS; // more unlocks than planned (a bigger sky): round again
-  return [b0, Math.min(ETUDE_BEATS, b0 + len)];
-}
+const SIGHT: readonly number[] = [64, 67, 71];
 
-/** The melody notes starting in [b0, b1); if none, the note still sounding at b0. */
-function notesIn(b0: number, b1: number): { t: number; m: number; d: number }[] {
-  const out = ETUDE.filter(([t]) => t >= b0 - 1e-6 && t < b1 - 1e-6).map(([t, m, d]) => ({ t, m, d }));
-  if (out.length) return out;
-  let held = ETUDE[0];
-  for (const n of ETUDE) { if (n[0] <= b0) held = n; else break; }
-  return [{ t: b0, m: held[1], d: Math.min(held[2], b1 - b0) }];
-}
+/** Each star (by game id, as in its p: key): its constellation and how many stars that has. SkyPlay sets it at load. */
+let starGroups = new Map<string, { group: string; size: number }>();
+export function setSongSky(stars: Map<string, { group: string; size: number }>) { starGroups = stars; }
 
 // ── The queue ──────────────────────────────────────────────────────────────
 
 const queue: { m: number; at: number; d: number }[] = [];
 let cursor = 0;
 
-/**
- * Play beats [b0, b1) after whatever's already queued. `finish`: a
- * constellation's, only the stretch's first note, after CHART_REST beats'
- * rest, ringing CHART_RING beats.
- */
-function queueSpan(b0: number, b1: number, finish = false) {
+/** Play `notes` (MIDI, `beats` long each) after whatever's queued, `rest` beats after it. */
+function queueNotes(notes: readonly number[], beats = 1, rest = 0) {
   const now = audioNow();
   if (now === null) return;
-  let start = Math.max(now + 0.03, cursor);
-  const rate = start - now > BACKLOG ? 1.5 : 1;
-  if (finish) {
-    start += (CHART_REST * SPB) / rate;
-    const n = notesIn(b0, b1)[0];
-    queue.push({ m: n.m, at: start, d: (CHART_RING * SPB) / rate });
-    cursor = start + (CHART_RING * SPB) / rate;
-    return;
-  }
-  for (const n of notesIn(b0, b1)) queue.push({ m: n.m, at: start + ((n.t - b0) * SPB) / rate, d: (n.d * SPB) / rate });
-  cursor = start + ((b1 - b0) * SPB) / rate;
+  const start0 = Math.max(now + 0.03, cursor);
+  const rate = start0 - now > BACKLOG ? 1.5 : 1;
+  const step = (beats * SPB) / rate, start = start0 + (rest * SPB) / rate;
+  notes.forEach((m, i) => queue.push({ m, at: start + i * step, d: step }));
+  cursor = start + notes.length * step;
 }
 
 /** Hand the next notes to the audio (call every frame). */
@@ -108,13 +85,25 @@ export function stopSong() {
   stopNotes();
 }
 
-/** Something was unlocked: log it in the song and play its stretch (once ever). */
+/** Something was unlocked (p: a star's firework, c: a constellation charted, o: a sight): its notes, once ever. */
 export function songUnlock(key: string) {
   const log = useSurveyLog.getState();
-  const k = log.addToSong(key);
-  if (k === null) return;
-  const [b0, b1] = spanAt(useSurveyLog.getState().song, k);
-  queueSpan(b0, b1, slotKind(key) === "constellation");
+  if (log.addToSong(key) === null) return;
+  if (key[0] === "c") queueNotes([FINISH], FINISH_RING, FINISH_REST);
+  else if (key[0] === "o") queueNotes(SIGHT);
+  else {
+    const at = starGroups.get(key.slice(2));
+    if (!at) return queueNotes([FINISH]);
+    // Its place in the chain: how many of its constellation's stars have played before it
+    const song = useSurveyLog.getState().song;
+    let k = 0;
+    for (const s of song) {
+      if (s === key) break;
+      if (s[0] === "p" && starGroups.get(s.slice(2))?.group === at.group) k++;
+    }
+    const phrase = chainPhrase(at.size);
+    queueNotes([phrase[Math.min(k, phrase.length - 1)]]);
+  }
 }
 
 const clock = (audio: boolean) => (audio ? audioNow() ?? performance.now() / 1000 : performance.now() / 1000);

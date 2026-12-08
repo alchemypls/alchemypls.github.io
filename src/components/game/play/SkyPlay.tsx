@@ -65,7 +65,7 @@ import { loadRecording, playCue } from "@/components/shared/lib/sound";
 import { RECORDING } from "../song/recording";
 import { CodaScene, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
 import { buildTour, sceneAt, showPose } from "../finale/tour";
-import { SHOW_TEMPO, endExcerpt, excerptTime, pumpSong, songUnlock, startExcerpt, stopSong } from "../song/song";
+import { SHOW_TEMPO, endExcerpt, excerptTime, pumpSong, setSongSky, songUnlock, startExcerpt, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -299,7 +299,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const charted = Object.keys(useSurveyLog.getState().constellations).filter((k) => sky.groups.has(k));
     g.world.run.charted = new Set(charted);
     for (const k of charted) for (const i of sky.groups.get(k) ?? []) useSurveyStore.getState().addScannedNode(sky.stars[i].gameId);
-    // The song: unlocks from before it existed
+    // The song: each star's constellation (its chain's phrase), and unlocks from before it existed
+    setSongSky(new Map([...sky.groups].flatMap(([group, idx]) => idx.map((i) => [String(sky.stars[i].gameId), { group, size: idx.length }] as const))));
     {
       const log = useSurveyLog.getState();
       const keys: string[] = [];
