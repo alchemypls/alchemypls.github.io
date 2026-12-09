@@ -12,9 +12,9 @@ import type { SectionId } from "@/components/home/sections";
  * an empty line are skipped in production and marked in development.
  */
 
-/** The welcome, as decided (Opening). */
+/** The welcome (the new-story script, 2026-12-08: she's the guide, the visitor her student). */
 export const WELCOME =
-  "Welcome. I'm C.O-R.I, Celestial Operations – Research and Information, steward of this sector. Let me show you the lay of the stars.";
+  "Welcome! I'm C.O-R.I, Celestial Operations – Research and Information, your guide to this sector of the night sky. Consider yourself enrolled! First, let me show you around.";
 
 export interface TourStop {
   id: string;
@@ -28,38 +28,42 @@ export interface TourStop {
 const ENTRY = "#content [role=tab][aria-selected=true], #content [aria-expanded=true]";
 const COMMS = "[data-cori-spot=résumé], [data-cori-spot=links]";
 
-/** The tour (Opening; lines: the owner's, 2026-11-25): welcome → orb → avatar → comms → rail → one entry → Play (the mission). */
+/**
+ * The tour (Opening): welcome → orb → avatar → comms → rail → one entry →
+ * Play (her first lesson). Lines: the sheet, Cori · Site (the new-story
+ * script, 2026-12-08: the owner is her creator, the visitor her student).
+ */
 export const TOUR: TourStop[] = [
   { id: "welcome", target: "[data-cori-spot=orb]", line: WELCOME },
   // The orb stop is two beats (the orb, then her avatar): one plate each
   {
     id: "orb",
     target: "[data-cori-spot=orb]",
-    line: "Here we have your O.R.B (Orbital Reconnaissance Bureau). It's your all in one comms device, HUD, scanner, and even celestial recon simulation. It's also my link to you!",
+    line: "Here we have your O.R.B (Orbital Reconnaissance Bureau). It's your all-in-one comms device, HUD, scanner, and even a celestial simulator for our lessons. It's also my link to you, so I can project myself right here!",
   },
   {
     id: "avatar",
     target: "[data-cori-spot=orb]",
-    line: "I can display my ORB interface with you! How do you like my Avatar!? Ah, the fleeting beauty of life, and is there nothing short yet so vibrant with color than earth's Butterflies!",
+    line: "How do you like my avatar!? Ah, the fleeting beauty of life... is there anything so short, yet so vibrant with color, as Earth's butterflies!",
   },
   {
     id: "comms",
     target: COMMS,
-    line: "Here we have the creator of this little device, I believe he is human, the data banks show rather little, but I did find some more of the important data links!",
+    line: "And these are my creator's links! He built me, and the O.R.B, and he's very proud of us both. His GitHub and résumé are right here, if you want to see what else he's made.",
   },
   // The rail: on its current dot (on the line, not over the label)
-  { id: "rail", target: "[data-cori-spot=rail]", line: "Ooo ooo, here we have our navigation rail, so if you are ever lost, look up(here). :D" },
+  { id: "rail", target: "[data-cori-spot=rail]", line: "Ooo ooo, here's our navigation rail. If you're ever lost, look up (here). :D" },
   {
     id: "entry",
     section: "work",
     target: ENTRY,
-    line: "Ic, Ic.... I don't understand what any of this means but it seems the ORB's creator has had a few other projects and work build....I think they do.... things...",
+    line: "My creator's projects and work! I've read every one... twice. I still don't understand half of them, but I'm very proud. Pick one and see!",
   },
   {
     id: "mission",
     section: "play",
     target: "[data-cori-spot=launch]",
-    line: "So I know I kinda just woke you up, and then bombarded you with text about some dude guy a few million light years away... but I kinda need help with something.... press the button? pls.... :*(",
+    line: "Okay, that's my creator's side of things. Now for the fun part: your first lesson! The autumn sky is waiting, and I have so many stars to show you. Press the button? Class is in session. :D",
   },
 ];
 
@@ -67,11 +71,11 @@ export const TOUR: TourStop[] = [
 /** `side`: she sits on its left edge, beside it (an entry: on its top edge she looked to be on the one above). */
 export const SPOTS: Record<SectionId, { target: string; line: string; weight: number; side?: boolean }[]> = {
   about: [{ target: COMMS, line: "Oh, look at these buttons, they look so important... so... pressable....", weight: 1 }],
-  work: [{ target: ENTRY, line: "Hmm, the creator's work logs... lots of humans helping other humans. I think that's what jobs are?", weight: 1, side: true }],
+  work: [{ target: ENTRY, line: "My creator's work logs... lots of humans helping other humans. I think that's what jobs are?", weight: 1, side: true }],
   skills: [{ target: "#content h1", line: "Ooo, a skill tree! Well... a list. A skill list. List of earth skills.... Skills to pay earth bills?... Nailed it.", weight: 1 }],
-  projects: [{ target: ENTRY, line: "These are the things the creator built! Pick one and I'll pretend I understand it. :D", weight: 1, side: true }],
+  projects: [{ target: ENTRY, line: "These are the things my creator built! Pick one and I'll explain it as best I can. He says I'm getting better. :D", weight: 1, side: true }],
   osc: [{ target: ENTRY, line: "Open source... so they gave their code away? For free? Humans are so weird... I like it.", weight: 1, side: true }],
-  play: [{ target: "[data-cori-spot=launch]", line: "Oh! Oh! That's the button! The one I need help with... pls?", weight: 1 }],
+  play: [{ target: "[data-cori-spot=launch]", line: "Oh! Oh! That's the button! Lesson one starts right there... ready when you are!", weight: 1 }],
 };
 
 /** In development, empty lines show as a marker so the flow can be seen. */

@@ -22,7 +22,7 @@ const PROJECTS: { name: string; eyebrow: string; description: string; tech: stri
     name: "Star-Survey Portfolio",
     eyebrow: "My very own Portfolio Site (first site ever)",
     description:
-      "This site — an interactive star-chart portfolio with ship navigation and constellation scanning.",
+      "This site: a portfolio you can fly. Under the real night sky, C.O-R.I, the guide I built, teaches you the autumn constellations: steer a luna moth, tie their stars with silk, hear each one play its note, and scan the deep-sky objects between them.",
     tech: "Next.js, Three.js, Zustand",
     repo: "https://github.com/alchemypls/alchemypls.github.io",
   },
