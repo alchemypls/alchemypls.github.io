@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
+  // No Next.js dev badge in the corner (owner, 2026-12-09); build errors still show
+  devIndicators: false,
   output: 'export',
   basePath: '',
   images: {
