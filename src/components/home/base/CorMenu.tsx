@@ -44,8 +44,7 @@ export function corMenuItems(playing: boolean, hushed: boolean, muted: boolean, 
         : []),
       // The first-flight tour, while it runs
       ...(touring ? [{ id: "skip", label: "Skip lesson", hint: "Fly on your own", run: () => useCorMenu.getState().skipTour() }] : []),
-      // The silk back (was the orb's button 2)
-      { id: "recall", label: "Recall", hint: "Silk back", run: () => pressOrb("button2") },
+      // (No Recall: a click of her button already brings the silk back, owner 2026-12-09)
       // Hint and Nearby in one (owner, 2026-12-09): she says where to next and rings what's around
       {
         id: "hint", label: "Hint", hint: "Where to next, and ring what's around",
