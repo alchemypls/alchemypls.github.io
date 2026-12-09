@@ -24,7 +24,7 @@ import { markDrop, shimmerPoint, traceProjectedCircle, type AvatarProjection } f
 import { crackFrame } from "../fx/canvasCracks";
 import { mothPose } from "../fx/mothAnimator";
 import { FLAME_COLORS, SpectralClass, flameState } from "../fx/starFlame";
-import { bendHalfWidth, rushOf, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
+import { bendHalfWidth, sampleStrength, speedFactor, tailTaper } from "../fx/wake";
 import { MAX_WAKE, WarpLayer } from "../fx/warpLayer";
 import { Vec, inGroup, nearestStar, silkPath, slingshotTier } from "../silk/silkRope";
 import { isStarDone, revealTime } from "../sim/run";
@@ -115,12 +115,6 @@ function frame(s: RenderScene) {
 /** Pale luna-green halo behind the moth. */
 /** The moth is overlay (Story): his halo is signal; the projection treatment comes with Avatars. */
 const MOTH_GLOW = [61, 189, 180] as const;
-/**
- * The fast-flight ghost (owner's answer, 2026-11-25; built 2026-12-09): past
- * cruise, a faint copy of the moth a fixed GHOST_PX behind him on screen,
- * whatever the speed, fading in with the rush (cruise → thruster top).
- */
-const GHOST_PX = 9, GHOST_ALPHA = 0.35;
 
 /**
  * The background image: washi (or transparent, over the starfield) + settled
@@ -608,23 +602,8 @@ export function drawMoth(ctx: CanvasRenderingContext2D, s: RenderScene) {
   }
 
 
-  const mx = X(f.moth.x), my = Y(f.moth.y);
-  const span = s.tuning.mothSpan * (s.mothScale ?? s.spriteScale ?? 1), pose = mothPose(s.fx.mothAnim);
-
-  // The ghost, behind him (calm: none). Plain art: the projection's own state isn't stepped twice
-  const sp = Math.hypot(f.vel.x, f.vel.y);
-  const rush = rushOf(sp, s.tuning.maxSpeed, s.tuning.boostMaxSpeed);
-  if (rush > 0.02 && !calm()) {
-    const bx = X(f.moth.x - f.vel.x / sp) - mx, by = Y(f.moth.y - f.vel.y / sp) - my;
-    const bl = Math.hypot(bx, by) || 1;
-    ctx.save();
-    ctx.globalAlpha *= GHOST_ALPHA * Math.pow(rush, 1.4);
-    drawLunaMoth(ctx, mx + (bx / bl) * GHOST_PX, my + (by / bl) * GHOST_PX, span, pose);
-    ctx.restore();
-  }
-
   // Moth
-  drawLunaMoth(ctx, mx, my, span, pose, s.proj?.moth);
+  drawLunaMoth(ctx, X(f.moth.x), Y(f.moth.y), s.tuning.mothSpan * (s.mothScale ?? s.spriteScale ?? 1), mothPose(s.fx.mothAnim), s.proj?.moth);
 }
 
 /**

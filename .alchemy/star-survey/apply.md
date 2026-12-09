@@ -616,4 +616,3 @@ Owner: "take off all the sounds except unlocks and the finale". Every cue in `sh
   - **Mute:** `shared/ui/MuteToggle` (checkbox + crossed-out note) under the links plate on the site and under Disengage in the game; sound only.
   - **Wording:** the finale's menu label is "A Waltz back"; her two "?" lines say "butterfly icon"; touch-only players (no fine pointer) get orb wording for the controls, near, ask and ask-again lines (drafts, in the sheet).
   - **Copy:** Play's readout line loses its colon; the Columbia program link is on Teaching and Education.
-- 2026-12-09: The fast-flight ghost (owner's answer: a fixed offset in px). Past cruise speed, a faint copy of the moth sits 9 px behind him on screen, fading in with the rush up to the thruster's top. None when calm. In `drawMoth` (skyRender).
