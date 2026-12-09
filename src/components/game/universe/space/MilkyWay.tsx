@@ -7,6 +7,7 @@ import { useContextRestores } from "../../render/contextRestore";
 import { SkyField, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE3 } from "../../render/glsl";
 import { mulberry32 } from "../../fx/util";
+import { bakeAsync } from "../../render/bake";
 
 /**
  * The Milky Way behind the sky, placed by real galactic coordinates — in the
@@ -39,10 +40,10 @@ const FAINT_Z = -1.9;
 const D2R = Math.PI / 180;
 
 /** Galactic latitude (degrees) of a sky point (ra, dec in degrees). */
+const A_G = 192.85948 * D2R, SIN_DG = Math.sin(27.12825 * D2R), COS_DG = Math.cos(27.12825 * D2R);
 function galacticB(ra: number, dec: number): number {
   const a = ra * D2R, d = dec * D2R;
-  const aG = 192.85948 * D2R, dG = 27.12825 * D2R;
-  return Math.asin(Math.sin(d) * Math.sin(dG) + Math.cos(d) * Math.cos(dG) * Math.cos(a - aG)) / D2R;
+  return Math.asin(Math.sin(d) * SIN_DG + Math.cos(d) * COS_DG * Math.cos(a - A_G)) / D2R;
 }
 
 // ─── Haze ────────────────────────────────────────────────────────────────────
@@ -169,28 +170,36 @@ const FAINT_BAND_SIGMA = 7.0;
 
 function buildFaintStars(field: SkyField): THREE.BufferGeometry {
   const rand = mulberry32(0x5eed5);
-  const pos: number[] = [], bright: number[] = [], col: number[] = [];
   const area = (field.x1 - field.x0) * (field.y1 - field.y0);
   const peak = FAINT_FLOOR + FAINT_BAND;
   const tries = Math.round(area * peak);
   const tints = [[0.8, 0.86, 1.0], [1.0, 0.97, 0.92], [1.0, 0.9, 0.78], [1.0, 0.82, 0.66]];
+  // Straight into typed arrays (at most one star a try), trimmed after: it ran at load,
+  // on the thread the Opening's bumper draws on (owner, 2026-12-09: the bumper stuck)
+  const pos = new Float32Array(tries * 3), bright = new Float32Array(tries), col = new Float32Array(tries * 3);
+  let n = 0;
   for (let k = 0; k < tries; k++) {
     const x = field.x0 + rand() * (field.x1 - field.x0);
     const y = field.y0 + rand() * (field.y1 - field.y0);
     if (y > 90 || y < -90) continue;
-    // Equal area on the sky (the projection stretches toward the poles), denser in the band
+    // Equal area on the sky (the projection stretches toward the poles), denser in the band.
+    // The draw that keeps it comes first: past cos(y) it fails whatever the band says, so
+    // the galactic latitude (trig) is only worked out when it could pass; same stars as before
+    const u = rand(), cy = Math.cos(y * D2R);
+    if (u > cy) continue;
     const b = galacticB(-x, y);
     const density = FAINT_FLOOR + FAINT_BAND * Math.exp(-((b / FAINT_BAND_SIGMA) ** 2));
-    if (rand() > Math.cos(y * D2R) * density / peak) continue;
-    pos.push(x * SCALE, y * SCALE, FAINT_Z);
-    bright.push(rand() ** 3); // mostly very faint, a few less so
+    if (u > cy * density / peak) continue;
+    pos[n * 3] = x * SCALE; pos[n * 3 + 1] = y * SCALE; pos[n * 3 + 2] = FAINT_Z;
+    bright[n] = rand() ** 3; // mostly very faint, a few less so
     const t = tints[Math.floor(rand() * tints.length)];
-    col.push(t[0], t[1], t[2]);
+    col[n * 3] = t[0]; col[n * 3 + 1] = t[1]; col[n * 3 + 2] = t[2];
+    n++;
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute("aBright", new THREE.BufferAttribute(new Float32Array(bright), 1));
-  g.setAttribute("aColor", new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setAttribute("position", new THREE.BufferAttribute(pos.slice(0, n * 3), 3));
+  g.setAttribute("aBright", new THREE.BufferAttribute(bright.slice(0, n), 1));
+  g.setAttribute("aColor", new THREE.BufferAttribute(col.slice(0, n * 3), 3));
   return g;
 }
 
@@ -214,7 +223,7 @@ export default function MilkyWay({ field, intensity = 0.75 }: { field: SkyField;
   const w = (field.x1 - field.x0) * SCALE, h = (field.y1 - field.y0) * SCALE;
   const cx = (field.x0 + field.x1) / 2 * SCALE, cy = (field.y0 + field.y1) / 2 * SCALE;
 
-  // Its texture, baked before the first frame: the haze shader on the same
+  // Its texture, baked once its shader has compiled (render/bake): the haze shader on the same
   // plane, seen square-on by an orthographic camera that fits it exactly
   const target = useMemo(() => {
     const max = Math.min(BAKE_MAX, gl.capabilities.maxTextureSize);
@@ -238,12 +247,8 @@ export default function MilkyWay({ field, intensity = 0.75 }: { field: SkyField;
     const scene = new THREE.Scene();
     scene.add(plane);
     const cam = new THREE.OrthographicCamera(cx - w / 2, cx + w / 2, cy + h / 2, cy - h / 2, -1, 1);
-    const prev = gl.getRenderTarget();
-    gl.setRenderTarget(target);
-    gl.render(scene, cam);
-    gl.setRenderTarget(prev);
-    geo.dispose();
-    mat.dispose();
+    // Once its shader has compiled (render/bake: no waiting on the driver at load)
+    return bakeAsync(gl, scene, cam, target, () => { geo.dispose(); mat.dispose(); });
   }, [gl, target, w, h, cx, cy, restores]);
   useEffect(() => () => target.dispose(), [target]);
 

@@ -67,6 +67,7 @@ import { CodaScene, codaEvents, codaPose, drawEggs, drawRail } from "../finale/c
 import { buildTour, sceneAt, showPose } from "../finale/tour";
 import { useOpening } from "@/components/home/opening/openingStore";
 import { SHOW_TEMPO, endExcerpt, excerptTime, pumpSong, setSongSky, songUnlock, startExcerpt, stopSong } from "../song/song";
+import { bakesPending } from "../render/bake";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
 export interface PlayLayers {
@@ -913,7 +914,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
 
     // A few frames in (shaders compiled, everything drawn once): show the sky
-    if (readyFrames.current < 3 && ++readyFrames.current === 3) onReady?.();
+    // (and the sky's bakes drawn: they compile in parallel now, render/bake)
+    if (readyFrames.current < 3 && bakesPending() === 0 && ++readyFrames.current === 3) onReady?.();
   });
 
   return null;

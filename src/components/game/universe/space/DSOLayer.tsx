@@ -8,6 +8,7 @@ import { useSurveyStore } from "@/store/surveyStore";
 import { projectSky, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2, ROT2 } from "../../render/glsl";
 import { sightLevel } from "./sightLevels";
+import { bakeAsync } from "../../render/bake";
 
 /**
  * The Messier objects of the autumn field (public/data/autumn_dsos.json) at
@@ -344,12 +345,8 @@ function DSOPatch({ it }: { it: DSOItem }) {
     mesh.frustumCulled = false;
     const scene = new THREE.Scene();
     scene.add(mesh);
-    const prev = gl.getRenderTarget();
-    gl.setRenderTarget(target);
-    gl.render(scene, new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1));
-    gl.setRenderTarget(prev);
-    geo.dispose();
-    mat.dispose();
+    // Once its shader has compiled (render/bake: no waiting on the driver at load)
+    return bakeAsync(gl, scene, new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1), target, () => { geo.dispose(); mat.dispose(); });
   }, [gl, target, it, restores]);
   useEffect(() => () => target.dispose(), [target]);
 

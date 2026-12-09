@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { useContextRestores } from "../../render/contextRestore";
 import { SkyField, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
 import { NOISE2, ROT2 } from "../../render/glsl";
+import { bakeAsync } from "../../render/bake";
 
 /**
  * Galactic cirrus — the "integrated flux nebula": thin dust clouds lit by the
@@ -50,14 +51,17 @@ function grainTexture(): THREE.DataTexture {
   let a = 0.5, total = 0;
   for (let o = 0; o < 3; o++) {
     const cells = GRAIN_CELLS << o, per = N / cells;
+    // Each lattice corner's value once (it was hashed six times a texel: ~0.2 s at load)
+    const lat = new Float64Array(cells * cells);
+    for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) lat[j * cells + i] = hash(i, j, o);
     for (let y = 0; y < N; y++) {
       const fy = y / per, iy = Math.floor(fy), ty = fy - iy, uy = ty * ty * (3 - 2 * ty);
-      const y0 = iy % cells, y1 = (iy + 1) % cells;
+      const r0 = (iy % cells) * cells, r1 = ((iy + 1) % cells) * cells;
       for (let x = 0; x < N; x++) {
         const fx = x / per, ix = Math.floor(fx), tx = fx - ix, ux = tx * tx * (3 - 2 * tx);
         const x0 = ix % cells, x1 = (ix + 1) % cells;
-        const top = hash(x0, y0, o) + (hash(x1, y0, o) - hash(x0, y0, o)) * ux;
-        const bot = hash(x0, y1, o) + (hash(x1, y1, o) - hash(x0, y1, o)) * ux;
+        const top = lat[r0 + x0] + (lat[r0 + x1] - lat[r0 + x0]) * ux;
+        const bot = lat[r1 + x0] + (lat[r1 + x1] - lat[r1 + x0]) * ux;
         acc[y * N + x] += a * (top + (bot - top) * uy);
       }
     }
@@ -212,7 +216,7 @@ function Sheet({ field, z, freq, bright, seed, order }: {
     });
   }, [gl, w, h]);
 
-  // Bake before the first frame: the sheet shader on the same plane, seen
+  // Bake once its shader has compiled (render/bake): the sheet shader on the same plane, seen
   // square-on by an orthographic camera that fits it exactly
   useLayoutEffect(() => {
     const geo = new THREE.PlaneGeometry(w, h);
@@ -229,12 +233,8 @@ function Sheet({ field, z, freq, bright, seed, order }: {
     const scene = new THREE.Scene();
     scene.add(plane);
     const cam = new THREE.OrthographicCamera(cx - w / 2, cx + w / 2, cy + h / 2, cy - h / 2, -1, 1);
-    const prev = gl.getRenderTarget();
-    gl.setRenderTarget(target);
-    gl.render(scene, cam);
-    gl.setRenderTarget(prev);
-    geo.dispose();
-    mat.dispose();
+    // Once its shader has compiled (render/bake: no waiting on the driver at load)
+    return bakeAsync(gl, scene, cam, target, () => { geo.dispose(); mat.dispose(); });
   }, [gl, target, w, h, cx, cy, freq, seed, restores]);
   useEffect(() => () => target.dispose(), [target]);
 
