@@ -40,7 +40,7 @@ export function corMenuItems(playing: boolean, hushed: boolean, muted: boolean, 
     return [
       // Her reward once the Index is complete (label and hint wait on the owner's copy: sheet, C.O.R · Game)
       ...(finaleReady
-        ? [{ id: "finale", label: "Finale", hint: "The whole song", run: () => useCorMenu.getState().askFinale() }]
+        ? [{ id: "finale", label: "A Waltz back", hint: "The whole song", run: () => useCorMenu.getState().askFinale() }]
         : []),
       // The first-flight tour, while it runs
       ...(touring ? [{ id: "skip", label: "Skip lesson", hint: "Fly on your own", run: () => useCorMenu.getState().skipTour() }] : []),

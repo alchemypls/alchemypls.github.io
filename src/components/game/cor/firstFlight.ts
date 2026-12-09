@@ -124,7 +124,7 @@ export const FIRST_FLIGHT: FlightStep[] = [
     id: "index",
     line: TUTORIAL.ask,
     // The sky's yours: the tour's last word
-    after: "And that's lesson one! The rest of the autumn sky is yours to explore. Everything we learn goes in the Index (hold ? to find it). I'll be right here.",
+    after: "And that's lesson one! The rest of the autumn sky is yours to explore. Everything we learn goes in the Index (hold the butterfly icon to find it). I'll be right here.",
     done: () => true,
     pause: 0,
   },

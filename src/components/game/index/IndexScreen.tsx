@@ -20,6 +20,7 @@ import { SIGHT_FACTS, buildSights } from "../cor/sights";
 import { describeStar, loadStarInfo, type StarInfoTable } from "../cor/starInfo";
 import type { DSOData } from "../universe/space/DSOLayer";
 import { FIELD_NOTES } from "./fieldNotes";
+import { CREDITS } from "./credits";
 
 /**
  * The survey Index (Index step 3): the logbook of everything charted,
@@ -33,7 +34,7 @@ import { FIELD_NOTES } from "./fieldNotes";
  * 1280 wide (joined by the gold leader), an accordion below.
  */
 
-type TabId = "constellations" | "stars" | "sights" | "notes";
+type TabId = "constellations" | "stars" | "sights" | "notes" | "credits";
 
 interface Item {
   /** The log's unread key ("c:And", "s:123", "o:M31", "n:<id>"). */
@@ -135,6 +136,8 @@ function IndexPanel() {
       { id: "sights", label: "Sights", count: `${oItems.length}/${dsos ? sights.length : "…"}`, items: oItems },
     ];
     if (nItems.length) out.push({ id: "notes", label: "Field notes", count: `${nItems.length}/${FIELD_NOTES.length}`, items: nItems });
+    // Always last, and always there (owner, 2026-12-09)
+    out.push({ id: "credits", label: "Credits", count: "", items: CREDITS.map((e) => ({ key: `credit:${e.title}`, entry: e })) });
     return out;
   }, [constellations, stars, sightLog, info, dsos, sights]);
 
@@ -324,6 +327,15 @@ function IndexDetail({ item, inRow = false }: { item: Item; inRow?: boolean }) {
           {e.body && <p>{e.body}</p>}
           {item.paras?.map((p, i) => <p key={i}>{p}</p>)}
         </Body>
+      )}
+      {!!e.links?.length && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {e.links.map((l) => (
+            <Button key={l.href} href={l.href} size="sm" variant="quiet" aria-label={`${l.label} (opens in a new tab)`}>
+              {l.label} <span aria-hidden="true">↗</span>
+            </Button>
+          ))}
+        </div>
       )}
       {item.poem && (
         <Body className="mt-3 italic">

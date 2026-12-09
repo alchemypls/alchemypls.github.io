@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { useSurveyStore } from '@/store/surveyStore';
 import { Button } from '@/components/shared/ui/Button';
 import CorBubble from '@/components/game/cor/CorBubble';
+import { MuteToggle } from '@/components/shared/ui/MuteToggle';
 import { DUR, EASE } from '@/components/shared/lib/motion';
 import dynamic from 'next/dynamic';
 
@@ -53,11 +54,13 @@ export default function GameHUD() {
       <div className="absolute top-0 left-0 right-0 flex items-start justify-end pt-3 px-3 tablet:pt-6 tablet:px-6 desktop:px-12">
 
         {/* Exit button */}
-        <div className="pointer-events-auto">
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
           <Button variant="quiet" size="md" onClick={() => setGameActive(false)}>
             ← <span className="tablet:hidden">Exit</span>
             <span className="hidden tablet:inline">Disengage</span>
           </Button>
+          {/* Mute, under Disengage (owner, 2026-12-09) */}
+          <MuteToggle />
         </div>
       </div>
 

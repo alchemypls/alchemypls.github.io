@@ -8,6 +8,7 @@ const JOBS: Entry[] = [
     meta: "Aug 2025 — Dec 2025",
     body: "Provided technical guidance, code reviews, and mentorship for a cohort of adult learners transitioning into software development and AI at Columbia Business School.",
     tags: ["Python", "APIs", "Databases", "Testing"],
+    links: [{ label: "Program", href: "https://centerforjustice.columbia.edu/fairchancefutures" }],
   },
   {
     eyebrow: "L&L Hawaiian Barbecue",

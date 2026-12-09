@@ -7,6 +7,7 @@ const EDUCATION: Entry = {
   title: "Columbia Business School",
   meta: "Sept 2024 — June 2025",
   body: "Justice Through Code (Applied AI Solutions Engineering). Comprehensive full-stack curriculum with specialized training in LLMs and DevOps.",
+  links: [{ label: "Program", href: "https://centerforjustice.columbia.edu/fairchancefutures" }],
 };
 
 const SKILL_GROUPS: { label: string; items: string[] }[] = [

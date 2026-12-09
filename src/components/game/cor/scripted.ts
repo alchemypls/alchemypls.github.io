@@ -55,16 +55,28 @@ const pick = <T,>(xs: T[], avoid: (x: T, i: number) => boolean): [T, number] => 
 const starName = (e: { star: { name?: string; constellationName: string } }) =>
   e.star.name ?? `this star in ${e.star.constellationName}`;
 
+/**
+ * No mouse or keys (a phone, a tablet): the lines that name keys name the orb
+ * instead (owner, 2026-12-09: "yes they should"). Drafts by Claude, sheet C.O.R · Game.
+ */
+export const touchOnly = () => typeof matchMedia === "function" && !matchMedia("(any-pointer: fine)").matches;
+const TOUCH = {
+  controls: "Drag the orb to fly. When a star's close, tap the orb and I'll zip the silk over to it!",
+  near: "Ooo, that one's in reach! Tap the orb — I've got the silk.",
+  ask: "Lost? Hold the butterfly icon and pick Hint, and I'll point you to the next constellation.",
+  askAgain: "Wrap round it and let go to slingshot... or pick Hint in my menu and ask me again!",
+};
+
 /** The one-time tutorial lines (for a player who skipped the first-flight tour): the same words as the tour's. */
 export const TUTORIAL = {
   hello: "C.O.R online! Celestial Operations Research, your guide tonight. I'm the butterfly, you're the moth. Today's lesson: the autumn sky!",
-  controls: "Fly with WASD. When a star's close, hold click or Space and I'll zip the silk over to it!",
-  near: "Ooo, that one's in reach! Hold click or Space — I've got the silk.",
+  get controls() { return touchOnly() ? TOUCH.controls : "Fly with WASD. When a star's close, hold click or Space and I'll zip the silk over to it!"; },
+  get near() { return touchOnly() ? TOUCH.near : "Ooo, that one's in reach! Hold click or Space — I've got the silk."; },
   latched: "Anchored! Now loop the silk round the other stars of {const}. Every loop ties a knot... and every knot plays a note!",
   knot: "Knot tied! :D Tie every star in {const} and the whole figure lights up... and sings.",
   miss: "Too far... my silk only stretches so much. Get a little closer and try again?",
   complete: "{const}, charted! Finished stars stay lit — swing round one and let go to slingshot.",
-  ask: "Lost? Press C any time and I'll point you to the next constellation.",
+  get ask() { return touchOnly() ? TOUCH.ask : "Lost? Press C any time and I'll point you to the next constellation."; },
   sling: "Oh, we already charted this one! Wrap round it and let go to slingshot.",
 };
 
@@ -136,7 +148,7 @@ const LINES: Partial<Record<CorEventType, Variant[]>> = {
   ],
   // The Index complete: she offers her reward, the finale
   finale_offer: [
-    () => "You learned the whole autumn sky! I saved something for you: the whole song, played across every star you tied. Tap ? to hear it!",
+    () => "You learned the whole autumn sky! I saved something for you: the whole song, played across every star you tied. Tap the butterfly icon to hear it!",
   ],
   // The finale starting (owner, 2026-12-09): she leads, then they jump to its start
   finale_lead: [
@@ -331,7 +343,7 @@ export function createScriptedCor(memory: CorMemory = loadMemory()): CorProvider
         }
         case "inspect": {
           const out = readout(e.info, e.star.gameId, true);
-          if (once("tut:sling")) out.push(line("tut:sling", "Wrap round it and let go to slingshot... or press C and ask me again!", 3));
+          if (once("tut:sling")) out.push(line("tut:sling", touchOnly() ? TOUCH.askAgain : "Wrap round it and let go to slingshot... or press C and ask me again!", 3));
           return result(out);
         }
         case "ask": {

@@ -6,6 +6,7 @@ import { Button } from "@/components/shared/ui/Button";
 import { Frame, Plate } from "@/components/shared/ui/containers/Frame";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 import { SITE_LINKS } from "@/components/home/sections";
+import { MuteToggle } from "@/components/shared/ui/MuteToggle";
 
 function Links() {
   return (
@@ -55,7 +56,7 @@ export default function Comms() {
   }, [open]);
 
   return (
-    <aside aria-label="Links" data-draw-in="" className="pointer-events-auto fixed top-3 right-3 z-40 tablet:top-6 tablet:right-6 desktop:right-12">
+    <aside aria-label="Links" data-draw-in="" className="pointer-events-auto fixed top-3 right-3 z-40 flex flex-col items-end gap-2 tablet:top-6 tablet:right-6 desktop:right-12">
       {/* From 1100 wide: the plate (narrower, it would cover the rail's labels) */}
       <Plate className="hidden items-center gap-2 min-[1100px]:flex">
         <Links />
@@ -82,6 +83,9 @@ export default function Comms() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Mute, under the links (owner, 2026-12-09) */}
+      <MuteToggle />
     </aside>
   );
 }
