@@ -260,6 +260,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     finaleOfferAt: 0,
     /** The player asked for the finale (her menu, or ?/C while her offer is up); the frame starts it. */
     finaleWanted: false,
+    /** Dev (__tour()): the finale even with the Index not complete. */
+    finaleAnyway: false,
     /** C.O.R, the buddy on the butterfly. */
     cor: null as CorWatch | null,
   });
@@ -292,8 +294,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   // Dev: poke at the live game from the console (window.__sky, window.__survey; __tour() plays the show)
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __tour: startShow });
-  }, [scene, startShow]);
+    // __tour() goes the way the player does (her lead-in, the jumps), without needing the Index complete
+    const tour = () => { game.current.finaleWanted = true; game.current.finaleAnyway = true; };
+    Object.assign(window, { __sky: game.current, __survey: useSurveyStore, __scene: scene, __tour: tour });
+  }, [scene]);
 
   // Load the sky + this player's art
   useEffect(() => {
@@ -623,7 +627,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // Accepted (or replayed from her menu): she plays the whole song with every firework
     if (g.finaleWanted) {
       g.finaleWanted = false;
-      if (playing && g.indexDone && !g.show && !g.lead) {
+      const may = g.indexDone || g.finaleAnyway;
+      g.finaleAnyway = false;
+      if (playing && may && !g.show && !g.lead) {
         g.finaleOfferAt = -1;
         // She says her lead-in first; the jump and the show follow (below)
         g.showFrom = { ...f.moth };
