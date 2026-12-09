@@ -4,8 +4,10 @@
  * routine events aren't narrated every time, and directions toward the next
  * constellation.
  *
- * Personality: a field research AI — warm, curious, precise about the
- * science, a little dry. Talks to the player as a partner on the survey.
+ * Personality: a playful guide to this sector of the night sky (owner,
+ * 2026-12-08: the game is a learning tool; Cori, with her projections and
+ * music, teaches; the portfolio's owner is her creator, the player her
+ * student). Lines: the sheet, Cori · Game (the new-story script).
  */
 
 import { SIGHT_FACTS } from "./sights";
@@ -53,85 +55,99 @@ const pick = <T,>(xs: T[], avoid: (x: T, i: number) => boolean): [T, number] => 
 const starName = (e: { star: { name?: string; constellationName: string } }) =>
   e.star.name ?? `this star in ${e.star.constellationName}`;
 
-const TUTORIAL = {
-  hello: "C.O-R.I online — Celestial Operations Research and Information. Call me Cori. I'll ride along on the butterfly.",
-  controls: "Fly with WASD. When a star's in reach, hold click or Space and I'll carry the silk to it.",
-  near: "That one's in reach. Hold click or Space — I'll take the silk over.",
-  latched: "Anchored. Now loop the silk round the other stars of {const}. Each loop ties a knot.",
-  knot: "Knot tied! Tie every star in {const} and the whole figure lights up.",
-  miss: "Too far — I can only latch when we're close. Get nearer and try again.",
-  complete: "{const} complete! Finished stars stay lit — swing round them and let go to slingshot.",
-  ask: "Press C any time and I'll point you toward the next constellation.",
+/** The one-time tutorial lines (for a player who skipped the first-flight tour): the same words as the tour's. */
+export const TUTORIAL = {
+  hello: "C.O-R.I online! Celestial Operations – Research and Information, but you can call me Cori, your guide tonight. I'm the butterfly, you're the moth. Today's lesson: the autumn sky!",
+  controls: "Fly with WASD. When a star's close, hold click or Space and I'll zip the silk over to it!",
+  near: "Ooo, that one's in reach! Hold click or Space — I've got the silk.",
+  latched: "Anchored! Now loop the silk round the other stars of {const}. Every loop ties a knot... and every knot plays a note!",
+  knot: "Knot tied! :D Tie every star in {const} and the whole figure lights up... and sings.",
+  miss: "Too far... my silk only stretches so much. Get a little closer and try again?",
+  complete: "{const}, charted! Finished stars stay lit — swing round one and let go to slingshot.",
+  ask: "Lost? Press C any time and I'll point you to the next constellation.",
+  sling: "Oh, we already charted this one! Wrap round it and let go to slingshot.",
 };
+
+/** The moth slamming into a star this hard or more: the big-hit lines. */
+const SLAM_HARD = 16;
+const SLAM_HARD_LINES = [
+  "WHOA! Hahaha, full speed into a sun! Bold move.",
+  "Haha, I felt that one from up here!",
+];
 
 const LINES: Partial<Record<CoriEventType, Variant[]>> = {
   session_start: [
-    () => "Back on survey. Systems nominal.",
-    () => "Good to be flying again.",
-    (_, c) => c.done.length ? `Picking up where we left off — ${c.done.length} of ${c.total} constellations charted.` : "Ready when you are.",
+    () => "Back to class! All systems... mostly nominal.",
+    () => "Ooo, flying again! I missed this.",
+    (_, c) => c.done.length ? `Picking up where we left off: ${c.done.length} of ${c.total} constellations learned.` : "Ready when you are.",
   ],
   near_star: [
-    (e) => e.type === "near_star" && e.star.name ? `${e.star.name}, in reach.` : "Star in reach.",
-    () => "In range.",
-    () => "We can latch on from here.",
+    (e) => e.type === "near_star" && e.star.name ? `Ooo, ${e.star.name}! Right in reach.` : "Star in reach.",
+    () => "In range! Just saying...",
+    () => "We could latch on from here... hint hint.",
   ],
   latched: [
-    (e) => e.type === "latched" ? `Anchored on ${starName(e)}.` : "Anchored.",
-    (e) => e.type === "latched" ? `${e.star.constellationName}. Let's tie it.` : "Let's tie it.",
-    () => "Silk's fast. Loop the others.",
+    (e) => e.type === "latched" ? `Anchored on ${starName(e)}!` : "Anchored!",
+    (e) => e.type === "latched" ? `${e.star.constellationName}! Let's tie it up.` : "Let's tie it up.",
+    () => "Silk's fast. Now loop the others!",
   ],
   missed: [
-    () => "Missed — further than it looked.",
-    () => "Couldn't reach it. Closer next time.",
-    () => "Not quite.",
+    () => "Missed... it was further than it looked, I swear.",
+    () => "Couldn't reach it. Closer next time!",
+    () => "Ooh, not quite.",
   ],
   dropped: [
-    () => "Lost the thread. We'll pick it up again.",
-    () => "Silk's back. No harm done.",
+    () => "Lost the thread... we'll pick it back up.",
+    () => "Silk's back! No harm done.",
   ],
   knot: [
-    (e) => e.type === "knot" ? `${e.tied} of ${e.total}.` : "Knot.",
-    (e) => e.type === "knot" ? `Knot on ${starName(e)} — ${e.total - e.tied} to go.` : "Knot tied.",
-    (e) => e.type === "knot" && e.total - e.tied === 1 ? "One more!" : "Tied.",
+    (e) => e.type === "knot" ? `${e.tied} of ${e.total}!` : "Knot!",
+    (e) => e.type === "knot" ? `Knot on ${starName(e)}... ${e.total - e.tied} to go!` : "Knot tied!",
+    (e) => e.type === "knot" && e.total - e.tied === 1 ? "One more!" : "Tied!",
   ],
   constellation_complete: [
-    (e) => e.type === "constellation_complete" ? `${e.name} charted. ${e.done} of ${e.total}.` : "Charted.",
-    (e) => e.type === "constellation_complete" ? `Beautiful. ${e.name}'s on the map.` : "Beautiful.",
-    (e) => e.type === "constellation_complete" ? `That's ${e.name}. ${e.total - e.done} left in the autumn sky.` : "Done.",
+    (e) => e.type === "constellation_complete" ? `${e.name}, learned and logged in the Index! ${e.done} of ${e.total}.` : "Learned!",
+    (e) => e.type === "constellation_complete" ? `Ooo... beautiful. ${e.name}'s back on the map.` : "Ooo... beautiful.",
+    (e) => e.type === "constellation_complete" ? `That's ${e.name}! ${e.total - e.done} left in the autumn sky.` : "Done!",
   ],
   chain_fired: [
-    () => "Here we go!",
+    () => "Here we go!!",
     () => "Yahoooo!",
-    () => "Hold on to something!",
-    () => "Light it up!",
-    () => "Here it goes — watch this!",
+    () => "Hold on to something!!",
+    () => "Light it up! :D",
+    () => "Here it goes — watch watch watch!",
     () => "Wheeeee!",
   ],
   all_complete: [
-    () => "That's every constellation in the autumn sky. Survey complete — it's been a pleasure, partner.",
+    () => "That's every constellation in the autumn sky... you've learned them all! Top of the class. My creator's going to be so proud of us. :D",
   ],
-  // The Index complete: she offers her reward, the finale. Waiting on the
-  // owner's line (sheet: Cori · Game, "Finale offer"); until then she says
-  // nothing in production and shows a marker in development.
-  finale_offer: [],
+  // The Index complete: she offers her reward, the finale
+  finale_offer: [
+    () => "You learned the whole autumn sky! I saved something for you: the whole song, played across every star you tied. Tap ? to hear it!",
+  ],
   // The moth slamming into a star: she laughs (owner, 2026-11-26: no HP to
-  // lose, so it's a joke). Waiting on the owner's lines: drafts are in the
-  // sheet (Cori · Game, "Slam"); until one's marked Done she says nothing.
-  slam: [],
+  // lose, so it's a joke). The big hits (SLAM_HARD) have their own lines.
+  slam: [
+    () => "Bonk! Haha, you okay, C.A.L.E.B?",
+    () => "Lol! Stars don't move, you know. That'll be on the test.",
+    () => "Pfft, haha! Star: 1, moth: 0.",
+    () => "Hehe, that one's going in the field notes.",
+    () => "Haha! Good thing moths bounce.",
+  ],
   slingshot: [
-    () => "Wheee— ahem. Slingshot logged.",
-    () => "Nice throw.",
-    () => "Gravity assist, butterfly-style.",
+    () => "Wheee— ahem. Slingshot logged. Very professional.",
+    () => "Ooo, nice throw!",
+    () => "Gravity assist, butterfly-style!",
   ],
   chatter: [
-    () => "Every star out here is a sun. Some of these have planets we'll never name.",
-    () => "Light from the faintest stars here set out before the pyramids were built.",
-    () => "Autumn's the season to look away from the Milky Way — out into deep space.",
-    () => "I log everything we pass. Survey habits.",
-    () => "Fun fact: the moth thinks it's leading. I let it.",
-    () => "Quiet out here. I like it.",
-    () => "The colour of a star tells you its temperature. Blue's hottest, red's coolest.",
-    () => "Most of the stars you can see are within a thousand light-years. The sky's a neighbourhood.",
+    () => "Every star out here is a sun! Some have planets nobody's named yet... extra credit?",
+    () => "Light from the faintest stars here left home before Earth's pyramids were built. Long trip!",
+    () => "Autumn's when you look away from the Milky Way... out into the deep, deep dark. Ooo.",
+    () => "I log everything we pass in the Index. Good study habits!",
+    () => "Fun fact: the moth thinks it's leading. I let it. :D",
+    () => "Quiet out here... I like it.",
+    () => "A star's colour is its temperature! Blue's hottest, red's coolest... backwards from your taps, huh?",
+    () => "Most stars you can see are within a thousand light-years. The sky's a neighbourhood! A big one.",
   ],
 };
 
@@ -179,11 +195,11 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
     if (!n) return null;
     const close = n.distance < 40;
     const text = close
-      ? `${n.name} is right here — ${n.direction}.`
+      ? `${n.name} is right here — ${n.direction}! Look look.`
       : pick([
-        `${n.name} is ${n.direction} of us. I've marked it.`,
-        `Try ${n.name} — ${n.direction}. Follow my arrow.`,
-        `Next up: ${n.name}, ${n.direction}.`,
+        `${n.name} is ${n.direction} of us. I've marked it!`,
+        `Try ${n.name}... ${n.direction}. Follow my arrow!`,
+        `Next lesson: ${n.name}, ${n.direction}.`,
       ], () => false)[0];
     return line(id, text, PRIORITY.ask, { point: n.at, mood: "curious", hold: 3.5 });
   }
@@ -192,15 +208,15 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
   const factIndex = new Map<string, number>();
   function aboutTying(c: CoriContext): CoriLine[] {
     const t = c.tying!;
-    if (t.firing) return [line("ask:firing", "Hang on — it's going off!", 3, { hold: 1.5, mood: "happy" })];
+    if (t.firing) return [line("ask:firing", "Hang on — it's going off!!", 3, { hold: 1.5, mood: "happy" })];
     const left = t.total - t.tied;
     const status = t.next?.home
-      ? `${t.name}: ${t.tied} of ${t.total} tied. Last one's the star we started on — loop the silk back round it.`
+      ? `${t.name}: ${t.tied} of ${t.total} tied. Last one's the star we started on — loop the silk back round it!`
       : t.next
       ? `${t.name}: ${t.tied} of ${t.total} tied. ` + (t.next.name
-        ? `${left === 1 ? "Last one is" : "Next is"} ${t.next.name}, ${t.next.direction}.`
-        : `${left === 1 ? "Last star is" : "Next star is"} ${t.next.direction}.`)
-      : `${t.name}: all ${t.total} tied. Bring the silk back round to set it off!`;
+        ? `${left === 1 ? "Last one is" : "Next is"} ${t.next.name}, ${t.next.direction}!`
+        : `${left === 1 ? "Last star is" : "Next star is"} ${t.next.direction}!`)
+      : `${t.name}: all ${t.total} tied! Bring the silk back round and set it off!`;
     const out = [line(`ask:tying:${t.constellation}:${t.tied}`, status, 3, { point: t.next?.at, mood: "curious", hold: 3 })];
     const facts = CONSTELLATION_FACTS[t.constellation];
     if (facts?.length) {
@@ -215,7 +231,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
   /** The star readout: what it is, how far and how big, and something worth knowing. */
   function readout(info: StarInfo, key: string | number, scanning: boolean): CoriLine[] {
     const d = describeStar(info);
-    const out = [line(`star:${key}:id`, `${scanning ? "Scan complete — " : ""}${d.identity}`, 3, { mood: "curious", hold: 3 })];
+    const out = [line(`star:${key}:id`, `${scanning ? "Scan complete, logging it! " : ""}${d.identity}`, 3, { mood: "curious", hold: 3 })];
     if (d.scale) out.push(line(`star:${key}:scale`, d.scale, 3, { mood: "curious", hold: 3.2 }));
     if (d.fact) out.push(line(`star:${key}:fact`, d.fact, 3, { mood: "curious" }));
     return out;
@@ -251,17 +267,17 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
           break;
         case "latched":
           if (e.finished) {
-            if (once("tut:sling")) return result(line("tut:sling", "This one's already charted — wrap round it and let go to slingshot.", 3));
+            if (once("tut:sling")) return result(line("tut:sling", TUTORIAL.sling, 3));
             if (!cooled("latched", now) || Math.random() > 0.4) return null;
             return result(line(`sling:${Math.floor(Math.random() * 3)}`,
-              pick(["Wind it up…", "Slingshot ready when you are.", "Round and round — then let go."], () => false)[0], 1));
+              pick(["Wind it up... wind it up...", "Slingshot ready when you are!", "Round and round... and let go!"], () => false)[0], 1));
           }
           if (once("tut:latched")) return result(line("tut:latched", fill(TUTORIAL.latched, c, e), 3));
           break;
         case "knot":
           if (once("tut:knot")) return result(line("tut:knot", fill(TUTORIAL.knot, c, e), 3));
           // The last knot before a chain always gets a word
-          if (e.total - e.tied === 1) return result(line("knot:last", "One more and it fires!", 2, { mood: "happy" }));
+          if (e.total - e.tied === 1) return result(line("knot:last", "One more and it goes boom!", 2, { mood: "happy" }));
           break;
         case "missed":
           if (once("tut:miss")) return result(line("tut:miss", TUTORIAL.miss, 3));
@@ -275,8 +291,13 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
           return result(variant(e, c));
         case "finale_offer": {
           const v = variant(e, c);
-          if (v) return result({ ...v, hold: 6, mood: "happy" });
-          return process.env.NODE_ENV === "development" ? result(line("finale_offer", "[line needed: finale_offer]", 4, { hold: 6 })) : null;
+          return result(v && { ...v, hold: 6, mood: "happy" });
+        }
+        case "slam": {
+          if (!cooled("slam", now) || Math.random() > (CHANCE.slam ?? 1)) return null;
+          if (e.speed < SLAM_HARD) return result(variant(e, c));
+          const [text, i] = pick(SLAM_HARD_LINES, () => false);
+          return result(line(`slam:hard:${i}`, text, PRIORITY.slam, { mood: "happy" }));
         }
         case "chain_fired": {
           const v = variant(e, c);
@@ -289,7 +310,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
         }
         case "inspect": {
           const out = readout(e.info, e.star.gameId, true);
-          if (once("tut:sling")) out.push(line("tut:sling", "Wrap round it and let go to slingshot — or ask me again with C.", 3));
+          if (once("tut:sling")) out.push(line("tut:sling", "Wrap round it and let go to slingshot... or press C and ask me again!", 3));
           return result(out);
         }
         case "ask": {
@@ -297,14 +318,14 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
             // On a charted star: read it out again, then where to go next
             const out: CoriLine[] = c.slinging.info
               ? readout(c.slinging.info, c.slinging.star.gameId, false)
-              : [line(`ask:sling:${c.slinging.constellation}`, `${c.slinging.name}'s already charted. Wrap round this star and let go to slingshot.`, 3, { hold: 3 })];
+              : [line(`ask:sling:${c.slinging.constellation}`, `We already charted ${c.slinging.name}! Wrap round this star and let go to slingshot.`, 3, { hold: 3 })];
             const h = heading(c, "ask:heading");
             if (h) out.push(h);
             return result(out);
           }
           if (c.tying) return result(aboutTying(c));
           const h = heading(c, "ask:heading");
-          return result(h ?? line("ask:done", "Nothing left to chart — the autumn sky's all ours.", 3, { mood: "happy" }));
+          return result(h ?? line("ask:done", "Nothing left to learn here... the autumn sky's all yours. :D", 3, { mood: "happy" }));
         }
         case "sight": {
           const facts = SIGHT_FACTS[e.sight.id];

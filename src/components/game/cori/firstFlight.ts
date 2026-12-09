@@ -10,13 +10,13 @@
  * Order (owner): arrive → fly → approach → latch → tie → chart → scan →
  * slingshot → the Index and asking.
  *
- * Lines: the owner's (sheet, Cori · Game, "First flight"). Where one still
- * reads "", it's Needed: development shows a marker; production says
- * nothing and the step runs silently. The starting text is the old
- * one-time tutorial lines.
+ * Lines: the sheet, Cori · Game, "First flight" (the new-story script,
+ * 2026-12-08: the tour is her first lesson). A line left "" would be
+ * Needed: development shows a marker; production says nothing.
  */
 
 import type { World } from "../sim/world";
+import { TUTORIAL } from "./scripted";
 import type { Sky } from "../sim/sky";
 import { useSurveyLog } from "@/store/surveyLog";
 import type { CoriEvent, CoriLine, Sight, Vec2 } from "./types";
@@ -59,19 +59,19 @@ const REMIND_AFTER = 35;
 export const FIRST_FLIGHT: FlightStep[] = [
   {
     id: "arrive",
-    line: "C.O-R.I online — Celestial Operations Research and Information. Call me Cori. I'll ride along on the butterfly.",
+    line: TUTORIAL.hello,
     done: () => true,
     pause: 4,
   },
   {
     id: "fly",
-    line: "Fly with WASD. When a star's in reach, hold click or Space and I'll carry the silk to it.",
+    line: TUTORIAL.controls,
     done: (v) => v.moved > 30,
     pause: 2.5,
   },
   {
     id: "approach",
-    line: "",
+    line: "Here, fly us towards one of these stars. Once you bring me in range, I can tie my silk to it!",
     point: "next",
     skip: (v) => v.did.has("latched"),
     done: (v) => v.inReach || v.did.has("latched"),
@@ -79,7 +79,7 @@ export const FIRST_FLIGHT: FlightStep[] = [
   },
   {
     id: "latch",
-    line: "That one's in reach. Hold click or Space — I'll take the silk over.",
+    line: TUTORIAL.near,
     point: "next",
     skip: (v) => v.did.has("latched"),
     done: (v) => v.did.has("latched"),
@@ -87,7 +87,7 @@ export const FIRST_FLIGHT: FlightStep[] = [
   },
   {
     id: "tie",
-    line: "Anchored. Now loop the silk round the other stars of {const}. Each loop ties a knot.",
+    line: TUTORIAL.latched,
     point: "next",
     skip: (v) => v.did.has("knot"),
     done: (v) => v.did.has("knot"),
@@ -95,17 +95,17 @@ export const FIRST_FLIGHT: FlightStep[] = [
   },
   {
     id: "chart",
-    line: "Knot tied! Tie every star in {const} and the whole figure lights up.",
+    line: TUTORIAL.knot,
     point: "next",
     skip: (v) => v.did.has("firing") || v.did.has("charted"),
     done: (v) => v.did.has("charted"),
     // After the fireworks: every firework plays a note of the song
-    after: "",
+    after: "Your first constellation! Every star you tie plays a note. Learn the whole autumn sky and you'll have played the whole song.",
     pause: 4,
   },
   {
     id: "scan",
-    line: "",
+    line: "Ooo, see that? Not everything out here is a star. Fly us in close... hear the notes speed up? Stay near it and I'll scan it for our notes.",
     point: "sight",
     skip: (v) => v.did.has("scanned"),
     done: (v) => v.did.has("scanned"),
@@ -113,7 +113,7 @@ export const FIRST_FLIGHT: FlightStep[] = [
   },
   {
     id: "sling",
-    line: "This one's already charted — wrap round it and let go to slingshot.",
+    line: TUTORIAL.sling,
     point: "charted",
     skip: (v) => v.did.has("slung"),
     done: (v) => v.did.has("slung"),
@@ -122,9 +122,9 @@ export const FIRST_FLIGHT: FlightStep[] = [
   },
   {
     id: "index",
-    line: "Press C any time and I'll point you toward the next constellation.",
+    line: TUTORIAL.ask,
     // The sky's yours: the tour's last word
-    after: "",
+    after: "And that's lesson one! The rest of the autumn sky is yours to explore. Everything we learn goes in the Index (hold ? to find it). I'll be right here.",
     done: () => true,
     pause: 0,
   },
