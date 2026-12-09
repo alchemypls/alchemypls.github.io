@@ -17,6 +17,7 @@ import { useCorSite } from "@/components/home/cor/corSite";
 import { useCorMenu } from "@/components/shared/lib/corMenu";
 import { playCue, useSound } from "@/components/shared/lib/sound";
 import CorMenu, { MAX_W, corMenuItems, itemAt } from "./CorMenu";
+import CorIcon from "./CorIcon";
 
 /**
  * The orb stick (Responsive, Orb): one round controller for the site and the
@@ -593,7 +594,7 @@ export default function OrbStick() {
           transmitting && "opacity-0",
         )}
       >
-        <span aria-hidden="true">?</span>
+        <CorIcon className="pointer-events-none absolute inset-0 m-auto size-[30px]" />
         <Projection />
         <PressBurst />
       </button>
