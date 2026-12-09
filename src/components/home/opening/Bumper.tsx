@@ -7,7 +7,8 @@ import { useOpening } from "./openingStore";
  * The bumper (owner, 2026-12-09: the Alchemy mark's transition bumper,
  * replacing the transmitter's spinning parts): ported from the design
  * workspace's study (~/Desktop/code/alchemy/design/alchemy/bumper-study.html,
- * "Transition bumper"), in the site's palette (signal · gold · ember).
+ * "Transition bumper"), its shapes and timing without the liquid (owner:
+ * the bumper has to leave the loading its time), in the site's signal.
  *
  * A tesseract and a triangle charge with neon liquid and send three circles
  * to the triangle's corners; they drift back and merge into the inner orb,
@@ -65,11 +66,15 @@ export default function Bumper() {
     });
     const lights = TRIANGLE.map(() => {
       const g = document.createElementNS(NS, "g");
+      const halo = document.createElementNS(NS, "circle");
+      halo.setAttribute("stroke", "var(--liquid-body)");
+      halo.setAttribute("stroke-width", "6");
+      halo.setAttribute("filter", "url(#bmp-light)");
       const ring = document.createElementNS(NS, "circle");
       ring.setAttribute("stroke", "var(--liquid-light)");
-      g.append(ring);
+      g.append(halo, ring);
       $("corners").append(g);
-      return { g, ring };
+      return { g, halo, ring };
     });
     const stroke = (id: string, f: number, len: number) => {
       const s = $(id).style;
@@ -101,15 +106,18 @@ export default function Bumper() {
       stroke("emitter", progress(charge, 0.35, 1), 256 + 2 * Math.hypot(128, 222));
       $("rotor").setAttribute("transform", `rotate(${360 * spin} 200 200)`);
       stroke("outer", spin, 2 * Math.PI * 148);
-      lights.forEach(({ g, ring }, k) => {
+      lights.forEach(({ g, halo, ring }, k) => {
         const [cx, cy] = TRIANGLE[k];
         const x = (200 + (cx - 200) * launch) * (1 - drift) + 200 * drift;
         const y = (212 + (cy - 212) * launch) * (1 - drift) + 200 * drift;
         g.setAttribute("transform", `translate(${x} ${y})`);
-        ring.setAttribute("r", String(CORNER_R * smooth(progress(t, launchAt, launchAt + 0.16))));
+        const r = String(CORNER_R * smooth(progress(t, launchAt, launchAt + 0.16)));
+        ring.setAttribute("r", r);
+        halo.setAttribute("r", r);
         g.style.opacity = String(t > launchAt ? 1 - merge : 0);
       });
       $("inner").setAttribute("r", String(CORNER_R + (48 - CORNER_R) * merge));
+      $("glow").setAttribute("r", String(CORNER_R + (48 - CORNER_R) * merge));
       const eye = smooth(progress(t, 6.7, 7.2));
       const blink = smooth(progress(t, 7.3, 7.62));
       const lid = (197.33 - 79 * eye) * (1 - blink);
@@ -125,16 +133,6 @@ export default function Bumper() {
       op("upper", lids);
       op("lower", lids);
       setReveal(t < REOPEN_END ? reopen : 3);
-      // The liquid's slow drift
-      const mt = t, gt = t * 2;
-      $("cloud").setAttribute("dx", String(5 * Math.sin(mt * 0.52)));
-      $("cloud").setAttribute("dy", String(2.1 * mt));
-      $("glitter").setAttribute("dx", String(7 * Math.sin(gt * 1.05)));
-      $("glitter").setAttribute("dy", String(5.4 * gt + 2.2 * Math.sin(gt * 0.9)));
-      $("fine").setAttribute("dx", String(31 + 8 * Math.sin(gt * 0.83 + 1.6)));
-      $("fine").setAttribute("dy", String(17 + 4.2 * gt + 2.5 * Math.sin(gt * 0.8 + 1.2)));
-      $("dust").setAttribute("dx", String(-23 + 6 * Math.sin(gt * 0.92 + 2.7)));
-      $("dust").setAttribute("dy", String(41 + 3.5 * gt + 1.8 * Math.sin(gt * 0.73 + 2.1)));
     };
 
     // Its own clock: it moves only on frames it draws, at most a 30th of a second each, so a busy page
@@ -166,10 +164,8 @@ export default function Bumper() {
         style={{
           // Hidden until its first frame is drawn (the markup alone is its last pose)
           opacity: 0,
-          // The site's palette, three tones: signal, gold, ember (owner)
+          // The site's signal (the liquid's three tones, signal · gold · ember, are off with it)
           ["--liquid-body" as string]: "var(--color-signal)",
-          ["--liquid-second" as string]: "var(--color-gold)",
-          ["--liquid-third" as string]: "var(--color-ember)",
           ["--liquid-ink" as string]: "color-mix(in srgb, var(--liquid-body) 57%, white)",
           ["--liquid-light" as string]: "color-mix(in srgb, var(--liquid-body) 25%, white)",
         }}
@@ -177,56 +173,17 @@ export default function Bumper() {
         <defs>
           <path id="bmp-frame" d="M166 178H234V246H166Z" />
           <path id="bmp-triangle" d="M200 52L328 274H72Z" />
-          <filter id="bmp-liquid" filterUnits="userSpaceOnUse" x="0" y="0" width="400" height="400" colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency=".012 .071" numOctaves={2} seed={12} result="noise" />
-            <feOffset id="bmp-cloud" in="noise" dx="0" dy="0" result="flow" />
-            <feTurbulence type="fractalNoise" baseFrequency=".018 .023" numOctaves={2} seed={43} result="swirlField" />
-            <feDisplacementMap in="flow" in2="swirlField" scale={24} xChannelSelector="R" yChannelSelector="G" result="pearlescence" />
-            <feGaussianBlur in="SourceAlpha" stdDeviation={1.6} result="softEdge" />
-            <feFlood floodColor="var(--liquid-body)" floodOpacity={0.19} result="vaporColor" />
-            <feComposite in="vaporColor" in2="softEdge" operator="in" result="vapor" />
-            <feFlood floodColor="var(--liquid-ink)" floodOpacity={0.64} result="glassColor" />
-            <feComposite in="glassColor" in2="SourceAlpha" operator="in" result="glass" />
-            <feMorphology in="SourceAlpha" operator="erode" radius={0.7} result="bore" />
-            <feFlood style={{ floodColor: "color-mix(in srgb, var(--liquid-body) 42%, #10141a)" }} result="fluidColor" />
-            <feComposite in="fluidColor" in2="bore" operator="in" result="fluid" />
-            <feColorMatrix in="pearlescence" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 2.2 0 0 -.85" result="clouds" />
-            <feComposite in="clouds" in2="bore" operator="in" result="cloudFill" />
-            <feFlood floodColor="var(--liquid-light)" floodOpacity={0.26} result="highlightColor" />
-            <feComposite in="highlightColor" in2="cloudFill" operator="in" result="highlights" />
-            <feColorMatrix in="pearlescence" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3 0 0 0 -1.15" result="secondSwirl" />
-            <feComposite in="secondSwirl" in2="bore" operator="in" result="secondMask" />
-            <feFlood floodColor="var(--liquid-second)" floodOpacity={0.64} result="secondColor" />
-            <feComposite in="secondColor" in2="secondMask" operator="in" result="secondRibbon" />
-            <feColorMatrix in="pearlescence" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 3 0 -1.25" result="thirdSwirl" />
-            <feComposite in="thirdSwirl" in2="bore" operator="in" result="thirdMask" />
-            <feFlood floodColor="var(--liquid-third)" floodOpacity={0.6} result="thirdColor" />
-            <feComposite in="thirdColor" in2="thirdMask" operator="in" result="thirdRibbon" />
-            <feTurbulence type="fractalNoise" baseFrequency=".947 1.04" numOctaves={1} seed={29} result="fineGrain" />
-            <feColorMatrix in="fineGrain" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 6.8 0 0 -4.56" result="flecks" />
-            <feDisplacementMap in="flecks" in2="swirlField" scale={8} xChannelSelector="R" yChannelSelector="G" result="curvedFlecks" />
-            <feOffset id="bmp-glitter" in="curvedFlecks" dx="0" dy="0" result="driftingFlecks" />
-            <feComposite in="driftingFlecks" in2="bore" operator="in" result="glitterMask" />
-            <feFlood style={{ floodColor: "color-mix(in srgb, var(--liquid-light) 72%, var(--liquid-body))" }} floodOpacity={0.51} result="glitterColor" />
-            <feComposite in="glitterColor" in2="glitterMask" operator="in" result="glitter" />
-            <feOffset id="bmp-fine" in="curvedFlecks" dx="31" dy="17" result="driftingFineFlecks" />
-            <feComposite in="driftingFineFlecks" in2="bore" operator="in" result="fineMask" />
-            <feFlood style={{ floodColor: "color-mix(in srgb, var(--liquid-ink) 78%, var(--liquid-body))" }} floodOpacity={0.46} result="fineColor" />
-            <feComposite in="fineColor" in2="fineMask" operator="in" result="fineGlitter" />
-            <feOffset id="bmp-dust" in="curvedFlecks" dx="-23" dy="41" result="driftingDust" />
-            <feComposite in="driftingDust" in2="bore" operator="in" result="dustMask" />
-            <feFlood style={{ floodColor: "color-mix(in srgb, var(--liquid-light) 62%, var(--liquid-body))" }} floodOpacity={0.32} result="dustColor" />
-            <feComposite in="dustColor" in2="dustMask" operator="in" result="glitterDust" />
-            <feMerge>
-              {["vapor", "glass", "fluid", "secondRibbon", "thirdRibbon", "highlights", "glitter", "fineGlitter", "glitterDust"].map((n) => <feMergeNode key={n} in={n} />)}
-            </feMerge>
+          {/* The circles' soft light (owner, 2026-12-09: no liquid, just shape and timing: the liquid's
+              filter cost ~20 ms a frame on the thread the site loads on) */}
+          <filter id="bmp-light" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation={4} />
           </filter>
           <mask id="bmp-converge" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="400">
             <rect width="400" height="400" fill="white" stroke="none" />
             <circle id="bmp-erase" cx="200" cy="200" r="0" fill="black" stroke="none" />
           </mask>
         </defs>
-        <g fill="none" stroke="var(--liquid-ink)" strokeWidth={5.5} strokeLinecap="round" strokeLinejoin="round" filter="url(#bmp-liquid)">
+        <g fill="none" stroke="var(--liquid-ink)" strokeWidth={2.5} strokeLinejoin="round">
           <path id="bmp-upper" vectorEffect="non-scaling-stroke" />
           <path id="bmp-lower" vectorEffect="non-scaling-stroke" />
           <circle id="bmp-outer" cx="200" cy="200" r="148" transform="rotate(-90 200 200)" />
@@ -239,6 +196,7 @@ export default function Bumper() {
           </g>
           <g id="bmp-corners" />
           <g id="bmp-orb" transform="rotate(-90 200 200)">
+            <circle id="bmp-glow" cx="200" cy="200" r="48" stroke="var(--liquid-body)" strokeWidth={6} filter="url(#bmp-light)" />
             <circle id="bmp-inner" cx="200" cy="200" r="48" fill="var(--liquid-body)" stroke="var(--liquid-light)" />
           </g>
         </g>
