@@ -17,9 +17,12 @@ interface OpeningState {
   phase: "transmitter" | "docked";
   skyReady: boolean;
   bumped: boolean;
+  /** The bumper's eye is open on the orb: C.O.R's button and arc come in (owner, 2026-12-09). */
+  orbOpen: boolean;
   settled: boolean;
   setSkyReady: () => void;
   setBumped: () => void;
+  openOrb: () => void;
   settle: () => void;
   dock: () => void;
 }
@@ -28,9 +31,11 @@ export const useOpening = create<OpeningState>((set) => ({
   phase: "transmitter",
   skyReady: false,
   bumped: false,
+  orbOpen: false,
   settled: false,
   setSkyReady: () => set({ skyReady: true }),
   setBumped: () => set({ bumped: true }),
+  openOrb: () => set({ orbOpen: true }),
   settle: () => set({ settled: true }),
   dock: () => set({ phase: "docked" }),
 }));

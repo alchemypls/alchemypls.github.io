@@ -133,6 +133,8 @@ export default function Bumper() {
       op("upper", lids);
       op("lower", lids);
       setReveal(t < REOPEN_END ? reopen : 3);
+      // The eye's open: the orb's own C.O.R button and arc come in
+      if (t >= REOPEN_START + 0.6 && !useOpening.getState().orbOpen) useOpening.getState().openOrb();
     };
 
     // Its own clock: it moves only on frames it draws, at most a 30th of a second each, so a busy page

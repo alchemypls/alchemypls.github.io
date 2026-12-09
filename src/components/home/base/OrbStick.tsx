@@ -18,6 +18,7 @@ import { useCorMenu } from "@/components/shared/lib/corMenu";
 import { playCue, useSound } from "@/components/shared/lib/sound";
 import CorMenu, { MAX_W, corMenuItems, itemAt } from "./CorMenu";
 import CorIcon from "./CorIcon";
+import { prefersReducedMotion } from "@/components/shared/lib/motion";
 
 /**
  * The orb stick (Responsive, Orb): one round controller for the site and the
@@ -98,6 +99,9 @@ export default function OrbStick() {
   const phase = useOpening((s) => s.phase);
   const mothOut = useOpening((s) => s.skyReady);
   const transmitting = phase === "transmitter";
+  // C.O.R's button and arc: hidden in the transmitter until the bumper's eye is open on it
+  const orbOpen = useOpening((s) => s.orbOpen);
+  const corHidden = transmitting && !orbOpen;
   const centred = transmitting && !calm;
 
   const orbRef = useRef<HTMLDivElement>(null);
@@ -520,7 +524,7 @@ export default function OrbStick() {
       </button>
 
       {/* C.O.R's arc: the band up the ring's upper left (slide it; it's one control with the ? below) */}
-      {radius > 0 && <CorArc radius={radius} lit={lit === "side"} hidden={transmitting} gripRef={gripRef}
+      {radius > 0 && <CorArc radius={radius} lit={lit === "side"} hidden={corHidden} drawIn={transmitting} gripRef={gripRef}
         onPointerDown={onSideDown} onPointerMove={onSideMove} onPointerUp={onSideUp} onPointerCancel={onSideUp} />}
       {/* Her ? at the arc's foot (a click: the site calls her over, the game disengages; slide: steps; hold: her menu) */}
       <button
@@ -553,7 +557,9 @@ export default function OrbStick() {
           focus,
           "border-flame text-flame hover:text-text",
           lit === "side" && "shadow-glow-active text-text",
-          transmitting && "opacity-0",
+          // In the bumper's ending it pops in (then the arc draws up from it)
+          "transition-[opacity,scale,box-shadow,color] duration-(--duration-slow) ease-(--ease-enter)",
+          corHidden && "opacity-0 scale-60",
         )}
       >
         <CorIcon className="pointer-events-none absolute inset-0 m-auto size-[30px]" />
@@ -584,11 +590,13 @@ export default function OrbStick() {
  * The band takes the pointer (its own shape only); the keyboard has the ?.
  */
 function CorArc({
-  radius, lit, hidden, gripRef, ...handlers
+  radius, lit, hidden, drawIn, gripRef, ...handlers
 }: {
   radius: number;
   lit: boolean;
   hidden: boolean;
+  /** Shown in the Opening (the bumper's ending): its edge draws up from her button. */
+  drawIn: boolean;
   gripRef: RefObject<SVGGElement | null>;
   onPointerDown: (e: ReactPointerEvent<Element>) => void;
   onPointerMove: (e: ReactPointerEvent<Element>) => void;
@@ -610,6 +618,14 @@ function CorArc({
   const band = `${edge} Z`;
   // The grip sits mid-way along what shows past the ?
   const mid = (from + to) / 2;
+  // Coming in during the Opening: the edge draws from the button up and round (calm: it just fades)
+  const edgeRef = useRef<SVGPathElement>(null);
+  const shownIn = !hidden && drawIn;
+  useEffect(() => {
+    const el = edgeRef.current;
+    if (!shownIn || !el || prefersReducedMotion()) return;
+    el.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 800, delay: 250, easing: "cubic-bezier(.4,0,.2,1)", fill: "backwards" });
+  }, [shownIn]);
   return (
     <svg
       aria-hidden="true"
@@ -630,8 +646,11 @@ function CorArc({
         style={{ pointerEvents: hidden ? "none" : "fill", fill: "color-mix(in srgb, var(--color-void) 35%, transparent)" }}
       />
       <path
+        ref={edgeRef}
         d={edge}
         fill="none"
+        pathLength={1}
+        strokeDasharray={1}
         className={cn(
           "pointer-events-none stroke-flame transition-[filter] duration-(--duration-fast)",
           lit && "drop-shadow-[0_0_6px_var(--color-flame)]",

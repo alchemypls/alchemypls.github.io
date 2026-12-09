@@ -76,7 +76,7 @@ export default function Opening() {
 
   // Calm: no bumper to wait for
   useEffect(() => {
-    if (calm) useOpening.getState().setBumped();
+    if (calm) { useOpening.getState().setBumped(); useOpening.getState().openOrb(); }
   }, [calm]);
 
   // Bumped and ready → a beat → dock
