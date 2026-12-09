@@ -311,10 +311,12 @@ function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number,
   sc.logged = { at: target.at, reach: target.reach, time: c.time, kind: target.kind };
   if (target.kind === "star") {
     // (inspect stamps it)
+    const id = sky.stars[Number(target.key)].gameId;
     if (!inspect(c, sky, Number(target.key), events)) {
       stamp(c, target.name);
-      useSurveyLog.getState().scanStar(sky.stars[Number(target.key)].gameId);
+      useSurveyLog.getState().scanStar(id);
     }
+    songUnlock(`s:${id}`); // its note again (owner, 2026-12-08)
   } else {
     stamp(c, target.name);
     const s = sights.find((x) => x.id === target.key)!;

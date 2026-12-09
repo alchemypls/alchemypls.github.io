@@ -85,25 +85,32 @@ export function stopSong() {
   stopNotes();
 }
 
-/** Something was unlocked (p: a star's firework, c: a constellation charted, o: a sight): its notes, once ever. */
+/** A star's note: its place in its constellation's phrase (by when its p: key went into the song). */
+function starNote(id: string): number {
+  const at = starGroups.get(id);
+  if (!at) return FINISH;
+  const song = useSurveyLog.getState().song;
+  let k = 0;
+  for (const s of song) {
+    if (s === `p:${id}`) break;
+    if (s[0] === "p" && starGroups.get(s.slice(2))?.group === at.group) k++;
+  }
+  const phrase = chainPhrase(at.size);
+  return phrase[Math.min(k, phrase.length - 1)];
+}
+
+/**
+ * Something was unlocked, its notes once ever: p: a star's firework (its
+ * note in its constellation's phrase), c: a constellation charted (the one
+ * finishing note), o: a sight (E-G-B), s: a star surveyed (owner, 2026-12-08:
+ * its own note again, from its phrase).
+ */
 export function songUnlock(key: string) {
   const log = useSurveyLog.getState();
   if (log.addToSong(key) === null) return;
   if (key[0] === "c") queueNotes([FINISH], FINISH_RING, FINISH_REST);
   else if (key[0] === "o") queueNotes(SIGHT);
-  else {
-    const at = starGroups.get(key.slice(2));
-    if (!at) return queueNotes([FINISH]);
-    // Its place in the chain: how many of its constellation's stars have played before it
-    const song = useSurveyLog.getState().song;
-    let k = 0;
-    for (const s of song) {
-      if (s === key) break;
-      if (s[0] === "p" && starGroups.get(s.slice(2))?.group === at.group) k++;
-    }
-    const phrase = chainPhrase(at.size);
-    queueNotes([phrase[Math.min(k, phrase.length - 1)]]);
-  }
+  else queueNotes([starNote(key.slice(2))]);
 }
 
 const clock = (audio: boolean) => (audio ? audioNow() ?? performance.now() / 1000 : performance.now() / 1000);
