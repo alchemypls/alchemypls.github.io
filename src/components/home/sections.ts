@@ -11,7 +11,7 @@ export const SECTIONS = [
   { id: "skills", rail: "SKILLS", title: "Education & Skills", layout: "readout" },
   { id: "projects", rail: "PROJECTS", title: "Selected Works", layout: "menu-detail" },
   { id: "osc", rail: "OPEN SOURCE", title: "Open Source", layout: "menu-detail" },
-  { id: "play", rail: "PLAY", title: "Interactive Learning Prototype:", layout: "launch" },
+  { id: "play", rail: "PLAY", title: "LESSON · Autumn Sky", layout: "launch" },
 ] as const satisfies readonly { id: string; rail: string; title: string; layout: SectionLayout }[];
 
 export type SectionId = (typeof SECTIONS)[number]["id"];

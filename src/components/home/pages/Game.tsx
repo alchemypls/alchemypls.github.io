@@ -8,6 +8,6 @@ export function getPlaySection(): SectionConfig {
       "A lesson over the real night sky, led by C.O.R: steer a luna moth, latch her butterfly onto stars and tie each constellation with silk; every star plays a note. " +
       "Keys: W A S D to move, Shift to thrust, hold Space for silk and let go to slingshot, R to recall, C to ask C.O.R, Escape to disengage.",
     deckContent: null,
-    orbContent: { date: "LESSON · Autumn Sky" },
+    orbContent: { date: "Interactive Learning Prototype:" },
   };
 }
