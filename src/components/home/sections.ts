@@ -32,4 +32,3 @@ export const SITE_LINKS: { label: string; href: string; external: boolean }[] = 
   { label: "GitHub", href: "https://github.com/alchemypls", external: true },
   { label: "Résumé", href: "https://docs.google.com/document/d/1w44cD122zzkPox6lM3REjoSlCgtTecn6/edit", external: true },
 ];
-

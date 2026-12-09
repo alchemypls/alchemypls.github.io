@@ -33,21 +33,21 @@ console.log(`Loaded ${constellations.features.length} constellation features.`);
 // Helper: Distance between two coordinates (RA/Dec) handling wrap around
 function getDistance(ra1, dec1, ra2, dec2) {
     // Handle RA wrap around (24h circle) - Data uses hours?
-    // Constellation Geometry is in Degrees (GeoJSON default). 
+    // Constellation Geometry is in Degrees (GeoJSON default).
     // Universe.json RA is in Hours (0-24).
     // We must convert.
-    
+
     // Convert all to Degrees for dist calc
     // 1 Hour = 15 Degrees
-    
+
     const ra1Deg = ra1 * 15;
     const ra2Deg = ra2; // Already degrees from GeoJSON
-    
+
     let diffRa = Math.abs(ra1Deg - ra2Deg);
     if (diffRa > 180) diffRa = 360 - diffRa;
-    
+
     const diffDec = Math.abs(dec1 - dec2); // Dec is degrees in both (usually)
-    
+
     return Math.sqrt(diffRa * diffRa + diffDec * diffDec);
 }
 
@@ -70,7 +70,7 @@ TARGET_CONSTELLATIONS.forEach(constId => {
     lines.forEach(line => {
         line.forEach(point => {
             const [raDeg, decDeg] = point; // GeoJSON is [ra, dec]
-            
+
             // Find closest star in universe
             let closestStar = null;
             let minDist = 1.0; // Threshold in degrees (approx 1 degree tolerance)
@@ -82,10 +82,10 @@ TARGET_CONSTELLATIONS.forEach(constId => {
                 // id:1, ra: 0.00006 (hours likely, usually small float)
                 // id:0 (Sol), ra:0
                 // id:3, ra: 0.000335
-                
+
                 // Wait, if 24h = 360deg, 0.00006h is basically 0.
                 // Let's assume 'ra' in json is Hours.
-                
+
                 const dist = getDistance(star.ra, star.dec, raDeg, decDeg);
                 if (dist < minDist) {
                     minDist = dist;
