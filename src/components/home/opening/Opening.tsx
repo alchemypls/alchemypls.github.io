@@ -101,9 +101,12 @@ export default function Opening() {
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, dock]);
 
-  // Docked: space on
+  // Docked: space on; once the orb is at rest in its corner (its move is --duration-scene), it's settled
   useEffect(() => {
-    if (phase === "docked") spaceOn();
+    if (phase !== "docked") return;
+    spaceOn();
+    const t = window.setTimeout(useOpening.getState().settle, prefersReducedMotion() ? 0 : 1050);
+    return () => clearTimeout(t);
   }, [phase]);
 
   if (phase !== "transmitter") return null;

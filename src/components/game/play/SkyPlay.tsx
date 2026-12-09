@@ -65,6 +65,7 @@ import { loadRecording, playCue } from "@/components/shared/lib/sound";
 import { RECORDING } from "../song/recording";
 import { CodaScene, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
 import { buildTour, sceneAt, showPose } from "../finale/tour";
+import { useOpening } from "@/components/home/opening/openingStore";
 import { SHOW_TEMPO, endExcerpt, excerptTime, pumpSong, setSongSky, songUnlock, startExcerpt, stopSong } from "../song/song";
 
 /** DOM canvases over the R3F canvas (bottom to top), and the element that takes the clicks. */
@@ -224,6 +225,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     wasPlaying: false,
     /** The moth beaming between the sky and his tank (launch / disengage). */
     beam: null as Beam | null,
+    /** Has the moth arrived? On the site he beams into his tank once the Opening's orb has settled (owner, 2026-12-09). */
+    mothIn: false,
     /** C.O.R's own jump (the finale's: out, and in at the far end). */
     corBeam: null as Beam | null,
     /**
@@ -550,6 +553,16 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         pulse(); // recall: the field comes up with a pulse as he beams into his tank
       }
       g.wasPlaying = playing;
+    }
+    // The site's first sight: no moth until the orb has docked and settled, then he beams into his tank
+    if (playing) g.mothIn = true;
+    else if (!g.mothIn && useOpening.getState().settled && vw.scale > 0) {
+      g.mothIn = true;
+      f.moth = { ...park };
+      f.vel = { x: 0, y: 0 };
+      resetFxAt(g.fx, park);
+      g.beam = startBeam("in", 0, 0, nowS, prefersReducedMotion());
+      playCue("beam.built", { delay: BEAM_TIME });
     }
     // Still arriving on launch (or a finale jump): he takes the stick once he's whole
     if (playing && (g.lead || ((g.beam?.kind === "out" || g.beam?.kind === "in") && mothBuilt(g.beam, nowS) < 1))) {
@@ -889,7 +902,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     {
       const ts = toScreen(v), mx = ts.X(f.moth.x), my = ts.Y(f.moth.y);
       const span = TUNING.mothSpan * (scene.mothScale ?? scene.spriteScale);
-      drawBuilt(top, mothBuilt(g.beam, nowS), mx, my, span, prefersReducedMotion(), () => drawMoth(top, scene));
+      if (g.mothIn) drawBuilt(top, mothBuilt(g.beam, nowS), mx, my, span, prefersReducedMotion(), () => drawMoth(top, scene));
       if (beamRunning(g.beam, nowS)) drawBeam(top, g.beam, mx, my, nowS);
       else g.beam = null;
     }

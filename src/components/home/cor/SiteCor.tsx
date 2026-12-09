@@ -17,6 +17,7 @@ import { goToSection, useSectionStore } from "@/components/home/sectionNav";
 import { useOpening } from "@/components/home/opening/openingStore";
 import { useCorMenu } from "@/components/shared/lib/corMenu";
 import { playCue } from "@/components/shared/lib/sound";
+import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "@/components/game/fx/beam";
 import { SPOTS, lineOrMarker, tourDone, tourStops, useCorSite } from "./corSite";
 
 /**
@@ -107,6 +108,9 @@ const FLIGHT_MIN = 850;
 const PERCH_RIDE = 40, PERCH_HOP = 90;
 
 // A cubic bezier
+/** After the orb settles, she beams in this much later (ms): the moth first. */
+const ARRIVE_AFTER = 450;
+
 const bez = (a: number, b: number, c: number, d: number, t: number) => {
   const u = 1 - t;
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
@@ -114,7 +118,8 @@ const bez = (a: number, b: number, c: number, d: number, t: number) => {
 
 export default function SiteCor() {
   const playing = useSurveyStore((s) => s.isGameActive);
-  const docked = useOpening((s) => s.phase === "docked");
+  // She comes once the orb has docked and settled, just after the moth (owner, 2026-12-09)
+  const docked = useOpening((s) => s.settled);
   const section = useSectionStore((s) => s.section);
   const stop = useCorSite((s) => s.stop);
   const active = docked && !playing;
@@ -133,6 +138,9 @@ export default function SiteCor() {
     pos: { x: -999, y: -999 } as Pt,
     vel: { x: 0, y: 0 } as Pt,
     anim: createMothAnimator(Math.PI / 2),
+    /** Her arrival (fx/beam "in"), and whether she's whole. */
+    beam: null as Beam | null,
+    arrived: false,
     /**
      * A flight: from `a` to `to` along a cubic whose handles sit at fixed
      * offsets from its ends (o1 off the start, o2 off the end), so when
@@ -243,21 +251,30 @@ export default function SiteCor() {
   useEffect(() => {
     if (!active) {
       me.current.pos = { x: -999, y: -999 };
+      me.current.beam = null;
+      me.current.arrived = false;
       me.current.flight = null;
       me.current.perch = null;
       setSay(null);
       return;
     }
+    // She beams in just off the orb's upper left (fx/beam, as the moth does), a beat after him, and
+    // flies off once she's whole
     const o = orbCenter();
-    me.current.pos = { x: o.x, y: o.y };
+    me.current.pos = { x: o.x - o.r * 0.9, y: o.y - o.r * 1.15 };
+    me.current.beam = null;
     me.current.idleAt = performance.now() + rand(8000, 20000);
+    const b = window.setTimeout(() => {
+      me.current.beam = startBeam("in", 0, 0, performance.now() / 1000, prefersReducedMotion());
+      playCue("beam.built", { delay: BEAM_TIME });
+    }, ARRIVE_AFTER);
     const t = window.setTimeout(() => {
       // A tour still under way picks up at its stop (the tour effect lands her there)
       if (useCorSite.getState().stop !== null) return;
       if (!tourDone() && tourStops().length) useCorSite.getState().start();
       else goSpot();
-    }, 900);
-    return () => clearTimeout(t);
+    }, ARRIVE_AFTER + BEAM_TIME * 1000 + 300);
+    return () => { clearTimeout(b); clearTimeout(t); };
     // goSpot reads live state; it only runs on arrival
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
@@ -419,10 +436,16 @@ export default function SiteCor() {
       ctx.clearRect(0, 0, W, H);
       const o = orbCenter(), still = prefersReducedMotion(), time = now / 1000;
       const far = Math.hypot(m.pos.x - o.x, m.pos.y - o.y) / (Math.hypot(W, H) || 1);
-      drawFireButterfly(ctx, m.pos.x, m.pos.y, m.span, mothPose(m.anim), { time, intensity: perched ? 0.45 : 1 }, {
+      // As much of her as has beamed in (nothing before her beam starts), and its bits
+      const built = m.beam ? mothBuilt(m.beam, now / 1000) : m.arrived ? 1 : 0;
+      drawBuilt(ctx, built, m.pos.x, m.pos.y, m.span * 2, still, () => drawFireButterfly(ctx, m.pos.x, m.pos.y, m.span, mothPose(m.anim), { time, intensity: perched ? 0.45 : 1 }, {
         ox: o.x, oy: o.y, pulseR: pulseRadius(now), time, still,
         amp: 0.5 + 2 * Math.min(1, far), ...dropoutWing(m.drop, time, still),
-      });
+      }));
+      if (m.beam) {
+        if (beamRunning(m.beam, now / 1000)) drawBeam(ctx, m.beam, m.pos.x, m.pos.y, now / 1000);
+        else { m.beam = null; m.arrived = true; }
+      }
 
       // Her plate: beside her, where it covers the least (never what she sits on)
       const plate = plateRef.current, leader = leaderRef.current;

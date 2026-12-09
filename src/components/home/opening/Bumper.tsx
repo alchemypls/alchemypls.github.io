@@ -137,11 +137,14 @@ export default function Bumper() {
       $("dust").setAttribute("dy", String(41 + 3.5 * gt + 1.8 * Math.sin(gt * 0.73 + 2.1)));
     };
 
-    let raf = 0;
-    const start = performance.now();
+    // Its own clock: it moves only on frames it draws, at most a 30th of a second each, so a busy page
+    // (the sky loading) slows it rather than skipping its steps
+    let raf = 0, t = 0, last = -1;
     const tick = (now: number) => {
-      const t = (now - start) / 1000;
+      if (last >= 0) t += Math.min(1 / 30, Math.max(0, (now - last) / 1000));
+      last = now;
       render(Math.min(t, DONE));
+      svg.style.opacity = "1";
       if (t < DONE) raf = requestAnimationFrame(tick);
       else setBumped();
     };
@@ -161,6 +164,8 @@ export default function Bumper() {
         viewBox="0 0 400 400"
         className="w-[378px] tablet:w-[467px] desktop:w-[556px] overflow-visible"
         style={{
+          // Hidden until its first frame is drawn (the markup alone is its last pose)
+          opacity: 0,
           // The site's palette, three tones: signal, gold, ember (owner)
           ["--liquid-body" as string]: "var(--color-signal)",
           ["--liquid-second" as string]: "var(--color-gold)",

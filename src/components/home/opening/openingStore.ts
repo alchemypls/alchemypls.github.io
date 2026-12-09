@@ -9,14 +9,18 @@ import { create } from "zustand";
  *
  * transmitter → docked. `skyReady` is the sky's first frames drawn (the
  * moth is out of his cocoon from then on); `bumped`, the bumper has played
- * (its eye has opened on the orb: home/opening/Bumper).
+ * (its eye has opened on the orb: home/opening/Bumper); `settled`, the orb
+ * has docked and come to rest: the moth and C.O.R beam in then (owner,
+ * 2026-12-09: "spawn in after the orb is placed").
  */
 interface OpeningState {
   phase: "transmitter" | "docked";
   skyReady: boolean;
   bumped: boolean;
+  settled: boolean;
   setSkyReady: () => void;
   setBumped: () => void;
+  settle: () => void;
   dock: () => void;
 }
 
@@ -24,7 +28,9 @@ export const useOpening = create<OpeningState>((set) => ({
   phase: "transmitter",
   skyReady: false,
   bumped: false,
+  settled: false,
   setSkyReady: () => set({ skyReady: true }),
   setBumped: () => set({ bumped: true }),
+  settle: () => set({ settled: true }),
   dock: () => set({ phase: "docked" }),
 }));
