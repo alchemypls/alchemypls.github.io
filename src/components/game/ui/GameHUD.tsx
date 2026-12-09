@@ -30,7 +30,7 @@ export default function GameHUD() {
   // The finale: everything but Disengage stands back
   const showtime = useSurveyStore((s) => s.showtime);
 
-  // Focus comes here from LAUNCH SHIP (the shell goes inert), on the HUD rather
+  // Focus comes here from PLAY (the shell goes inert), on the HUD rather
   // than on Disengage so a stray Enter / Space doesn't end the flight
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -8,7 +8,7 @@ import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 
 /**
  * The one Button (Controls). Two variants:
- * - action: outlined gold with corner ticks — "the action" (LAUNCH SHIP).
+ * - action: outlined gold with corner ticks — "the action" (PLAY).
  * - quiet: a signal line, muted text — everything else.
  * Rest has no glow; hover glows, press glows harder and fires the press burst;
  * focus is a 2px signal ring; disabled is a faint line, no ticks, no glow.

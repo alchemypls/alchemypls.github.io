@@ -20,7 +20,7 @@ import { useSectionStore } from "@/components/home/sectionNav";
  * - menu-detail (Work, Projects, Open Source): the intro Frame, then from 1280
  *   wide the Menu list (280) and its alive Detail (460) side by side with a gold
  *   leader; below 1280 one Frame whose selected row opens in place.
- * - launch (Play): no frames; the info readout carries LAUNCH SHIP.
+ * - launch (Play): no frames; the info readout carries PLAY.
  * Content stays between the rail and the bottom corners and scrolls inside
  * its Frame, never the page.
  *
@@ -106,7 +106,7 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
         tabIndex={-1}
         className={`flex w-full flex-col items-center gap-2 outline-none tablet:gap-4 ${COLUMN_HEIGHT}`}
       >
-        {/* Launch (Play): no frames; the info readout carries the title and LAUNCH SHIP */}
+        {/* Launch (Play): no frames; the info readout carries the title and PLAY */}
         {a.layout === "launch" && (
           <div className="sr-only">
             <h1>{a.title}</h1>

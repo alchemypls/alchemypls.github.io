@@ -16,7 +16,7 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
   const setGameActive = useSurveyStore((state) => state.setGameActive);
   const isGameActive = useSurveyStore((state) => state.isGameActive);
 
-  // Back from the game: focus returns to LAUNCH SHIP, where it left
+  // Back from the game: focus returns to PLAY, where it left
   const launchRef = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
   const wasPlaying = useRef(false);
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
                 onClick={() => setGameActive(true)}
                 className="min-w-[120px] tablet:min-w-[200px] shadow-glow-active"
               >
-                LAUNCH SHIP
+                PLAY
               </Button>
             </div>
           ) : (
