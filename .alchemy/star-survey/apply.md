@@ -616,3 +616,4 @@ Owner: "take off all the sounds except unlocks and the finale". Every cue in `sh
   - **Mute:** `shared/ui/MuteToggle` (checkbox + crossed-out note) under the links plate on the site and under Disengage in the game; sound only.
   - **Wording:** the finale's menu label is "A Waltz back"; her two "?" lines say "butterfly icon"; touch-only players (no fine pointer) get orb wording for the controls, near, ask and ask-again lines (drafts, in the sheet).
   - **Copy:** Play's readout line loses its colon; the Columbia program link is on Teaching and Education.
+- 2026-12-09: The ghost is out again (owner: "not liking the ghost effect", reverted in ce47e2a). The mute toggle is just its icon now (owner): a note, crossed out when muted, as a toggle button (aria-pressed), with no box or checkbox.
