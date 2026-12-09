@@ -20,6 +20,9 @@ interface OpeningState {
   /** The bumper's eye is open on the orb: C.O.R's button and arc come in (owner, 2026-12-09). */
   orbOpen: boolean;
   settled: boolean;
+  /** No WebGL here: the sky (and the game) can't run, so nothing waits for them (Codex's audit, 2026-12-09). */
+  noSky: boolean;
+  setNoSky: () => void;
   setSkyReady: () => void;
   setBumped: () => void;
   openOrb: () => void;
@@ -33,6 +36,8 @@ export const useOpening = create<OpeningState>((set) => ({
   bumped: false,
   orbOpen: false,
   settled: false,
+  noSky: false,
+  setNoSky: () => set({ noSky: true }),
   setSkyReady: () => set({ skyReady: true }),
   setBumped: () => set({ bumped: true }),
   openOrb: () => set({ orbOpen: true }),

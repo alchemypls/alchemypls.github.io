@@ -25,22 +25,32 @@ export function bakeAsync(
   let cancelled = false;
   const settle = () => {
     // Freed only once three is done with it: disposing a material it's still polling breaks its check
-    if (!cancelled && pending.has(token)) {
-      const prev = gl.getRenderTarget();
-      gl.setRenderTarget(target);
-      gl.render(scene, cam);
+    // A render that throws still puts the target back and clears the bake (Codex's audit)
+    const prev = gl.getRenderTarget();
+    try {
+      if (!cancelled && pending.has(token)) {
+        gl.setRenderTarget(target);
+        gl.render(scene, cam);
+      }
+    } finally {
       gl.setRenderTarget(prev);
+      pending.delete(token);
+      release();
     }
-    pending.delete(token);
-    release();
   };
   // Compiled for its target: three's program differs by where it draws (colour space, tone
   // mapping), so one compiled for the screen would compile again, blocking, at the bake.
   // A failed compile still draws (three logs the shader error), as the sync bake did
   const prev = gl.getRenderTarget();
-  gl.setRenderTarget(target);
-  const compiled = gl.compileAsync(scene, cam);
-  gl.setRenderTarget(prev);
+  let compiled: Promise<unknown>;
+  try {
+    gl.setRenderTarget(target);
+    compiled = gl.compileAsync(scene, cam);
+  } catch (e) {
+    compiled = Promise.reject(e);
+  } finally {
+    gl.setRenderTarget(prev);
+  }
   compiled.then(settle, settle);
   // Cancelled (unmounted, or baked again after a context loss): no bake, freed when it settles
   return () => {

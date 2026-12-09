@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { prefersReducedMotion } from "@/components/shared/lib/motion";
 import { useOpening } from "./openingStore";
 
 /**
@@ -56,7 +57,8 @@ export default function Bumper() {
 
   useEffect(() => {
     const svg = svgRef.current;
-    if (!svg) return;
+    // Calm: the Opening drops the bumper once hydrated; don't start it for that one render
+    if (!svg || prefersReducedMotion()) return;
     const $ = (id: string) => svg.querySelector<SVGElement>(`#bmp-${id}`)!;
     const NS = "http://www.w3.org/2000/svg";
     const lines = EDGES.map(([from, to]) => {

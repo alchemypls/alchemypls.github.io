@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { AnimatePresence, useReducedMotion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
+import { useMedia } from "@/components/shared/lib/useMedia";
 import { cn } from "@/components/shared/lib/utils";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
 import { Projection } from "@/components/shared/ui/effects/Projection";
@@ -94,7 +95,8 @@ export default function OrbStick() {
   const away = useSurveyStore((s) => s.showtime) && playing;
   const hasNew = useSurveyLog((s) => hasNewEntries(s)) && playing;
   const section = useSectionStore((s) => s.section);
-  const calm = useReducedMotion();
+  // SSR-safe: framer's hook would read the real preference at hydration (Codex's audit)
+  const calm = useMedia("(prefers-reduced-motion: reduce)");
   // The Opening: the transmitter, big in the middle, until it docks (calm: it waits in its corner)
   const phase = useOpening((s) => s.phase);
   const mothOut = useOpening((s) => s.skyReady);
@@ -207,7 +209,10 @@ export default function OrbStick() {
     else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
     else if (p === "side") menu.summon(); // she comes over to the entry you're on
     else if (p === "button1" && tour.stop !== null) tour.next(); // NEXT on the tour
-    else if (p === "button1" && sectionById(useSectionStore.getState().section)?.layout === "launch") useSurveyStore.getState().setGameActive(true);
+    else if (p === "button1" && sectionById(useSectionStore.getState().section)?.layout === "launch") {
+      // Not before the sky can draw (Codex's audit: the HUD over a scene that couldn't render)
+      if (useOpening.getState().skyReady) useSurveyStore.getState().setGameActive(true);
+    }
     else if (p === "button1") stepSite();
   };
 

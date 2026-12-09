@@ -7,6 +7,7 @@ import GameHUD from '@/components/game/ui/GameHUD';
 import OrbStick from '@/components/home/base/OrbStick';
 import { ProjectionDefs } from '@/components/shared/ui/effects/Projection';
 import Opening from '@/components/home/opening/Opening';
+import { useOpening } from '@/components/home/opening/openingStore';
 import SiteCor from '@/components/home/cor/SiteCor';
 import { useSurveyStore } from '@/store/surveyStore';
 import { useEffect } from 'react';
@@ -16,6 +17,8 @@ const Scene = dynamic(() => import('@/components/game/Scene'), { ssr: false });
 
 export default function Home() {
   const isGameActive = useSurveyStore((state) => state.isGameActive);
+  // No WebGL (the Opening checks): no sky to mount, the site shows on the void
+  const noSky = useOpening((s) => s.noSky);
   // Sound wakes on the visitor's first click or key (browsers hold it till then)
   useEffect(() => initSound(), []);
 
@@ -27,7 +30,7 @@ export default function Home() {
             pulls back to a wide overview; in game mode it follows the ship up close. */}
         {/* The sky is a picture: hidden from screen readers (Play's <main> describes the game) */}
         <div aria-hidden="true" className={`fixed inset-0 ${isGameActive ? 'z-40' : 'z-0'}`}>
-          <Scene />
+          {!noSky && <Scene />}
         </div>
 
         {/* The home shell: fades out while the game runs, back on Disengage */}

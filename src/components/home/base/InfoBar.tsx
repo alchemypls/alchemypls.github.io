@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/shared/ui/Button";
 import { ProjLine } from "@/components/shared/ui/effects/ProjLine";
 import { useSurveyStore } from "@/store/surveyStore";
+import { useOpening } from "@/components/home/opening/openingStore";
 import { getSectionContent } from "@/components/home/pages";
 import { sectionById, type SectionId } from "@/components/home/sections";
 import { useRewrite } from "@/components/shared/lib/useRewrite";
@@ -15,6 +16,8 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
   const orbContent = getSectionContent(shown).orbContent;
   const setGameActive = useSurveyStore((state) => state.setGameActive);
   const isGameActive = useSurveyStore((state) => state.isGameActive);
+  // Play waits for the sky: without it the game has nothing to draw on (Codex's audit, 2026-12-09)
+  const skyReady = useOpening((s) => s.skyReady);
 
   // Back from the game: focus returns to PLAY, where it left
   const launchRef = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
@@ -45,6 +48,7 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
                 variant="action"
                 size="lg"
                 onClick={() => setGameActive(true)}
+                disabled={!skyReady}
                 className="min-w-[120px] tablet:min-w-[200px] shadow-glow-active"
               >
                 PLAY

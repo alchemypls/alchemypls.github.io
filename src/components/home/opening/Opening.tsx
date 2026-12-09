@@ -1,15 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/shared/ui/Button";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
-import { useReducedMotion } from "framer-motion";
+import { useMedia } from "@/components/shared/lib/useMedia";
 import { PULSE_SPEED, pulse, rectDistance } from "@/components/shared/lib/projection";
 import { useOpening } from "./openingStore";
 import Bumper from "./Bumper";
 
 /** After the site is ready to show and the bumper has played, the orb holds this much longer (ms). */
 const HOLD_AFTER_READY = 700;
+/** The longest the orb waits for the sky once the bumper has played (ms): then it docks anyway, the sky coming in behind its cover. */
+const SKY_WAIT = 12000;
+
+/** Can this browser draw the sky at all? */
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
 
 // A screen flickering on (ends on the element's own opacity)
 const FLICKER: Keyframe[] = [
@@ -72,16 +84,32 @@ export default function Opening() {
   const skyReady = useOpening((s) => s.skyReady);
   const bumped = useOpening((s) => s.bumped);
   const dock = useOpening((s) => s.dock);
-  const calm = useReducedMotion();
+  const noSky = useOpening((s) => s.noSky);
+  // SSR-safe (false on the server and at hydration): framer's hook reads the
+  // real preference on the first client render, a hydration mismatch (Codex's audit)
+  const calm = useMedia("(prefers-reduced-motion: reduce)");
+  const [waitedOut, setWaitedOut] = useState(false);
 
   // Calm: no bumper to wait for
   useEffect(() => {
     if (calm) { useOpening.getState().setBumped(); useOpening.getState().openOrb(); }
   }, [calm]);
 
-  // Bumped and ready → a beat → dock
+  // No WebGL: the sky never comes, so don't wait for it
   useEffect(() => {
-    if (phase !== "transmitter" || !skyReady || !bumped) return;
+    if (!hasWebGL()) useOpening.getState().setNoSky();
+  }, []);
+
+  // Bumped, and the sky still not there after SKY_WAIT: dock anyway
+  useEffect(() => {
+    if (phase !== "transmitter" || !bumped || skyReady) return;
+    const t = window.setTimeout(() => setWaitedOut(true), SKY_WAIT);
+    return () => clearTimeout(t);
+  }, [phase, bumped, skyReady]);
+
+  // Bumped and ready (or no sky to wait for) → a beat → dock
+  useEffect(() => {
+    if (phase !== "transmitter" || !bumped || !(skyReady || noSky || waitedOut)) return;
     let t = 0;
     let gone = false;
     document.fonts.ready.then(() => {
@@ -91,7 +119,7 @@ export default function Opening() {
       gone = true;
       clearTimeout(t);
     };
-  }, [phase, skyReady, bumped, dock]);
+  }, [phase, skyReady, noSky, waitedOut, bumped, dock]);
 
   // Esc skips
   useEffect(() => {
