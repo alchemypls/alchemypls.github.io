@@ -18,6 +18,14 @@ import { SkyField, GAME_UNITS_PER_DEGREE } from "../../sim/sky";
  */
 
 const SCALE = GAME_UNITS_PER_DEGREE; // world units per degree
+/**
+ * The field is cut into tiles this many degrees square, each its own Points
+ * with a bounding sphere, so three skips the ones off screen (Dec 2 audit:
+ * 143k points, ~2.7 ms a frame, drawn whole wherever you were looking).
+ */
+const TILE_DEG = 8;
+/** How far past a tile's stars its sphere reaches (degrees): a bright star's halo at a tile's edge. */
+const TILE_PAD_DEG = 1;
 
 /** Star colours by spectral class (O B A F G K M), roughly as the eye sees them. */
 const CLASS_COLORS = ["#9db4ff", "#aabfff", "#cad7ff", "#f8f7ff", "#fff4ea", "#ffd2a1", "#ffbe7a"];
@@ -101,9 +109,8 @@ export async function fetchSkyStars(url = "/data/sky_stars.bin"): Promise<SkySta
 export default function SkyStars({ data, field }: { data: SkyStarData; field: SkyField }) {
   const gl = useThree((s) => s.gl);
   const uniforms = useMemo(() => ({ uTime: { value: 0 }, uPixelRatio: { value: 1 } }), []);
-  const material = useRef<THREE.ShaderMaterial>(null);
 
-  const geometry = useMemo(() => {
+  const tiles = useMemo(() => {
     const s = data.stars;
     const keep: number[] = [];
     for (let i = 0; i < s.length; i += 4) {
@@ -129,35 +136,55 @@ export default function SkyStars({ data, field }: { data: SkyStarData; field: Sk
       const h = Math.sin(i * 12.9898) * 43758.5453;
       phase[i] = h - Math.floor(h);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setAttribute("aMag", new THREE.BufferAttribute(mag, 1));
-    g.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
-    g.setAttribute("aPhase", new THREE.BufferAttribute(phase, 1));
-    return g;
+    // Into tiles (each star keeps the look it had as one Points: same phase)
+    const byTile = new Map<string, number[]>();
+    for (let i = 0; i < n; i++) {
+      const j = keep[i];
+      const key = `${Math.floor(s[j] / TILE_DEG)},${Math.floor(s[j + 1] / TILE_DEG)}`;
+      let list = byTile.get(key);
+      if (!list) byTile.set(key, (list = []));
+      list.push(i);
+    }
+    const pick = (src: Float32Array, k: number, idx: number[]) => {
+      const out = new Float32Array(idx.length * k);
+      idx.forEach((i, m) => { for (let c = 0; c < k; c++) out[m * k + c] = src[i * k + c]; });
+      return out;
+    };
+    return [...byTile.values()].map((idx) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pick(pos, 3, idx), 3));
+      g.setAttribute("aMag", new THREE.BufferAttribute(pick(mag, 1, idx), 1));
+      g.setAttribute("aColor", new THREE.BufferAttribute(pick(col, 3, idx), 3));
+      g.setAttribute("aPhase", new THREE.BufferAttribute(pick(phase, 1, idx), 1));
+      g.computeBoundingSphere();
+      g.boundingSphere!.radius += TILE_PAD_DEG * SCALE;
+      return g;
+    });
   }, [data, field]);
 
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => tiles.forEach((g) => g.dispose()), [tiles]);
+
+  // One material for every tile
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FRAG, uniforms,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  }), [uniforms]);
+  useEffect(() => () => material.dispose(), [material]);
+  // Its clock and pixel ratio move every frame (through a ref, not the memo)
+  const live = useRef(material);
+  useEffect(() => { live.current = material; }, [material]);
 
   useFrame((_, delta) => {
-    const u = material.current?.uniforms;
-    if (!u) return;
+    const u = live.current.uniforms;
     u.uTime.value += Math.min(0.1, delta);
     u.uPixelRatio.value = gl.getPixelRatio();
   });
 
   return (
-    <points geometry={geometry} renderOrder={-60} frustumCulled={false}>
-      <shaderMaterial
-        ref={material}
-        vertexShader={VERT}
-        fragmentShader={FRAG}
-        uniforms={uniforms}
-        transparent
-        depthWrite={false}
-        depthTest={false}
-        blending={THREE.AdditiveBlending}
-      />
-    </points>
+    <>
+      {tiles.map((g, i) => (
+        <points key={i} geometry={g} material={material} renderOrder={-60} />
+      ))}
+    </>
   );
 }
