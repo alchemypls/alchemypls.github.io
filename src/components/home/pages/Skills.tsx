@@ -10,9 +10,9 @@ const EDUCATION: Entry = {
 };
 
 const SKILL_GROUPS: { label: string; items: string[] }[] = [
-  { label: "Languages", items: ["Python", "JavaScript", "TypeScript"] },
-  { label: "Back-End / ML", items: ["Node.js", "Flask", "Scikit", "PyTorch"] },
-  { label: "Front-End / DBs", items: ["React", "PostgreSQL", "Pandas"] },
+  { label: "Languages & Data", items: ["Python", "TypeScript", "JavaScript", "PostgreSQL", "Pandas"] },
+  { label: "Back-End & ML", items: ["Node.js", "Flask", "scikit-learn", "PyTorch", "Ollama (LLMs)"] },
+  { label: "Front-End", items: ["React", "Next.js", "Three.js", "Zustand"] },
   { label: "Tools", items: ["Git", "Docker", "CI/CD", "AWS"] },
 ];
 

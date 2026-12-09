@@ -1,12 +1,12 @@
 import type { Entry, SectionConfig } from "./types";
 
-// Contributions to other people's repos (owner, 2026-11-25). Scrapy's body waits on the owner
+// Contributions to other people's repos (owner, 2026-11-25; copy from the sheet, 2026-12-09)
 const CONTRIBUTIONS: Entry[] = [
   {
     eyebrow: "civiform/civiform",
     title: "CiviForm",
     meta: "Merged PRs #10769, #12601",
-    body: "Contributed to an open-source civic tech platform streamlining government assistance applications. Authored major feature improvements.",
+    body: "Fixed UI and accessibility bugs in an open-source civic tech platform that streamlines applications for government assistance: tooltip hover on labels, and a focus gap on currency fields.",
     links: [
       { label: "PR #10769", href: "https://github.com/civiform/civiform/pull/10769" },
       { label: "PR #12601", href: "https://github.com/civiform/civiform/pull/12601" },
@@ -16,6 +16,7 @@ const CONTRIBUTIONS: Entry[] = [
     eyebrow: "scrapy/scrapy",
     title: "Scrapy",
     meta: "Merged PR #6904",
+    body: "Documented how to write custom Scrapy commands (issue #6844): a docstring for ScrapyCommand, a new \"Creating custom commands\" guide listing what to set and override, with an example, and Sphinx autodoc for the class.",
     links: [{ label: "PR #6904", href: "https://github.com/scrapy/scrapy/pull/6904" }],
   },
 ];
@@ -24,8 +25,8 @@ export function getOSCSection(): SectionConfig {
   return {
     panelContent: (
       <p>
-        Active contributor to the open-source ecosystem. Building tools that empower other
-        developers and giving back to the communities that shaped my career.
+        Contributions to open-source projects: bug fixes, accessibility, and documentation, reviewed
+        and merged upstream.
       </p>
     ),
     deckContent: null,

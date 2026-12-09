@@ -11,9 +11,9 @@ const JOBS: Entry[] = [
   },
   {
     eyebrow: "L&L Hawaiian Barbecue",
-    title: "Lead Expediter & Pit Master",
+    title: "Expediter",
     meta: "June 2021 — Present",
-    body: "Led high-pressure kitchen operations at L&L Hawaiian Barbecue, optimizing workflows and quality control for over 200 orders daily.",
+    body: "Lead high-pressure kitchen operations at L&L Hawaiian Barbecue, keeping the workflow and quality control steady across 200+ orders a day.",
     tags: ["Process Optimization", "Leadership"],
   },
 ];
@@ -22,12 +22,12 @@ export function getExperienceSection(): SectionConfig {
   return {
     panelContent: (
       <p>
-        A journey through building products that matter — from teaching AI concepts to contributing
-        to enterprise-level open-source platforms. Each role sharpened a different edge of the craft.
+        From the kitchen line to the classroom. Running a high-volume kitchen taught me to lead a team
+        under pressure; teaching new developers taught me to review code carefully and explain it clearly.
       </p>
     ),
     deckContent: null,
     entries: JOBS,
-    orbContent: { date: "CAREER", role: "Software Engineer" },
+    orbContent: { date: "CAREER", role: "Teaching & Kitchens" },
   };
 }

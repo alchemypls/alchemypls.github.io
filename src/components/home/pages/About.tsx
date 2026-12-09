@@ -5,10 +5,10 @@ export function getAboutSection(): SectionConfig {
     panelContent: (
       <>
         <p>
-          A highly adaptable Software Engineer transitioning from 15 years in high-pressure, high-volume environments, bringing a proven ability to lead teams, solve complex problems, and build scalable solutions.
+          A software engineer who came up through 15 years of professional kitchens: high-pressure, high-volume work where I learned to lead a team, solve problems on the fly, and keep a system running when it&apos;s busiest.
         </p>
         <p>
-          With a strong focus on full-stack development and machine learning, I build complete systems from data analysis to model deployment. Active open-source contributor driven to write maintainable, production-ready code.
+          Now I build full-stack apps and machine learning projects, from the data analysis to the deployed model, and contribute fixes and documentation to open-source projects. I care about code that&apos;s easy to maintain and ready for production.
         </p>
       </>
     ),

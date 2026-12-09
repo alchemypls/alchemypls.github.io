@@ -10,21 +10,22 @@ const PROJECTS: { name: string; eyebrow: string; description: string; tech: stri
     tech: "TypeScript, React, LLMs, AWS",
     repo: "https://github.com/jtcCapstone/bloomCapstone/tree/main/sites/public/src/components/assistant",
   },
+  // Alchemy Lab and one of its outputs, PinCrawl, in place of IsItWalkTime and this site (owner, 2026-12-09)
   {
-    name: "IsItWalkTime Classifier",
-    eyebrow: "\"Pet\" Project for Model Training",
+    name: "Alchemy Lab",
+    eyebrow: "Design tool · 2026",
     description:
-      "Engineered an end-to-end ML model using Python and scikit-learn to classify sky images and determine optimal dog walking times.",
-    tech: "Python, scikit-learn, ML",
-    repo: "https://github.com/alchemypls/IsItWalkTime",
+      "My personal design and mock-up workspace, built to work alongside AI agents: four connected canvases (Ideation, Fab, Web, Live) that carry an idea from a vector design page to a running, checked web mock-up.",
+    tech: "TypeScript, Next.js, React, Zustand",
+    repo: "https://github.com/alchemypls/alchemylab",
   },
   {
-    name: "Star-Survey Portfolio",
-    eyebrow: "My very own Portfolio Site (first site ever)",
+    name: "Pinball Dungeon Crawl",
+    eyebrow: "Game prototype · 2026",
     description:
-      "This site: a portfolio you can fly. Under the real night sky, C.O.R, the guide I built, teaches you the autumn constellations: steer a luna moth, tie their stars with silk, hear each one play its note, and scan the deep-sky objects between them.",
-    tech: "Next.js, Three.js, Zustand",
-    repo: "https://github.com/alchemypls/alchemypls.github.io",
+      "A pinball dungeon crawl in the browser: each flipper carries an item, caves hold encounters, an inn sells gear, and a dragon waits after two dungeons. Pure JavaScript and Canvas, on a fixed-step 240 Hz playfield simulation with tested game rules. Prototyped with Alchemy Lab.",
+    tech: "JavaScript, Canvas, Node.js",
+    repo: "https://github.com/alchemypls/PinCrawl",
   },
 ];
 
