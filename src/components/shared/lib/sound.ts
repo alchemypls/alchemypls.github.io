@@ -48,8 +48,10 @@ const DAMP = 0.08;
  * The unlocks' notes (owner, 2026-12-07: "softer, with a touch of fading
  * echo, resonant; it's very sharp"): darker, the hammer eased in, let ring,
  * and sent to the space (an echo and a short hall) besides the dry note.
+ * 2026-12-08 ("lower the volume, and a touch softer"): about 5 dB quieter
+ * (0.15 → 0.085), darker (1500 → 1100 Hz) and a slower hammer (25 → 45 ms).
  */
-const NOTE = { tone: 1500, attack: 0.025, damp: 0.45, gain: 0.15, send: 0.55 } as const;
+const NOTE = { tone: 1100, attack: 0.045, damp: 0.45, gain: 0.085, send: 0.55 } as const;
 /** The space: an echo (s apart, each this much quieter, darker each time) and a hall (s long), at these levels. */
 const ECHO_S = 0.34, ECHO_FB = 0.3, ECHO_TONE = 1400, ECHO_WET = 0.28, HALL_S = 2.4, HALL_WET = 0.32;
 
