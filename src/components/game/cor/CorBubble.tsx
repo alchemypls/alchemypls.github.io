@@ -149,8 +149,7 @@ export default function CorBubble() {
   const [said, setSaid] = useState("");
   if (line && line.text !== said) setSaid(line.text);
 
-  // The moth's lines (C.A.L.E.B) are in the signal teal, his colour
-  const mood = line?.who === "moth" ? "neutral" : line?.mood ?? "neutral";
+  const mood = line?.mood ?? "neutral";
   const accent = MOOD_ACCENT[mood];
   const typing = !!line && typed < line.text.length;
   const shown = line ? line.text.slice(0, typed) : "";
@@ -185,7 +184,7 @@ export default function CorBubble() {
               >
                 <div className="flex items-center gap-2">
                   <span className="size-1.5 rounded-full animate-pulse" style={{ background: accent }} />
-                  <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>{line.who === "moth" ? "C.A.L.E.B" : "C.O.R"}</span>
+                  <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>C.O.R</span>
                 </div>
                 <p className="text-body leading-snug text-text">
                   {shown}

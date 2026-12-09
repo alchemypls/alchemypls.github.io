@@ -166,7 +166,7 @@ export function offerFinale(c: CorWatch) {
   c.offering = true;
 }
 
-/** One of the finale's exchanges (C.O.R, then C.A.L.E.B), said now. */
+/** One of C.O.R's finale lines (its start, its end), said now. */
 export function finaleTalk(c: CorWatch, which: keyof typeof FINALE_TALK) {
   say(c.director, FINALE_TALK[which], c.time);
   // The player had no stick through the jumps: that wasn't idling
@@ -561,10 +561,8 @@ function publish(c: CorWatch, w: World, v: View) {
   }
   const X = (x: number) => (x - v.cx) * v.scale + v.w / 2;
   const Y = (y: number) => v.h / 2 - (y - v.cy) * v.scale;
-  // The speaker: her, or the moth for his line
-  const who = line?.who === "moth" ? w.flight.moth : w.silk.butterfly;
-  corAnchor.x = X(who.x);
-  corAnchor.y = Y(who.y);
+  corAnchor.x = X(w.silk.butterfly.x);
+  corAnchor.y = Y(w.silk.butterfly.y);
   corAnchor.w = v.w;
   corAnchor.h = v.h;
   corAnchor.point = line?.point ? { x: X(line.point.x), y: Y(line.point.y) } : null;

@@ -1,5 +1,5 @@
 /**
- * Field notes (the Index's fourth tab): C.A.L.E.B's study and progress notes
+ * Field notes (the Index's fourth tab): the moth's study and progress notes
  * (owner, 2026-12-08: the moth is C.O.R's student; Celestial Atlas & Lunar
  * Exploration Bureau). Three notes, each unlocked by a number of
  * constellations learned; the tab only shows once one is. The owner's poem

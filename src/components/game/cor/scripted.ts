@@ -87,17 +87,11 @@ const SLAM_HARD_LINES = [
   "Haha, I felt that one from up here!",
 ];
 
-// The finale's exchanges (owner, 2026-12-09): as they arrive at its start,
-// and back where they were once it's over. C.O.R, then C.A.L.E.B.
+// C.O.R's finale lines (owner, 2026-12-09): as they arrive at its start, and
+// back where they were once it's over. Only hers: the moth never speaks (owner, same day)
 export const FINALE_TALK = {
-  begin: [
-    { id: "finale:begin", text: "Ok, let's begin!", priority: 5, hold: 1.4, mood: "happy" },
-    { id: "finale:begin:moth", text: "Yeah.. ok, I'll do my best.", priority: 5, hold: 1.8, who: "moth" },
-  ],
-  end: [
-    { id: "finale:end", text: "Wasn't that fun! Thank you so much for helping me pull it off!", priority: 5, hold: 2.6, mood: "happy" },
-    { id: "finale:end:moth", text: "Yeah, it was fun... thank you..", priority: 5, hold: 2.2, who: "moth" },
-  ],
+  begin: [{ id: "finale:begin", text: "Ok, let's begin!", priority: 5, hold: 1.4, mood: "happy" }],
+  end: [{ id: "finale:end", text: "Wasn't that fun! Thank you so much for helping me pull it off!", priority: 5, hold: 2.6, mood: "happy" }],
 } satisfies Record<string, CorLine[]>;
 
 const LINES: Partial<Record<CorEventType, Variant[]>> = {
@@ -157,7 +151,7 @@ const LINES: Partial<Record<CorEventType, Variant[]>> = {
   // The moth slamming into a star: she laughs (owner, 2026-11-26: no HP to
   // lose, so it's a joke). The big hits (SLAM_HARD) have their own lines.
   slam: [
-    () => "Bonk! Haha, you okay, C.A.L.E.B?",
+    () => "Bonk! Haha, you okay?",
     () => "Lol! Stars don't move, you know. That'll be on the test.",
     () => "Pfft, haha! Star: 1, moth: 0.",
     () => "Hehe, that one's going in the field notes.",
