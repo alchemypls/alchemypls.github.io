@@ -23,7 +23,7 @@ export default function RootLayout({
     >
       <body suppressHydrationWarning>
         <noscript>
-          <style>{`html[data-opening] [data-draw-in]{opacity:1}#space-cover{display:none}`}</style>
+          <style>{`html[data-opening] [data-draw-in]{opacity:1}#space-cover{display:none}[data-cor-spot=orb]{clip-path:none!important}`}</style>
         </noscript>
         <SkipLink />
         <div className="relative">{children}</div>

@@ -87,11 +87,6 @@ function stepSite(wrap = false, dir: 1 | -1 = 1) {
   else box.scrollBy({ top: dir * box.clientHeight * 0.8, behavior });
 }
 
-/** A part of the transmitter turning about its centre at its own speed (SMIL: rotates about 0,0). */
-function Spin({ dur, reverse = false }: { dur: number; reverse?: boolean }) {
-  return <animateTransform attributeName="transform" type="rotate" from="0" to={reverse ? "-360" : "360"} dur={`${dur}s`} repeatCount="indefinite" />;
-}
-
 export default function OrbStick() {
   const playing = useSurveyStore((s) => s.isGameActive);
   // The finale playing: the orb stands back (only Disengage stays)
@@ -442,43 +437,10 @@ export default function OrbStick() {
         "transition-[translate,scale,opacity] duration-(--duration-scene) ease-(--ease-standard)",
         away && "opacity-0 pointer-events-none",
         centred && "translate-x-[calc(var(--size)/2+var(--edge)-50vw)] translate-y-[calc(var(--size)/2+var(--edge)-50dvh)] scale-150",
+        // The Opening: hidden until the bumper's eye opens on it, then whole (home/opening/Bumper)
+        "motion-safe:[html[data-opening]_&]:[clip-path:inset(calc(50%_-_var(--orb-reveal,0)_*_51%)_-100%_calc(50%_-_var(--orb-reveal,0)_*_51%)_-100%)]",
       )}
     >
-      {/* The transmitter's moving parts: rings, a gear and shapes turning at
-          their own speeds, the link ring going out. They fade as it docks. */}
-      <svg
-        aria-hidden="true"
-        viewBox="-100 -100 200 200"
-        className={cn(
-          "pointer-events-none absolute -inset-[30%] overflow-visible text-signal transition-opacity duration-(--duration-slow)",
-          transmitting ? "opacity-100" : "opacity-0",
-        )}
-      >
-        <g>{!calm && <Spin dur={24} />}
-          <circle r="96" fill="none" stroke="currentColor" strokeOpacity=".45" strokeDasharray="2 6" />
-        </g>
-        <g>{!calm && <Spin dur={9} reverse />}
-          {/* the gear: teeth as a dashed thick ring */}
-          <circle r="86" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="5" strokeDasharray="4 5.2" />
-          <circle r="82" fill="none" stroke="currentColor" strokeOpacity=".5" />
-        </g>
-        <g>{!calm && <Spin dur={14} />}
-          <polygon points="0,-90 78,45 -78,45" fill="none" stroke="var(--color-gold)" strokeOpacity=".5" />
-        </g>
-        <g>{!calm && <Spin dur={19} reverse />}
-          <rect x="-60" y="-60" width="120" height="120" fill="none" stroke="currentColor" strokeOpacity=".4" transform="rotate(45)" />
-        </g>
-        <circle r="70" fill="none" stroke="currentColor" strokeOpacity=".6">
-          {/* the link ring: going out, again and again */}
-          {!calm && (
-            <>
-              <animate attributeName="r" values="70;100" dur="2.4s" repeatCount="indefinite" />
-              <animate attributeName="stroke-opacity" values=".6;0" dur="2.4s" repeatCount="indefinite" />
-            </>
-          )}
-        </circle>
-      </svg>
-
       {/* The cocoon at the field's centre: it opens when the moth is out */}
       <svg
         aria-hidden="true"

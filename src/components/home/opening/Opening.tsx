@@ -3,11 +3,13 @@
 import { useEffect } from "react";
 import { Button } from "@/components/shared/ui/Button";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
+import { useReducedMotion } from "framer-motion";
 import { PULSE_SPEED, pulse, rectDistance } from "@/components/shared/lib/projection";
 import { useOpening } from "./openingStore";
+import Bumper from "./Bumper";
 
-/** After the site is ready to show, the transmitter holds this much longer (ms). */
-const HOLD_AFTER_READY = 1000;
+/** After the site is ready to show and the bumper has played, the orb holds this much longer (ms). */
+const HOLD_AFTER_READY = 700;
 
 // A screen flickering on (ends on the element's own opacity)
 const FLICKER: Keyframe[] = [
@@ -60,18 +62,26 @@ function spaceOn() {
 }
 
 /**
- * The Opening's clock: hold the transmitter until the site is ready to show
- * (fonts, the sky's first frames; the section's content is already there),
- * then one second more, then dock. SKIP › and Esc dock at once.
+ * The Opening's clock: the bumper plays (its eye opens on the orb), and the
+ * orb holds until the site is ready to show (fonts, the sky's first frames;
+ * the section's content is already there), then a beat more, then docks.
+ * SKIP › and Esc dock at once. Calm: no bumper, the orb waits in its corner.
  */
 export default function Opening() {
   const phase = useOpening((s) => s.phase);
   const skyReady = useOpening((s) => s.skyReady);
+  const bumped = useOpening((s) => s.bumped);
   const dock = useOpening((s) => s.dock);
+  const calm = useReducedMotion();
 
-  // Ready → +1 s → dock
+  // Calm: no bumper to wait for
   useEffect(() => {
-    if (phase !== "transmitter" || !skyReady) return;
+    if (calm) useOpening.getState().setBumped();
+  }, [calm]);
+
+  // Bumped and ready → a beat → dock
+  useEffect(() => {
+    if (phase !== "transmitter" || !skyReady || !bumped) return;
     let t = 0;
     let gone = false;
     document.fonts.ready.then(() => {
@@ -81,7 +91,7 @@ export default function Opening() {
       gone = true;
       clearTimeout(t);
     };
-  }, [phase, skyReady, dock]);
+  }, [phase, skyReady, bumped, dock]);
 
   // Esc skips
   useEffect(() => {
@@ -98,11 +108,14 @@ export default function Opening() {
 
   if (phase !== "transmitter") return null;
   return (
-    // Bottom-centre: clear of the transmitter, centred or (calm) waiting in its corner
-    <div className="pointer-events-auto fixed bottom-3 left-1/2 z-[60] -translate-x-1/2 tablet:bottom-6 desktop:bottom-12">
-      <Button size="sm" onClick={dock}>
-        Skip <span aria-hidden="true">›</span>
-      </Button>
-    </div>
+    <>
+      {!calm && <Bumper />}
+      {/* Bottom-centre: clear of the transmitter, centred or (calm) waiting in its corner */}
+      <div className="pointer-events-auto fixed bottom-3 left-1/2 z-[60] -translate-x-1/2 tablet:bottom-6 desktop:bottom-12">
+        <Button size="sm" onClick={dock}>
+          Skip <span aria-hidden="true">›</span>
+        </Button>
+      </div>
+    </>
   );
 }
