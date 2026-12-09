@@ -3,31 +3,31 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { TYPE_RATE } from "./director";
-import { coriAnchor, useCoriStore } from "./store";
-import type { CoriMood } from "./types";
+import { corAnchor, useCorStore } from "./store";
+import type { CorMood } from "./types";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 import { Plate } from "@/components/shared/ui/containers/Frame";
 import { anchorOn, leaderPath } from "@/components/shared/ui/Leader";
 import { useProjectedLine } from "@/components/shared/ui/effects/useProjectedLine";
 
 /**
- * C.O-R.I's speech bubble: rides beside the butterfly, types its line out,
+ * C.O.R's speech bubble: rides beside the butterfly, types its line out,
  * and — when the line points at something — shows a marker on it, or an arrow
  * at the screen edge if it's off screen.
  *
- * Position is driven by its own animation loop from `coriAnchor` (written by
+ * Position is driven by its own animation loop from `corAnchor` (written by
  * the game each frame), so following the butterfly costs no React renders.
  */
 
-/** Mood colors her live dot, line, glow and pointers (Color: Cori's moods). */
-const MOOD_ACCENT: Record<CoriMood, string> = {
+/** Mood colors her live dot, line, glow and pointers (Color: C.O.R's moods). */
+const MOOD_ACCENT: Record<CorMood, string> = {
   neutral: "var(--color-signal)",
   happy: "var(--color-gold)",
   curious: "var(--color-flame)",
   alert: "var(--color-ember)",
 };
 /** Her eyebrow takes the mood too, except alert: ember fails as small text at 90%, so it stays cream. */
-const MOOD_EYEBROW: Record<CoriMood, string> = { ...MOOD_ACCENT, alert: "var(--color-text)" };
+const MOOD_EYEBROW: Record<CorMood, string> = { ...MOOD_ACCENT, alert: "var(--color-text)" };
 /** `color` at `pct`% opacity (works for CSS variables, unlike hex-alpha suffixes). */
 const mix = (color: string, pct: number) => `color-mix(in oklab, ${color} ${pct}%, transparent)`;
 
@@ -37,8 +37,8 @@ const OFFSET = 26;
 const MARGIN = 14;
 const ARROW_INSET = 34;
 
-export default function CoriBubble() {
-  const line = useCoriStore((s) => s.line);
+export default function CorBubble() {
+  const line = useCorStore((s) => s.line);
   const boxRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export default function CoriBubble() {
     };
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const a = coriAnchor;
+      const a = corAnchor;
       const box = boxRef.current;
       if (box && a.live) {
         const bw = size.w, bh = size.h;
@@ -184,7 +184,7 @@ export default function CoriBubble() {
               >
                 <div className="flex items-center gap-2">
                   <span className="size-1.5 rounded-full animate-pulse" style={{ background: accent }} />
-                  <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>C.O-R.I</span>
+                  <span className="font-mono text-micro uppercase tracking-spaced" style={{ color: MOOD_EYEBROW[mood] }}>C.O.R</span>
                 </div>
                 <p className="text-body leading-snug text-text">
                   {shown}

@@ -70,7 +70,7 @@ function MoonPip({ index, active, onSelect }: { index: number; active: number; o
     <div
       ref={ref}
       aria-hidden="true"
-      data-cori-spot={index === active ? "rail" : undefined}
+      data-cor-spot={index === active ? "rail" : undefined}
       onClick={onSelect}
       className={cn(
         "relative isolate mx-[3px] size-3 shrink-0 rounded-full transition-colors duration-(--duration-base)",

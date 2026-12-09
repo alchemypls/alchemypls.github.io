@@ -33,7 +33,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSurveyStore } from "@/store/surveyStore";
 import { useSurveyLog } from "@/store/surveyLog";
-import { NEARBY_MS, useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { NEARBY_MS, useCorMenu } from "@/components/shared/lib/corMenu";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
@@ -55,8 +55,8 @@ import { rebuildOnContextLoss } from "../render/contextRestore";
 import { gameDpr } from "../render/pixelRatio";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
-import { CoriWatch, STAMP_TIME, askCori, createCoriWatch, offerFinale, stepCori } from "../cori/watch";
-import { buildSights } from "../cori/sights";
+import { CorWatch, STAMP_TIME, askCor, createCorWatch, offerFinale, stepCor } from "../cor/watch";
+import { buildSights } from "../cor/sights";
 import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
@@ -154,15 +154,15 @@ const offerUp = (g: { finaleOfferAt: number }) =>
   g.finaleOfferAt > 0 && performance.now() - g.finaleOfferAt < OFFER_MS && !useSurveyLog.getState().finaleAt;
 
 /** C / Hint: while her finale offer is up, take it; otherwise ask her the usual way. */
-function askOrAccept(g: { cori: CoriWatch | null; finaleOfferAt: number; finaleWanted: boolean }) {
+function askOrAccept(g: { cor: CorWatch | null; finaleOfferAt: number; finaleWanted: boolean }) {
   if (offerUp(g)) g.finaleWanted = true;
-  else if (g.cori) askCori(g.cori);
+  else if (g.cor) askCor(g.cor);
 }
 
 export default function SkyPlay({ nodes, features, dsos = [], field, layers, onReady }: {
   nodes: GameStar[];
   features: ConstellationFeature[];
-  /** Deep-sky objects, for C.O-R.I to remark on. */
+  /** Deep-sky objects, for C.O.R to remark on. */
   dsos?: DSOData[];
   /** The play field (degrees, see `skyField`). */
   field: SkyField;
@@ -188,7 +188,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     };
   }, [field]);
   const readyFrames = useRef(0);
-  /** Nebulae, galaxies and clusters C.O-R.I can point out. */
+  /** Nebulae, galaxies and clusters C.O.R can point out. */
   const sights = useMemo(() => buildSights(dsos), [dsos]);
   const sightIds = useMemo(() => new Set(sights.map((s) => s.id)), [sights]);
 
@@ -231,8 +231,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     /** Constellations charted whose song stretch waits for their last firework. */
     pendingCharts: new Set<string>(),
     /**
-     * The finale, Cori's reward once the Index is complete (dev: __tour()):
-     * the show. Cori and the moth lead through its scenes (the tour round the
+     * The finale, C.O.R's reward once the Index is complete (dev: __tour()):
+     * the show. C.O.R and the moth lead through its scenes (the tour round the
      * sky, then the coda carrying straight on from it; a scene that doesn't
      * follow on is cut to). `last`: the recording time already handled; `cur`: the
      * scene on screen (-1 before the first).
@@ -242,12 +242,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     strings: 1,
     /** Is the Index complete? (checked when the log changes) */
     indexDone: false,
-    /** When Cori offered the finale this session (performance.now() ms): 0 not yet, −1 taken up. */
+    /** When C.O.R offered the finale this session (performance.now() ms): 0 not yet, −1 taken up. */
     finaleOfferAt: 0,
     /** The player asked for the finale (her menu, or ?/C while her offer is up); the frame starts it. */
     finaleWanted: false,
-    /** C.O-R.I, the buddy on the butterfly. */
-    cori: null as CoriWatch | null,
+    /** C.O.R, the buddy on the butterfly. */
+    cor: null as CorWatch | null,
   });
 
 
@@ -258,7 +258,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const l = useSurveyLog.getState();
       game.current.indexDone = [...sky.groups.keys()].every((k) => l.constellations[k])
         && sky.stars.every((s) => l.stars[String(s.gameId)]) && sights.every((o) => l.sights[o.id]);
-      useCoriMenu.getState().setFinaleReady(game.current.indexDone);
+      useCorMenu.getState().setFinaleReady(game.current.indexDone);
     };
     check();
     return useSurveyLog.subscribe(check);
@@ -367,7 +367,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         if (!e.repeat) holdStart(g.world, TUNING);
       }
       if (k === "r") recall(g.world, TUNING);
-      if (k === "c" && !e.repeat && g.cori) askOrAccept(g);
+      if (k === "c" && !e.repeat && g.cor) askOrAccept(g);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -417,7 +417,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
   // Progress reset from the HUD (a dev tool) clears the player's art and the
   // survey log too, so charted constellations don't come back on reload
   // The finale from her menu: any time once the Index is complete
-  useEffect(() => useCoriMenu.subscribe((state, prev) => {
+  useEffect(() => useCorMenu.subscribe((state, prev) => {
     if (state.finaleAsks !== prev.finaleAsks) game.current.finaleWanted = true;
   }), []);
 
@@ -443,7 +443,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
 
     // ── The orb stick: its presses (button 1 ties the silk, again lets go;
-    // button 2, from her menu now, recalls; the side asks C.O-R.I) ────────
+    // button 2, from her menu now, recalls; the side asks C.O.R) ────────
     const presses = orbInput.presses.splice(0);
     if (!playing || g.show) g.stickHold = false; // the show flies itself: presses do nothing
     else for (const p of presses) {
@@ -452,11 +452,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         else if (holdStart(g.world, TUNING) === "release") g.stickHold = true;
       } else if (p === "button2") {
         // With the Index open, button 2 closes it rather than recalling
-        if (useCoriMenu.getState().indexOpen) useCoriMenu.getState().setIndexOpen(false);
+        if (useCorMenu.getState().indexOpen) useCorMenu.getState().setIndexOpen(false);
         else { g.stickHold = false; recall(g.world, TUNING); }
       }
-      else if (p === "ask" && g.cori) askOrAccept(g);
-      // A click of Cori's arc: the silk lets go of the stars and comes back
+      else if (p === "ask" && g.cor) askOrAccept(g);
+      // A click of C.O.R's arc: the silk lets go of the stars and comes back
       // (owner: "disengage" from the tying, not from the game), unless her
       // finale offer is up (then it takes it)
       else if (p === "side") {
@@ -484,7 +484,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       boost: playing && (g.keys.has("shift") || orbInput.boost),
       hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ")),
     };
-    // The coda: Cori and the moth fly the script, not the stick. Its clock is
+    // The coda: C.O.R and the moth fly the script, not the stick. Its clock is
     // the recording's; each substep below gets its share of this frame's time
     const coda = playing ? g.show : null;
     const codaT = coda ? excerptTime() : null;
@@ -550,7 +550,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         const p = codaPose(sc, t, codaPlay), q = codaPose(sc, t - dtR, codaPlay);
         f.vel = { x: (p.moth.x - q.moth.x) / FIXED_DT, y: (p.moth.y - q.moth.y) / FIXED_DT };
         f.moth = { ...p.moth };
-        w.silk.butterfly = { ...p.cori };
+        w.silk.butterfly = { ...p.cor };
       }
       if (!playing && vw.scale > 0 && Math.hypot(park.x - f.moth.x, park.y - f.moth.y) * vw.scale > Math.max(24, discR * 4)) {
         // Away from his tank (the first sight of the site, back from play):
@@ -569,9 +569,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
     if (n === MAX_SUBSTEPS) g.acc = 0;
 
-    // ── What happened → C.O-R.I, and the survey store ─────────────────────
-    g.cori ??= createCoriWatch();
-    stepCori(g.cori, w, sky, w.out, Math.min(0.1, delta), {
+    // ── What happened → C.O.R, and the survey store ─────────────────────
+    g.cor ??= createCorWatch();
+    stepCor(g.cor, w, sky, w.out, Math.min(0.1, delta), {
       playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.show,
       inputActive: input.ix !== 0 || input.iy !== 0 || input.boost || input.hold,
     });
@@ -599,11 +599,11 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     for (const grp of g.pendingCharts) {
       if ((sky.groups.get(grp) ?? []).every((i) => w.run.popAt.has(i))) { songUnlock(`c:${grp}`); g.pendingCharts.delete(grp); }
     }
-    // The Index complete: Cori offers her reward, the finale (each session until it's been played
+    // The Index complete: C.O.R offers her reward, the finale (each session until it's been played
     // to its end). The recording starts loading now, so accepting doesn't wait on it.
-    if (playing && g.indexDone && !g.show && g.finaleOfferAt === 0 && g.cori && !useSurveyLog.getState().finaleAt) {
+    if (playing && g.indexDone && !g.show && g.finaleOfferAt === 0 && g.cor && !useSurveyLog.getState().finaleAt) {
       g.finaleOfferAt = performance.now();
-      offerFinale(g.cori);
+      offerFinale(g.cor);
       void loadRecording(RECORDING.show.url);
     }
     // Accepted (or replayed from her menu): she plays the whole song with every firework
@@ -642,10 +642,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const showing = !!g.show;
     if (useSurveyStore.getState().showtime !== showing) useSurveyStore.getState().setShowtime(showing);
     // The scanner's sounds: a ping with each ring (quicker and higher closer in), the scan, the log
-    if (playing && g.cori && !g.show) {
-      const sc = g.cori.scan;
+    if (playing && g.cor && !g.show) {
+      const sc = g.cor.scan;
       if (sc.target && sc.progress <= 0) {
-        const ph = (g.cori.time / (2.4 - 1.6 * sc.near)) % 1;
+        const ph = (g.cor.time / (2.4 - 1.6 * sc.near)) % 1;
         if (ph < g.pingPh) playCue("scan.ping", { semi: PING_STEPS[Math.round(sc.near * 5)], gain: 0.5 + sc.near });
         g.pingPh = ph;
       }
@@ -674,7 +674,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if ((at !== null && w.time > at + SHOWCASE_HOLD) || w.time - show.since > SHOWCASE_MAX) g.showcase = null;
     }
     if (playing && g.show) {
-      // The show: on the string a little behind Cori and the moth (still at the
+      // The show: on the string a little behind C.O.R and the moth (still at the
       // opening till the first notes); the coda pulls back over its run and ring
       const sh = g.show, t = excerptTime() ?? sh.scenes[0].start, k = sceneAt(sh.scenes, t);
       const v = showPose(sh.scenes, t, (size.height / 2) / PLAY_PX_PER_UNIT);
@@ -751,12 +751,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // The finale (or a scene of it): no HUD on the canvas either, just the show
     const onShow = !!g.show;
     if (playing && !onShow) drawGuides(ctx, scene);
-    // The scanner: pings off the nearest unlogged thing, Cori's scan beam, the logged flash
-    if (playing && g.cori && !onShow) {
+    // The scanner: pings off the nearest unlogged thing, C.O.R's scan beam, the logged flash
+    if (playing && g.cor && !onShow) {
       const ts = toScreen(v), b = w.silk.butterfly;
-      drawScan(ctx, g.cori.scan, ts.X, ts.Y, ts.R, { x: ts.X(b.x), y: ts.Y(b.y) }, g.cori.time, prefersReducedMotion());
-      // Nearby: Cori rings what's within about a screen and a half (logged solid, new dashed)
-      const age = performance.now() - useCoriMenu.getState().nearbyAt;
+      drawScan(ctx, g.cor.scan, ts.X, ts.Y, ts.R, { x: ts.X(b.x), y: ts.Y(b.y) }, g.cor.time, prefersReducedMotion());
+      // Nearby: C.O.R rings what's within about a screen and a half (logged solid, new dashed)
+      const age = performance.now() - useCorMenu.getState().nearbyAt;
       const fade = nearbyAlpha(age, NEARBY_MS);
       if (fade > 0) {
         const log = useSurveyLog.getState();
@@ -766,7 +766,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         for (const st of sky.stars) if (near(st.x, st.y)) things.push({ x: st.x, y: st.y, r: st.r, logged: !!log.stars[String(st.gameId)] });
         for (const o of sights) if (near(o.at.x, o.at.y)) things.push({ x: o.at.x, y: o.at.y, r: Math.min(o.r, 8), logged: !!log.sights[o.id] });
         // The arc's slider: one unlogged thing, nearest the moth first, picked out
-        const focus = useCoriMenu.getState().nearbyFocus;
+        const focus = useCorMenu.getState().nearbyFocus;
         const fresh = things.filter((t) => !t.logged).sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y));
         const picked = focus !== null && fresh.length ? fresh[((focus % fresh.length) + fresh.length) % fresh.length] : null;
         drawNearby(ctx, things, ts.X, ts.Y, ts.R, v.w, v.h, fade, age / 1000, prefersReducedMotion(), picked);
@@ -791,10 +791,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     pulseBand(ctx, scene.proj.line, v.w, v.h);
     drawLiveFireworks(ctx, scene);
     drawFlames(ctx, scene); // onto the flames canvas, between the two 2D layers
-    // On the site Cori is her own (home/cori, over the page); her game self
+    // On the site C.O.R is her own (home/cor, over the page); her game self
     // and her glitter only fly in play
     if (playing) drawStreaks(top, scene); // the speed warp, under the glitter
-    // In the show Cori flies behind a star as she passes it (drawn under
+    // In the show C.O.R flies behind a star as she passes it (drawn under
     // the flames' layer, over the fireworks) while the moth goes through it
     // (owner: "one could fly behind the star while one flies through it");
     // elsewhere she's on top
@@ -814,9 +814,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       else g.beam = null;
     }
     // LOGGED stamps rising off the moth
-    if (playing && g.cori && !onShow) {
+    if (playing && g.cor && !onShow) {
       const ts = toScreen(v);
-      drawStamps(top, g.cori.scan.stamps, ts.X(f.moth.x), ts.Y(f.moth.y), g.cori.time, STAMP_TIME, prefersReducedMotion());
+      drawStamps(top, g.cor.scan.stamps, ts.X(f.moth.x), ts.Y(f.moth.y), g.cor.time, STAMP_TIME, prefersReducedMotion());
     }
 
     // A few frames in (shaders compiled, everything drawn once): show the sky

@@ -8,7 +8,7 @@ import { Projection } from "@/components/shared/ui/effects/Projection";
  * signal wash, 4px frost, a 1px signal line, square, corner ticks; shown at
  * 90% like every projected component.
  *
- * - variant "reading" (Readout, Menu list, Detail, Cori's Plate): void/60 so
+ * - variant "reading" (Readout, Menu list, Detail, C.O.R's Plate): void/60 so
  *   body and meta stay ≥ 4.5:1 over the brightest nebula. Default: void/35.
  * - alive: the line brightens and glows (its --glow-color, signal by default).
  * - interactive: hover / focus glow.
@@ -131,7 +131,7 @@ export const Frame = forwardRef<HTMLElement, FrameProps>(function Frame(
   );
 });
 
-/** Plate: a small Frame (8px ticks, px-3 py-2, no header) for HUD readouts and Cori. */
+/** Plate: a small Frame (8px ticks, px-3 py-2, no header) for HUD readouts and C.O.R. */
 export const Plate = forwardRef<HTMLElement, Omit<FrameProps, "pad" | "eyebrow" | "title">>(function Plate(props, ref) {
   return <Frame ref={ref} pad="plate" {...props} />;
 });

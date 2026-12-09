@@ -1,5 +1,5 @@
 /**
- * The sights C.O-R.I knows about: the nebulae (NebulaField) and Messier
+ * The sights C.O.R knows about: the nebulae (NebulaField) and Messier
  * objects (autumn_dsos.json) of the autumn field, at their sim positions, with
  * a few true facts each. Distances are rounded, current best estimates.
  */

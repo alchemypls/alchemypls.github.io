@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
 import { DUR, EASE } from "@/components/shared/lib/motion";
 import { useMedia } from "@/components/shared/lib/useMedia";
-import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { useCorMenu } from "@/components/shared/lib/corMenu";
 import { Frame } from "@/components/shared/ui/containers/Frame";
 import { MenuList } from "@/components/shared/ui/containers/MenuList";
 import { Leader } from "@/components/shared/ui/Leader";
@@ -15,15 +15,15 @@ import type { Entry } from "@/components/home/pages/types";
 import { useSurveyLog } from "@/store/surveyLog";
 import { fetchJson } from "../io";
 import { CONSTELLATION_NAMES } from "../sim/sky";
-import { CONSTELLATION_FACTS } from "../cori/constellations";
-import { SIGHT_FACTS, buildSights } from "../cori/sights";
-import { describeStar, loadStarInfo, type StarInfoTable } from "../cori/starInfo";
+import { CONSTELLATION_FACTS } from "../cor/constellations";
+import { SIGHT_FACTS, buildSights } from "../cor/sights";
+import { describeStar, loadStarInfo, type StarInfoTable } from "../cor/starInfo";
 import type { DSOData } from "../universe/space/DSOLayer";
 import { FIELD_NOTES } from "./fieldNotes";
 
 /**
  * The survey Index (Index step 3): the logbook of everything charted,
- * scanned and seen, opened from Cori's menu in the game. Only what you've
+ * scanned and seen, opened from C.O.R's menu in the game. Only what you've
  * found is listed (owner: hidden until found); each tab shows found / total.
  * Field notes, the moth's pages, join as a fourth tab once one is written
  * and unlocked. The game keeps running underneath; Esc or the orb's button 2
@@ -56,12 +56,12 @@ function day(at: string | null): string {
 }
 
 export default function IndexScreen() {
-  const open = useCoriMenu((s) => s.indexOpen);
+  const open = useCorMenu((s) => s.indexOpen);
   return <AnimatePresence>{open && <IndexPanel key="index" />}</AnimatePresence>;
 }
 
 function IndexPanel() {
-  const close = () => useCoriMenu.getState().setIndexOpen(false);
+  const close = () => useCorMenu.getState().setIndexOpen(false);
   const constellations = useSurveyLog((s) => s.constellations);
   const stars = useSurveyLog((s) => s.stars);
   const sightLog = useSurveyLog((s) => s.sights);
@@ -151,7 +151,7 @@ function IndexPanel() {
   }, [itemKey]);
 
   // Esc closes it (and not the game: capture, before the HUD's disengage);
-  // focus goes back to Cori's ? on close
+  // focus goes back to C.O.R's ? on close
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -162,11 +162,11 @@ function IndexPanel() {
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
-      document.querySelector<HTMLElement>("[data-cori-button]")?.focus({ preventScroll: true });
+      document.querySelector<HTMLElement>("[data-cor-button]")?.focus({ preventScroll: true });
     };
   }, []);
 
-  // Focus the open tab on arrival; opening the Index clears the dot on Cori's ?
+  // Focus the open tab on arrival; opening the Index clears the dot on C.O.R's ?
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     tabRefs.current[0]?.focus({ preventScroll: true });

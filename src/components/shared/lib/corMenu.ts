@@ -5,36 +5,36 @@ import { loadJson, saveJson } from "@/components/game/io";
 import { playCue } from "./sound";
 
 /**
- * Cori's hold menu and the state it sets, shared by the site and the game.
- * The orb's Cori arc: a click is her action for where you are (the site:
+ * C.O.R's hold menu and the state it sets, shared by the site and the game.
+ * The orb's C.O.R arc: a click is her action for where you are (the site:
  * she comes over; the game: disengage), a slide steps (the site: entries;
- * the game: Nearby), holding it opens this menu (OrbStick, CoriMenu).
+ * the game: Nearby), holding it opens this menu (OrbStick, CorMenu).
  *
  * Hush: she keeps quiet unless asked. On the site she still flies, but only
  * speaks on the tour or when called; in the game only lines of priority 3 and
  * up get through (answers when asked, milestones, the key tutorial lines).
  */
 
-const HUSH_KEY = "cori-hushed";
+const HUSH_KEY = "cor-hushed";
 /** In the game, the lowest line priority she still says when hushed. */
 export const HUSHED_FLOOR = 3;
 
-interface CoriMenuState {
+interface CorMenuState {
   open: boolean;
   setOpen: (open: boolean) => void;
   hushed: boolean;
   toggleHush: () => void;
-  /** Counts the site taps of ?; SiteCori answers each one (flies to the spot, says its line). */
+  /** Counts the site taps of ?; SiteCor answers each one (flies to the spot, says its line). */
   summons: number;
   summon: () => void;
   /** The survey Index (game only): open over the sky, the game keeps running. */
   indexOpen: boolean;
   setIndexOpen: (open: boolean) => void;
-  /** Nearby (game): when Cori last ringed what's around (performance.now() ms), or −∞. */
+  /** Nearby (game): when C.O.R last ringed what's around (performance.now() ms), or −∞. */
   nearbyAt: number;
   showNearby: () => void;
   /**
-   * The slider on Cori's arc (game): which of the unlogged things in reach
+   * The slider on C.O.R's arc (game): which of the unlogged things in reach
    * she's pointing at, nearest first (0), wrapping; null until a slide. A
    * slide also brings Nearby's rings up (or keeps them up).
    */
@@ -47,7 +47,7 @@ interface CoriMenuState {
   /** Counts the player's requests for the finale; SkyPlay starts it on each. */
   finaleAsks: number;
   askFinale: () => void;
-  /** The game's first-flight tour is running (game): her menu offers to skip it. Set by Cori's watcher. */
+  /** The game's first-flight tour is running (game): her menu offers to skip it. Set by C.O.R's watcher. */
   touring: boolean;
   setTouring: (touring: boolean) => void;
   /** Counts the player's skips of the tour; the watcher ends it on each. */
@@ -58,7 +58,7 @@ interface CoriMenuState {
 /** How long Nearby's rings stay up (ms). */
 export const NEARBY_MS = 6000;
 
-export const useCoriMenu = create<CoriMenuState>((set, get) => ({
+export const useCorMenu = create<CorMenuState>((set, get) => ({
   open: false,
   setOpen: (open) => set({ open }),
   hushed: loadJson(HUSH_KEY) === true,
@@ -97,7 +97,7 @@ export const useCoriMenu = create<CoriMenuState>((set, get) => ({
   skipTour: () => set((s) => ({ tourSkips: s.tourSkips + 1 })),
 }));
 
-export interface CoriMenuItem {
+export interface CorMenuItem {
   id: string;
   label: string;
   /** What it does, or why it's off (its tooltip and accessible description). */

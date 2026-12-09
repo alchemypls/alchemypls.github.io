@@ -1,6 +1,6 @@
 /**
  * A music note drawn in paths (no font): the scanner's ping and the notes
- * now and then in Cori's fire trail. Fill and stroke style are the caller's.
+ * now and then in C.O.R's fire trail. Fill and stroke style are the caller's.
  */
 
 /** Ease out with a little overshoot (0 → 1): a note popping out. */

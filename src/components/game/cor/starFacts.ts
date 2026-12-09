@@ -1,6 +1,6 @@
 /**
  * Something worth knowing about the notable named stars of the autumn field,
- * by proper name — the last line of C.O-R.I's readout when one is inspected.
+ * by proper name — the last line of C.O.R's readout when one is inspected.
  */
 
 export const STAR_FACTS: Record<string, string> = {

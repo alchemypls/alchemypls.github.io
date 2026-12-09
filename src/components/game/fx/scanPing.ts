@@ -5,14 +5,14 @@
  *   or two at a time, light: slow and faint at the edge of range, quicker
  *   and brighter as you close in ("warmer"). (Owner, 2026-12-08: notes, not
  *   the pulsing rings.)
- * - Scan: in range, a dashed beam from Cori to it and an arc filling round
+ * - Scan: in range, a dashed beam from C.O.R to it and an arc filling round
  *   its scan range.
  * - Logged: one bright ring opening out when the scan completes.
  * Calm: nothing travels; one still note stands in for the ping.
  */
 
-import type { Vec2 } from "../cori/types";
-import type { ScanState } from "../cori/watch";
+import type { Vec2 } from "../cor/types";
+import type { ScanState } from "../cor/watch";
 import { noteGlyph, pop } from "./noteGlyph";
 
 const SIGNAL = "61,189,180";
@@ -30,7 +30,7 @@ const flight = new WeakMap<ScanState, { notes: Note[]; next: number; count: numb
 export function drawScan(
   ctx: CanvasRenderingContext2D, sc: ScanState,
   X: (x: number) => number, Y: (y: number) => number, R: (r: number) => number,
-  cori: { x: number; y: number }, time: number, still: boolean,
+  cor: { x: number; y: number }, time: number, still: boolean,
 ) {
   ctx.save();
   ctx.lineWidth = 1;
@@ -59,12 +59,12 @@ export function drawScan(
         }
       }
     } else {
-      // Scanning: Cori's beam and the arc filling (the notes give way to it)
+      // Scanning: C.O.R's beam and the arc filling (the notes give way to it)
       flight.delete(sc);
       ctx.strokeStyle = `rgba(${SIGNAL},0.55)`;
       ctx.setLineDash([3, 3]);
       ctx.lineDashOffset = still ? 0 : -time * 30;
-      ctx.beginPath(); ctx.moveTo(cori.x, cori.y); ctx.lineTo(x, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cor.x, cor.y); ctx.lineTo(x, y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.strokeStyle = `rgba(${SIGNAL},0.2)`;
       ctx.beginPath(); ctx.arc(x, y, r0, 0, Math.PI * 2); ctx.stroke();

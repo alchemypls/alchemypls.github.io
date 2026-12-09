@@ -8,9 +8,9 @@ What changed:
 - `globals.css` is the token set only: the 12 colors, 7 sizes, 3 trackings, tablet/desktop breakpoints, `--width-panel`, `--radius-sm`, durations and easings in `@theme`; fonts and the three glows in `@theme inline` (so an element's own `--glow-color` and next/font's variables resolve where used); `--glow-color` defaults to signal on `:root`. The unlayered `* { margin:0; padding:0 }` reset is gone (preflight does it), with the 365 lines of dead CSS from the old site. Calm stops spin / pulse / ping / twinkle and sets `scroll-behavior: auto`.
 - Fonts: Rajdhani 500/600/700, Inter, JetBrains Mono via next/font on `<html>` (`--font-rajdhani`, `--font-inter`, `--font-jetbrains-mono`); Courier New removed. `layout.tsx` is a server component now.
 - `shared/lib/motion.ts`: `DUR`, `EASE`, plus `prefersReducedMotion()` and `scrollBehavior()`. The app is wrapped in `<MotionConfig reducedMotion="user">`; every framer transition uses DUR/EASE, exits use the exit easing one step faster; rail and section scrolls are instant when calm.
-- Merge maps applied to rail, info readout, layout, orb, Cori's bubble, GameHUD, section pages, Card, Button, Diamond, Scene fade: cyan → signal (headings → text), white/α → text / muted / faint, darks → surface / void, sizes → micro…hero, tracking → wide / spaced / spread, semibold → bold, md: → tablet:, steps 1.5 / 2.5 / 5 → 2 / 3 / 4 (6 from tablet), radii off, blur → xs, glows → glow-hover / glow-active / glow-dot, 540px → `--width-panel`.
+- Merge maps applied to rail, info readout, layout, orb, C.O.R's bubble, GameHUD, section pages, Card, Button, Diamond, Scene fade: cyan → signal (headings → text), white/α → text / muted / faint, darks → surface / void, sizes → micro…hero, tracking → wide / spaced / spread, semibold → bold, md: → tablet:, steps 1.5 / 2.5 / 5 → 2 / 3 / 4 (6 from tablet), radii off, blur → xs, glows → glow-hover / glow-active / glow-dot, 540px → `--width-panel`.
 - Page edge 12 / 24 / 48: info readout `left-3 bottom-3 tablet:left-6 tablet:bottom-6 desktop:left-12 desktop:bottom-12`; GameHUD bars `p-3 tablet:p-6 desktop:p-12`; rail stays top-4.
-- Cori's bubble: moods on the palette (neutral signal, happy gold, curious flame, alert ember; alert eyebrow cream), glows in her mood only while typing, `px-3 py-2` replaces the inline padding workaround.
+- C.O.R's bubble: moods on the palette (neutral signal, happy gold, curious flame, alert ember; alert eyebrow cream), glows in her mood only while typing, `px-3 py-2` replaces the inline padding workaround.
 - Rail: labels mono 10 caps; current gold with a glowing gold dot and stem, rest faint, hover muted; focus ring.
 - Button: the undefined `--btn-*` colors replaced by the Controls classes (primary → action gold, the rest → quiet signal), Shape's glow map, focus ring. Still the old component; step 2 replaces it.
 - Game canvas: every `10px monospace` → JetBrains Mono read from `--font-mono`; HUD readouts on gold / text / muted / faint. Constellation names: Rajdhani 700 from `public/fonts/rajdhani-700.woff` (troika takes woff, not CSS fonts; OFL license beside it), in signal; zone lines cream.
@@ -40,7 +40,7 @@ What changed:
 - Layout: the intro is a reading Frame with the section title in its header (h1); Menu list + an alive Detail frame (tabpanel) under it; Skills in a reading Frame. Side by side, the 1280 split, the accordion and the row → detail leader are Layouts (step 3).
 - InfoBar: LAUNCH SHIP is the action lg Button, alive at rest. GameHUD: Disengage quiet md; the dev controls are quiet sm Buttons on a Plate.
 - Rail labels carry the press burst and aria-current. The orb's Diamond is an AR node: 1px signal ring + gold diamond outline, lit while dragged and on Play, press burst.
-- Cori speaks on a reading Plate, alive in her mood color while typing, with a leader from the plate to the butterfly drawn in her own frame loop.
+- C.O.R speaks on a reading Plate, alive in her mood color while typing, with a leader from the plate to the butterfly drawn in her own frame loop.
 - Deleted: gem/Card (flip, tarot, CrystalChrome), gem/Button, effects/crystal/**, animations/HoverSparkles, the old unused ui/Text.tsx.
 - `cn()` now knows the token names (tailwind-merge was dropping `text-micro` next to a text color; that also fixes step 1's rail labels).
 
@@ -58,7 +58,7 @@ What changed:
 - Layouts: readout (About, Skills: one 540 reading Frame, Skills' education and readouts below a rule), menu-detail (intro Frame; from 1280 the Menu list 280 + 20 + alive Detail 460 with a gold leader from the selected row, redrawn per selection; below 1280 one Frame whose selected row opens in place, height over DUR.enter), launch (Play: none). The column runs from the content top to 160 / 200 / 180 px above the bottom; frames scroll inside (Frame `scrollClassName`: header and ticks stay put).
 - Comms (`home/base/Comms.tsx`): GITHUB ↗ · RÉSUMÉ ↗ · CONTACT as quiet sm Buttons on a Plate top-right; below 1100 one LINKS button opening a small reading Frame (Esc / outside closes). Links without a URL show disabled.
 - Hand-off: the shell stays mounted and fades out over DUR.scene (calm DUR.base), inert while hidden; the HUD fades in after; Disengage reverses it and the hash is kept.
-- GameHUD: production shows Disengage ("← EXIT" below 600) and Cori; the dev plate, controls hint and progress render only in `next dev`.
+- GameHUD: production shows Disengage ("← EXIT" below 600) and C.O.R; the dev plate, controls hint and progress render only in `next dev`.
 - Landmarks while there: `<nav aria-label="Sections">` (rail), `<aside aria-label="Links">` (comms), one `<main id="content">` (the column; layout.tsx and page.tsx no longer nest mains).
 
 Left on purpose:
@@ -76,7 +76,7 @@ What changed:
 - Keys: PageUp / PageDown step sections even while a list has focus; arrows stay with the rail and the lists. A focused panel that can still scroll keeps the arrows and Page keys, the same rule the wheel follows.
 - Scrolling panels: when a Frame's content overflows, its scroll box joins the tab order as a region named by the Frame's title, with the signal focus ring.
 - Focus: if focus was inside the section that left (Page keys, wheel), the new `<main>` takes it. LAUNCH SHIP moves focus to the game HUD's region ("Game"), not onto Disengage, so a stray Enter or Space mid-flight doesn't end it. Esc disengages; focus comes back to LAUNCH SHIP.
-- Cori: one polite live region reads her whole line once. The typewriter plate is aria-hidden, and the same line twice in a row isn't re-read.
+- C.O.R: one polite live region reads her whole line once. The typewriter plate is aria-hidden, and the same line twice in a row isn't re-read.
 
 Checked (headless Chrome, production build, real key events): Tab order skip link → rail tab → comms → section controls → scroll regions, focus ring on each; skip link → main; rail → and End; LAUNCH → HUD focus, shell inert; Esc → shell back, focus on LAUNCH, hash kept; PageDown from a menu row → the next section's main. 1440×700 and 390×844.
 
@@ -98,11 +98,11 @@ What changed:
 - Game (`game/play/orbInput.ts`; SkyPlay reads it every frame like WASD):
   - The stick steers analog, with a 0.12 dead zone. Past 85% it fires the thruster.
   - Button 1 ties the silk and the next tap lets go (slingshot); steering stays free while the silk holds.
-  - Button 2 recalls and the side button asks C.O-R.I.
+  - Button 2 recalls and the side button asks C.O.R.
   - Space, the mouse and R still work as before.
 - The orb sits outside the shell, so it stays through the hand-off and the game. It is z 30 on the site, z 50 in play (the game canvas is 40). Notches hide in play.
 - Press feedback: the pressed zone glows in its role color (gold, signal, flame) for 200 ms, the stick and side get the PressBurst, and `navigator.vibrate(10)` where supported. While steering, the stick follows the pointer (30% of the radius) and eases home over 200 ms (calm: snaps).
-- Keyboard: the stick, button 2 and the side button are real buttons, labelled with the recipe's texts ("Silk / next", "Recall / previous", "Cori, help"). Enter or Space on the stick is button 1. No slider: the rail and arrows already move sections.
+- Keyboard: the stick, button 2 and the side button are real buttons, labelled with the recipe's texts ("Silk / next", "Recall / previous", "C.O.R, help"). Enter or Space on the stick is button 1. No slider: the rail and arrows already move sections.
 - Wheel and swipe gestures that start on the orb never step sections (`data-own-swipe`).
 - The entry selection moved into the section store (`useSectionStore.entry`, `entryIndex`), so the orb and the Menu list share it.
 - The info readout gets a max-width per tier so its title wraps before the orb and its side button. "SELECTED WORKS" ran into the "?" at 390.
@@ -116,7 +116,7 @@ Checked:
 Left on purpose:
 - The orb's states beyond docked and field down. Transmitter (load) and recall (beam in, pulse) belong to the Opening and Projection steps (6, 7).
 - The moth in his tank: the stick disc is empty for now. He's drawn on the game canvas and parked low-right on the homepage. Moving him into the tank and letting him swim is Avatars work (step 6).
-- The side button on the site is shown but disabled: Cori's site guide needs her site lines (open, Scope). In the game it works.
+- The side button on the site is shown but disabled: C.O.R's site guide needs her site lines (open, Scope). In the game it works.
 - The left-handed mirror (a hypothesis, not built).
 - The orb-node → info-readout leader waits for the overlay step.
 
@@ -128,7 +128,7 @@ What changed:
   - The pulse: a ring from the orb at 1.4 px/ms, exposed as `--pulse-r` on `<html>` plus `data-pulsing` while it runs.
   - A shared clock: shimmer drift at 5 fps and a timed pulse every 12 s.
   - Pulses fire on appear (0.3 s after load), on every section change (`goToSection`, back/forward), and on the timer.
-- `shared/ui/effects/Projection.tsx`: the layers inside every Frame (Plate, Menu list, Detail, Cori's plate), every Button and the orb ring. Each measures its parent against the orb (`--ox/--oy`, `data-far` 0/1/2).
+- `shared/ui/effects/Projection.tsx`: the layers inside every Frame (Plate, Menu list, Detail, C.O.R's plate), every Button and the orb ring. Each measures its parent against the orb (`--ox/--oy`, `data-far` 0/1/2).
   - Scanlines: a repeating-radial-gradient centred on the orb, 1px every 3px at signal 7%, drifting outward 1px/s in 5 steps a second.
   - Edge: a copy of the line just inside it with an feTurbulence/feDisplacementMap shimmer, 0.5 / 1.4 / 2.5 px by distance from the orb. Each pulse re-seeds it.
   - Pulse: a 4px signal/50 band on the surface, plus the line lit (signal/95 with an outer and inner glow), masked to a 14px band around the ring. Text is never covered by a fill.
@@ -139,7 +139,7 @@ What changed:
   - Each window turns into the new section when the ring reaches its nearest point, with one soft flicker (.12 → .7 → .5 → 1 over 320 ms). Windows the new section lacks fade out on arrival; new ones fade in.
   - The info readout bottom-left is rewritten the same way, so it updates first, being nearest the orb. The column's top moves over DUR.enter.
   - Focus that was inside a rewritten window goes to `<main>`.
-- Avatars (`game/fx/avatarProjection.ts`): a pass per wing on the luna moth and on Cori's butterfly.
+- Avatars (`game/fx/avatarProjection.ts`): a pass per wing on the luna moth and on C.O.R's butterfly.
   - The art draws at 85%.
   - Rings from the orb's screen position (1px every 3px, signal 10%, the same drift) are clipped to the wing, drawing only the arc that crosses it.
   - A 1px signal rim at 90%, displaced by low-frequency noise: 0.25 px in the tank, 0.5 → 2.5 px by distance from the orb when flying.
@@ -151,15 +151,15 @@ What changed:
   - The play field's edges hold him only in play, since the tank can sit past them.
   - Launch takes him out (the field drops). Disengage swims him back.
 
-Checked: headless Chrome, production build, 1440×900. Rings on every frame and the orb, a dropout caught on the Detail's right edge, the pulse running (`--pulse-r` 1311 px 450 ms into a switch), About → Projects rewritten in place. The moth in his tank, zoomed ×3; the moth and Cori in flight with rims, zoomed ×3. Typecheck and lint clean, build passes.
+Checked: headless Chrome, production build, 1440×900. Rings on every frame and the orb, a dropout caught on the Detail's right edge, the pulse running (`--pulse-r` 1311 px 450 ms into a switch), About → Projects rewritten in place. The moth in his tank, zoomed ×3; the moth and C.O.R in flight with rims, zoomed ×3. Typecheck and lint clean, build passes.
 
 Left on purpose:
 - Leaning extras not built: the dashed tracking ring, the teal ghost when fast (open: offset by one frame of velocity or fixed px?), the callsign tag (it needs a callsign: copy from the owner).
 - No visible ring travelling over the sky: the pulse shows only on surfaces, as on the mockup.
-- The Opening's transmitter state and the recall beam (step 7); Cori's landing pulse comes with her landings (step 7).
+- The Opening's transmitter state and the recall beam (step 7); C.O.R's landing pulse comes with her landings (step 7).
 - Performance not measured on a real device. The cost: a repaint of each projected surface 5×/s (drift and shimmer), a style update per frame during a ~1 s pulse, and a clipped arc pass per wing per frame. Worth a look on an integrated GPU.
 
-## 2026-11-23 — apply: Opening + Cori on the site — the black load cover → the transmitter; Cori's site guide (0 raw colors: tokens, signal / gold / flame)
+## 2026-11-23 — apply: Opening + C.O.R on the site — the black load cover → the transmitter; C.O.R's site guide (0 raw colors: tokens, signal / gold / flame)
 
 What changed:
 - Opening (`home/opening/`):
@@ -171,20 +171,20 @@ What changed:
   - `html[data-opening]` keeps the parts dark from the first paint; there's a `<noscript>` fallback.
   - Calm: the orb waits in its corner, nothing turns, and everything fades in together.
 - The moth's tank: he's placed in it from the first frame, and beams back whenever he's away (back from play: "recall", with a pulse as the field comes up).
-- Cori on the site (`home/cori/`): the fire butterfly on her own canvas (z 50, never takes pointer events), drawn with the game's art and the step-6 projection pass.
+- C.O.R on the site (`home/cor/`): the fire butterfly on her own canvas (z 50, never takes pointer events), drawn with the game's art and the step-6 projection pass.
   - She sparks out of the orb once space is on. Flights are varied bezier curves, 0.6–2.4 s by distance, and she perches on the top edge of her target, following it.
-  - The tour runs once (`localStorage cori-tour`): welcome (at the orb) → orb → comms (résumé, or LINKS on narrow screens) → rail (on the current dot, not over its label) → one entry (goes to #work) → mission (goes to #play, on LAUNCH SHIP).
+  - The tour runs once (`localStorage cor-tour`): welcome (at the orb) → orb → comms (résumé, or LINKS on narrow screens) → rail (on the current dot, not over its label) → one entry (goes to #work) → mission (goes to #play, on LAUNCH SHIP).
   - NEXT moves on, from her plate or the orb's button 1. SKIP TOUR is on every stop but the last. The orb's ? replays the tour (enabled on the site now).
   - After the tour, a section change sends her to that section's spot (a pulse on landing). Idles every 8–20 s: a loop (40%), a rest on a frame's top corner (35%), or a visit to the orb (25%). Phones get the orb visit only.
-  - Her plate: a reading Plate (C.O-R.I eyebrow, signal dot, typewriter at the game's rate) with a signal leader to her. It sits wherever around her covers the least (frames, info readout, rail, comms, orb, LAUNCH). It shows 4–9 s by length, or until NEXT on the tour.
+  - Her plate: a reading Plate (C.O.R eyebrow, signal dot, typewriter at the game's rate) with a signal leader to her. It sits wherever around her covers the least (frames, info readout, rail, comms, orb, LAUNCH). It shows 4–9 s by length, or until NEXT on the tour.
   - One polite live region reads each line once.
   - Calm: no flights or idles; she's at the spot, lines whole.
-- Lines: only the welcome, exactly as the Opening gives it. Every other tour line and every spot line is empty (`home/cori/coriSite.ts`). Production skips empty tour stops, so today the tour is the welcome alone, and she lands on spots silently. Development shows `[line needed: <stop>]` so the whole tour can be walked.
-- On the site the game's butterfly and her glitter aren't drawn (Cori is her own there); in play she is the game's butterfly as before.
+- Lines: only the welcome, exactly as the Opening gives it. Every other tour line and every spot line is empty (`home/cor/corSite.ts`). Production skips empty tour stops, so today the tour is the welcome alone, and she lands on spots silently. Development shows `[line needed: <stop>]` so the whole tour can be walked.
+- On the site the game's butterfly and her glitter aren't drawn (C.O.R is her own there); in play she is the game's butterfly as before.
 
 Checked: headless Chrome at 1440×900 (production and dev).
-- Production: the transmitter → dock → the welcome on the orb; Esc with reduced motion (corner orb, still, welcome whole); NEXT → Play → LAUNCH → Esc → moth beamed back into his tank and Cori landed on LAUNCH SHIP.
-- Dev: the full tour stop by stop, with the right sections and her plate off the content (on Play it went above the title, not over LAUNCH). `cori-tour` = done after.
+- Production: the transmitter → dock → the welcome on the orb; Esc with reduced motion (corner orb, still, welcome whole); NEXT → Play → LAUNCH → Esc → moth beamed back into his tank and C.O.R landed on LAUNCH SHIP.
+- Dev: the full tour stop by stop, with the right sections and her plate off the content (on Play it went above the title, not over LAUNCH). `cor-tour` = done after.
 - Typecheck and lint clean, build passes.
 
 Fixed along the way:
@@ -192,9 +192,9 @@ Fixed along the way:
 - The plate covered the Play title: the column's `<main>` was counted as one big block.
 
 Left on purpose:
-- Every Cori line but the welcome (the owner's); step 9.
+- Every C.O.R line but the welcome (the owner's); step 9.
 - "LAUNCH: the moth flies to the centre": he still jumps to where play resumes and the camera follows him there.
-- Her REPLAY TOUR on the plate (leaning): the orb's ? does it for now. "? calls Cori to what you're looking at" (leaning) isn't built.
+- Her REPLAY TOUR on the plate (leaning): the orb's ? does it for now. "? calls C.O.R to what you're looking at" (leaning) isn't built.
 - Idle weights and timing are the brief's numbers, untuned.
 
 ## 2026-11-23 — apply: projection gaps (follow-up to step 6) — lines and marks, the orb's buttons, the game's lines
@@ -203,14 +203,14 @@ The owner asked what wasn't projected yet; this closes the gaps except fireworks
 
 What changed:
 - Lines and marks (`shared/ui/effects/useProjectedLine.ts`, `ProjLine`, `.proj-line` in globals.css): things with no surface for rings get the rest. A shimmer by distance from the orb (the same three filters), and the pulse lighting them as the ring reaches their nearest point (signal fill and glow for 320 ms).
-  - Applied to: the rail's line, every dot and every stem; the info readout's rule; every Leader path (row → detail); Cori's leader on the site; in the game, Cori's leader, her target ring and her off-screen arrow.
+  - Applied to: the rail's line, every dot and every stem; the info readout's rule; every Leader path (row → detail); C.O.R's leader on the site; in the game, C.O.R's leader, her target ring and her off-screen arrow.
 - `projection.ts` gained `onPulse()` (pulse starts only, separate from orb moves).
 - The orb: the stick disc and the ? button carry `<Projection/>`. The disc skips the rings: the ring's own rings already cross it, and doubling them doubled their alpha. The ▴ is part of the ring, which already has it.
 - The game canvas:
   - The silk (all phases, the burn front, the knots) and the red strings are drawn through `shimmerPoint`: low-frequency noise of 0.5 → 2.5 px by distance from the orb, as the UI's lines.
   - After the silk, `pulseBand` lays a signal band around the pulse ring over what's already drawn on the overlay canvas (source-atop), so the strings, silk and guides light as it passes while the empty sky stays empty.
   - Live fireworks draw after the band, so they keep their own colours.
-- Cori perches with her body above the edge (she sat across an entry's title).
+- C.O.R perches with her body above the edge (she sat across an entry's title).
 
 Checked: production build, headless Chrome, 1440×900.
 - During a section switch every `.proj-line` lit in turn (rail dots, stems, line, info rule, leader). All 16 got a shimmer level.
@@ -240,13 +240,13 @@ What changed:
 
 Checked: tsc, lint (0 errors), build; headless: the rail at 1440 (About current: full gold moon, then gibbous → new), the game with nodes, five forced pops in the new colours, no exceptions; a script over 6,000 seeds: 18 distinct centre+ring pairs, only the four patterns, cool ≈ 1 in 6.
 
-Left: Step 9 content (URLs, Cori lines), step 10 docs.
+Left: Step 9 content (URLs, C.O.R lines), step 10 docs.
 
 ## 2026-11-23 — apply: dropout flickers (owner's polish)
 
 - `shared/lib/flicker.ts`: three flicker curves (stutter, waver, fade), weighted 5 / 4 / 2, with `flickerAt`, `pickFlicker`, `flickerKeyframes`.
 - `Projection.tsx`: a frame side's colour follows the curve per frame (color-mix, so the shimmer copy follows); a tick plays it as Web Animations keyframes with the jump.
-- Canvas: `dropoutWing` returns the rim's opacity and jump per frame (moth, butterfly, Cori on the site); `markDropout` plays a hashed curve for strings and star nodes.
+- Canvas: `dropoutWing` returns the rim's opacity and jump per frame (moth, butterfly, C.O.R on the site); `markDropout` plays a hashed curve for strings and star nodes.
 
 Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail's moons, frames, ticks and the orb, none stuck partway.
 
@@ -269,11 +269,11 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - `useProjectedLine`: dropouts (8–24 s): crack 75%, else flicker; a hidden pointer never flickers into view.
 - `game/fx/canvasCracks.ts`: canvas crack registry, two-pass repair on the pulse + echo; `markDrop` (strings, nodes), `dropoutWing` (rims) crack 75%; `fateString` and `traceProjectedCircle` leave the stretch out.
 - `fx/glitter.ts`: the trail draws teal code over a halo.
-- Checked: tsc, lint, build; headless in play (test hooks on a temp build, removed): nodes and Cori's plate cracked and spilled, the nodes rebuilt on the pulse, the trail is code; a stale crack from the site no longer lingers in play.
+- Checked: tsc, lint, build; headless in play (test hooks on a temp build, removed): nodes and C.O.R's plate cracked and spilled, the nodes rebuilt on the pulse, the trail is code; a stale crack from the site no longer lingers in play.
 
 ## 2026-11-25 — step 9, first pass (owner's sheet)
 
-- Cori: the owner's tour lines (orb → avatar → comms → rail → entry → mission) and the About landing; Celestial Operations everywhere.
+- C.O.R: the owner's tour lines (orb → avatar → comms → rail → entry → mission) and the About landing; Celestial Operations everywhere.
 - Content: GitHub and résumé links; Work without CiviForm (not a job), eyebrows Justice Through Code and L&L Hawaiian Barbecue; Open Source is CiviForm (two PR links) and Scrapy (PR link, body pending); Projects link their repos.
 - Avatar rim 80%; orb tap 350 ms.
 - Pending on the owner: Contact, four landing lines, the game lines' voice, the new entries (drafts in the sheet), the callsign.
@@ -284,12 +284,12 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Projects: the owner's eyebrows (Housing, IsItWalkTime, Star-Survey).
 - Contact: the owner chose a site-only address, assembled in the browser, with a copy button. Built: `CONTACT_EMAIL` in parts in `sections.ts`; the button joins and copies the address (mailto if the clipboard is blocked). Disabled until the address is set.
 - Moth callsign "Townsperson#B" (for now) is recorded in the sheet; the tag itself waits on todo 5.
-- Drafts in the sheet for review: the five remaining landing lines and all 63 game lines in Cori's site voice. Code keeps the current lines until they're marked Done.
+- Drafts in the sheet for review: the five remaining landing lines and all 63 game lines in C.O.R's site voice. Code keeps the current lines until they're marked Done.
 - Checked: tsc, lint, build. The enabled Contact path is untested until an address exists.
 
-## 2026-11-25 — Cori's hold menu (owner's backlog, not in the handoff)
+## 2026-11-25 — C.O.R's hold menu (owner's backlog, not in the handoff)
 
-- The orb's ? now has a tap and a hold. Tap: site = Cori flies to the section's spot (NEXT during the tour), game = ask her (as C). Hold past 350 ms: a fan of plates on a quarter arc up-left of the ?, slide and let go to pick; let go in the middle and it stays open as a plain menu. Keyboard: hold Enter/Space, ↑ or the menu key; arrows, Enter, Esc.
+- The orb's ? now has a tap and a hold. Tap: site = C.O.R flies to the section's spot (NEXT during the tour), game = ask her (as C). Hold past 350 ms: a fan of plates on a quarter arc up-left of the ?, slide and let go to pick; let go in the middle and it stays open as a plain menu. Keyboard: hold Enter/Space, ↑ or the menu key; arrows, Enter, Esc.
 - Items: site = Replay tour, Index, Hush; game = Hint, Nearby, Index, Hush. Index and Nearby are disabled until the lore index (todo 2).
 - Hush: site speaks only on the tour or when called; game drops lines under priority 3.
 - First version had a label plus a hint line per item; four items overlapped on the arc, so items are one-line labels with the hint as tooltip and screen-reader text.
@@ -316,14 +316,14 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 
 ## 2026-11-26 — The survey Index (owner's backlog, not in the handoff)
 
-- A new game-only screen, opened from Cori's hold menu (Index). It's built from the section parts: a header Frame (title, tabs with found/total, Close), then Menu list + alive Detail with the gold leader from 1280 wide, and the accordion below.
-- Tabs: Constellations (with the figure the player's silk made, drawn as an SVG line in signal), Stars (Cori's readout), Sights (her facts so far, "1 of 2 facts"), and Field notes once the owner writes them.
+- A new game-only screen, opened from C.O.R's hold menu (Index). It's built from the section parts: a header Frame (title, tabs with found/total, Close), then Menu list + alive Detail with the gold leader from 1280 wide, and the accordion below.
+- Tabs: Constellations (with the figure the player's silk made, drawn as an SVG line in signal), Stars (C.O.R's readout), Sights (her facts so far, "1 of 2 facts"), and Field notes once the owner writes them.
 - Only found entries are listed (the owner chose hidden until found).
-- No pause: it sits over the sky at z-50. Esc (capture phase, so it doesn't disengage), the orb's button 2, or tapping Cori's ? again closes it. Arrows inside it don't steer the moth.
-- In the sky: unlogged sights draw at 30%. The nearest unlogged thing pings with projection rings that quicken as you close in. In range, Cori scans it with a beam and an arc, which logs it.
+- No pause: it sits over the sky at z-50. Esc (capture phase, so it doesn't disengage), the orb's button 2, or tapping C.O.R's ? again closes it. Arrows inside it don't steer the moth.
+- In the sky: unlogged sights draw at 30%. The nearest unlogged thing pings with projection rings that quicken as you close in. In range, C.O.R scans it with a beam and an arc, which logs it.
 - One piece of UI copy needs the owner's wording: the empty tab says "Nothing logged yet."
 - Checked in headless Chrome at 1440 and 390: tabs, the detail, the accordion, mark-read, Esc, and arrow keys kept from the game. tsc, lint and build pass.
-- Step 4: Nearby (Cori's menu, game): for 6 s she rings every star and sight within about 1.5 screens. Logged ones get a solid faint ring, new ones a bright dashed ring. Off-screen ones get an arrow on the screen edge (filled = new).
+- Step 4: Nearby (C.O.R's menu, game): for 6 s she rings every star and sight within about 1.5 screens. Logged ones get a solid faint ring, new ones a bright dashed ring. Off-screen ones get an arrow on the screen edge (filled = new).
 - Step 4: a "LOGGED · <name>" stamp rises off the moth in mono teal when something enters the log.
 - Step 4: a signal dot sits on the ?'s top-left corner (in play) while there are entries newer than the last time the Index was opened. The ?'s label says so too.
 
@@ -344,18 +344,18 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Fireworks: launch and pop, pitched by the star's colour on a pentatonic scale.
   - The constellation chain firing.
   - Silk: knot, latch, miss, recall. Slingshot and slams.
-  - Cori speaking, in the game and on the site.
+  - C.O.R speaking, in the game and on the site.
   - The scanner: ping per ring (quicker and higher closer in), scan start, logged.
-  - Nearby, the Index opening and closing, and Cori's menu opening and picking.
+  - Nearby, the Index opening and closing, and C.O.R's menu opening and picking.
   - The launch and disengage beam.
   - Orb presses and section changes.
-- Mute / Sound is a new item in Cori's menu on the site and in the game, remembered across visits (`star-survey-muted`). The game menu now has five items and they still fit.
+- Mute / Sound is a new item in C.O.R's menu on the site and in the game, remembered across visits (`star-survey-muted`). The game menu now has five items and they still fit.
 - Not yet: thruster and rush wind, the field-note chime, the ambience, and the P3 rows. These wait for the owner's sound decisions.
 - Checked in headless Chrome through a dev-only cue log (`window.__cues`): each wired moment fires its cue, and mute saves. No page errors; tsc, lint and build pass.
 
 ## 2026-11-27 — The survey's song (Chopin, Étude Op. 25 No. 5)
 
-- Owner's design: no space or ambient sounds, only notes and game indicators. Every unlock plays the next stretch of the étude, in the player's own order. Once the Index is complete, Cori plays the whole piece with a full firework display.
+- Owner's design: no space or ambient sounds, only notes and game indicators. Every unlock plays the next stretch of the étude, in the player's own order. Once the Index is complete, C.O.R plays the whole piece with a full firework display.
 - `src/scripts/generate_song.mjs` reads the Chopin Institute's encoding of the first edition (`src/data/chopin-op25-no5.krn`, CC BY 4.0) and writes the melody to `game/song/etude.ts`: 341 notes over 415 beats.
   - A and A′ use the right hand's top note per beat.
   - B uses the left hand's tenor voice, an octave up.
@@ -369,7 +369,7 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Each unlock's firework goes off when its stretch comes round: stars ×2.5, sights ×3, a constellation ×5 over its centre.
   - Disengaging cuts it off. Dev: `window.__finale()`.
 - Removed: the firework and chart cues (the song plays those now) and the whoosh voice. The beam, recall, slingshot and Nearby are now digital blips.
-- Still to do: a credit line for the encoding on the site, the real note voice (it's a stand-in music box), and Cori's finale lines (to the sheet).
+- Still to do: a credit line for the encoding on the site, the real note voice (it's a stand-in music box), and C.O.R's finale lines (to the sheet).
 - Checked in headless Chrome:
   - Seeding: Triangulum's stars, then Triangulum.
   - An M33 scan added `o:M33` and played its 3 notes.
@@ -385,23 +385,23 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - Checked in headless Chrome with a full song order: the camera goes And → Peg → (out) Pleiades → Psc → Cet → Heart, between 6 and 1.6 px per unit. No page errors.
 - 2026-11-28, owner: "still zooms out doing finale". The zoom-out by stop spread was the problem: inside a constellation the camera sat 4–15× wider than play. Now the camera holds each stop's own framing (0.45 s blur); only fast swings (over 25 units/s) pull out, by at most 2.2×. Constellation frames are capped at 2.5× the play view. Measured about 10 px per unit (play is 24), dipping to about 6 on the longest jumps.
 - 2026-11-28, owner (screenshot: `__finale()` on a fresh log zoomed all the way out). With nothing unlocked the ride had no stops, so it went straight to the end view (the whole field). The finale now plays the player's song order and then every object not in it yet (each constellation's stars and chart, then the sights), so the ride always visits everything. Checked on an empty log: And → Peg → Psc at about 10 px per unit, fireworks on screen, no page errors.
-- 2026-11-28, owner: "cori should be muted during the finale". While the finale plays, Cori says nothing: her queue is hushed, no `cori.say`. Her scanner stands down too: no target, no pings, no scan or log sounds. It picks up again when the finale ends or play stops.
+- 2026-11-28, owner: "cor should be muted during the finale". While the finale plays, C.O.R says nothing: her queue is hushed, no `cor.say`. Her scanner stands down too: no target, no pings, no scan or log sounds. It picks up again when the finale ends or play stops.
 - Owner also reported the stars and their nodes coming apart during the finale. Not reproduced in headless Chrome: a full 140 s finale and a hot reload mid-play both stayed aligned, with no duplicate game loop. Asked the owner to check for a lost WebGL context on the suns canvas.
 - 2026-11-30, owner: "let's try and get it going with just the piano, i wanna ride the tram, and see if it needs it and where". The finale now plays Edward Neeman's recording (Musopen, public domain; `public/audio/etude-neeman.mp3`, 128 kbps, 3.6 MB) instead of the music-box melody. Every stretch is timed from the beat map (`song/recording.ts`, made by `src/scripts/song_recording.mjs` from the song workspace's `tools/align.py`), so the ride follows his tempo: about ♩154 in A, ♩102 in B, and a held last chord. The finale fetches the recording the first time it runs and its clock holds at 0 until it's decoded. If the recording can't load, the melody plays on the music box at the recording's tempo. Leaving the finale cuts it. Checked in headless Chrome: the recording loads and starts after the lead-in, the ride runs at about 10 px per unit, no page errors. Unlocks during play still use the music box at ♩184.
-- 2026-11-30, owner: "create the coda prototype" (Alchemy Finale: next step). `game/finale/coda.ts`, run from the console with `__coda()` in play. Triangulum on bars 130–138 of the recording (3:05–3:44). The red string is the rail: it comes in from outside the first star, runs through the three stars and ends at the middle. Cori and the moth lead: they sway apart and back once a bar on the rail (3/4). At each star they waltz round it in mirrored unison and meet on it as its note lands (bar 130, bar 134, bar 138's fff chord), and its firework goes up then. The score's other notes (both hands, `SCORE` in `song/recording.ts`) go up as smaller fireworks behind them. The rolled run is a spiral they climb, a burst per note, and its top note fires all three stars plus the middle. Through the ring they circle and the camera pulls back. The camera looks 0.6 s ahead of them. The rail shimmers with the song's loudness (an analyser on the song bus, `songLevel()`). The coda's fireworks don't persist in the player's art. Checked in headless Chrome: 3 star notes, 28 bursts (16 in the run), no page errors, art unchanged. Note: the full finale's fireworks are still kept in the player's art (`finaleFirework` uses the persistent tuning).
-- 2026-11-30, owner (rode the coda): "kinda janky, but fun… not to have the moth/cori wait for the notes, but to kinda zoom ahead, lay the eggs/bombs then the firework plays the note. the red string is looking good, just doesn't have to play/trigger off the moth, but the firework/notes." Now Cori and the moth fly the rail without stopping, 1.2 s ahead of the music. They loop round each star in mirrored unison as they pass it and drop an egg wherever a note will sound: on the star for its note, behind them on the rail for the rest, up the spiral for the run. Each egg glows, pulses quicker as its note nears, and hatches into its firework on the note. The string follows the music: lit as far as the notes have reached, plucked by each firework where it goes up, only a faint shimmer from the loudness. Fireworks are smaller (a star's note 1.1×, a score note 0.25×, the top 1.6× on the stars and 2.2× in the middle). The camera frames between the leaders and the fireworks. Checked headless: 32 eggs (3 stars, 28 notes, the top), no page errors, art unchanged.
+- 2026-11-30, owner: "create the coda prototype" (Alchemy Finale: next step). `game/finale/coda.ts`, run from the console with `__coda()` in play. Triangulum on bars 130–138 of the recording (3:05–3:44). The red string is the rail: it comes in from outside the first star, runs through the three stars and ends at the middle. C.O.R and the moth lead: they sway apart and back once a bar on the rail (3/4). At each star they waltz round it in mirrored unison and meet on it as its note lands (bar 130, bar 134, bar 138's fff chord), and its firework goes up then. The score's other notes (both hands, `SCORE` in `song/recording.ts`) go up as smaller fireworks behind them. The rolled run is a spiral they climb, a burst per note, and its top note fires all three stars plus the middle. Through the ring they circle and the camera pulls back. The camera looks 0.6 s ahead of them. The rail shimmers with the song's loudness (an analyser on the song bus, `songLevel()`). The coda's fireworks don't persist in the player's art. Checked in headless Chrome: 3 star notes, 28 bursts (16 in the run), no page errors, art unchanged. Note: the full finale's fireworks are still kept in the player's art (`finaleFirework` uses the persistent tuning).
+- 2026-11-30, owner (rode the coda): "kinda janky, but fun… not to have the moth/cor wait for the notes, but to kinda zoom ahead, lay the eggs/bombs then the firework plays the note. the red string is looking good, just doesn't have to play/trigger off the moth, but the firework/notes." Now C.O.R and the moth fly the rail without stopping, 1.2 s ahead of the music. They loop round each star in mirrored unison as they pass it and drop an egg wherever a note will sound: on the star for its note, behind them on the rail for the rest, up the spiral for the run. Each egg glows, pulses quicker as its note nears, and hatches into its firework on the note. The string follows the music: lit as far as the notes have reached, plucked by each firework where it goes up, only a faint shimmer from the loudness. Fireworks are smaller (a star's note 1.1×, a score note 0.25×, the top 1.6× on the stars and 2.2× in the middle). The camera frames between the leaders and the fireworks. Checked headless: 32 eggs (3 stars, 28 notes, the top), no page errors, art unchanged.
 - 2026-11-30, owner's screen recording of the coda. Huge cyan arcs over the run and the ring were the moth's wake: the spiral was wide and fast (top speed about 27 units/s against his boost's 16). Now the run climbs one even turn and the ring drifts to a stop as they draw in: about 9 units/s in the run, about 4 in the ring (the rail stays quick, about 23: their run ahead). Also seen: the whole view sat bottom-right by the orb even before the coda (DevTools responsive mode, so possibly the window size; not yet checked), and bars 134–137 look empty because our score holds the trills as plain notes, so few eggs are laid there.
 - 2026-11-30, owner: "it's off center because of the responsive mode… lets stick with using the recording, so they match for the trills."
-  - Trills: bars 134–137 now go by the recording, not the score. The song workspace's new `tools/onsets.py` finds every note attack in it (`ONSETS` in `song/recording.ts`). There's an egg on every chord heard there (12, sized by how hard it's struck). While the trill sounds (until bar 137's chord, 198.5 s), a shimmer of small eggs goes up 8 a second, the moth and Cori laying them by turns. The trill's own notes can't be told apart in the recording: they blur under the pedal, and the fast "dots" on the spectrogram are the two notes beating (15 Hz, 25 Hz). So the shimmer keeps a steady rate. 64 eggs in all, up from 32.
+  - Trills: bars 134–137 now go by the recording, not the score. The song workspace's new `tools/onsets.py` finds every note attack in it (`ONSETS` in `song/recording.ts`). There's an egg on every chord heard there (12, sized by how hard it's struck). While the trill sounds (until bar 137's chord, 198.5 s), a shimmer of small eggs goes up 8 a second, the moth and C.O.R laying them by turns. The trill's own notes can't be told apart in the recording: they blur under the pedal, and the fast "dots" on the spectrogram are the two notes beating (15 Hz, 25 Hz). So the shimmer keeps a steady rate. 64 eggs in all, up from 32.
   - Off-centre: the overlay canvases (strings, silk, the moth, the HUD) were sized only when the window's size changed, but drawn at the current pixel ratio every frame. When the ratio changed on its own (DevTools' device mode, browser zoom, dragging the window to another monitor), the game drew scaled out from the top-left corner, toward the bottom-right. Now each frame re-fits them when the ratio changes. The art layer and the flames already did. Checked headless: switching 1× → 1.5× at the same window size re-fits the canvases (1440 → 2160 px) and the view stays put.
 - 2026-11-30, owner: "the biggest issue now is the speed of the moth and bfly… they seem to have to wait or slow down for notes." The leaders were tied to the music's place on the string, so their speed was the string's length between two stars over the time between their notes. Triangulum is small and the gaps are long, so they crept between stars and whipped round the loops. Now they fly their own way at one steady speed (`CRUISE`, 10 units/s; the moth cruises at 8, boosts to 16):
-  - Between two stars they waltz: an arc a bar, the moth to one side and Cori the other, crossing back through each other on each bar line and meeting on each star 1.2 s before its note. The arcs' height is fitted so the way takes exactly the music between the notes. A gap too long for that is flown straight and faster (this will matter for the full tour's jumps).
+  - Between two stars they waltz: an arc a bar, the moth to one side and C.O.R the other, crossing back through each other on each bar line and meeting on each star 1.2 s before its note. The arcs' height is fitted so the way takes exactly the music between the notes. A gap too long for that is flown straight and faster (this will matter for the full tour's jumps).
   - The run is three more swings from the last star to the middle, meeting there on the top note. The ring spirals out from the middle, easing to a drift. The waltz runs along the straight line between stars (the two mirror exactly; along a bend one would race), so it strays a little from the string.
   - Measured at the game's scale: 10.0 units/s for both through the waltz and the run, then easing off through the ring. Checked headless on the dev server: 64 eggs, no page errors, art unchanged.
 - Tour route (owner asked for one): a clockwise loop, A Cas → And → Peg, B Aqr → PsA → Gru → Phe → Scl → Cet, A′ Psc → Ari → Per, coda Tri. It's much more even than the design page's order. But at the game's scale (6 units a degree) it needs about 34 units/s through A and B and 40–50 in A′, two to three times the moth's boost. So the full tour can't fly every star at the moth's pace: it needs faster legs, cuts, or skipping parts of each constellation. Not decided.
 - 2026-12-01, owner: "speed up the moth and bfly by half a second ahead of the music. need a slightly bigger view, to see the fireworks behind and more of the scene. also let's remove most of the ui (cept the disengage) when the finale is playing."
   - The leaders fly 1.7 s ahead of the music (was 1.2), so eggs wait a little longer. The coda's camera frames 1.35× wider (`VIEW` in coda.ts).
-  - While the finale or the coda plays, the UI stands back except Disengage: a `showtime` flag in the survey store, set by SkyPlay. The orb fades out (and goes inert). The HUD drops Cori's bubble, the Index and the dev controls. The canvas stops drawing the guides, the scanner and nearby rings, the slingshot, tie progress and LOGGED stamps. It all comes back when the show ends or you disengage. Checked headless on the dev server: the flag goes on and off with the coda, the orb fades out and back, no page errors.
+  - While the finale or the coda plays, the UI stands back except Disengage: a `showtime` flag in the survey store, set by SkyPlay. The orb fades out (and goes inert). The HUD drops C.O.R's bubble, the Index and the dev controls. The canvas stops drawing the guides, the scanner and nearby rings, the slingshot, tie progress and LOGGED stamps. It all comes back when the show ends or you disengage. Checked headless on the dev server: the flag goes on and off with the coda, the orb fades out and back, no page errors.
 - 2026-12-01, owner: "work on the path for when they touch the stars (and also it makes the hit sound when they touch the node)… one could fly behind the star while one flies through it and they spin around the node 1-3 times passing each other… then spin off towards the string… a few types of these animations throughout the tour… build them to fit the timing better rather than trying to make them cool first."
   - The finale's moves are their own module, `game/finale/moves.ts`, for the tour to reuse. Every move is a pair mirrored about its own axis, so the two always fly the same speed. Each has one knob that absorbs the timing:
     - travel: waltz arcs, one a bar (knob: the arcs' height);
@@ -412,9 +412,9 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Measured: 10 units/s, between about 7 and 12.6 through the hand-overs. Checked headless: 64 eggs, no page errors, art unchanged.
   - The star bump's sound no longer plays during the finale or the coda (the moth flies through stars on purpose there). Not tried by ear.
   - Not done yet: drawing the one "behind" under the star (top-down, it has to be faked with draw order).
-- 2026-12-01, owner: "speed up the moth and cori another half second. and then add the partner behind." The leaders fly 2.2 s ahead of the music. During the show Cori is drawn on the lower game canvas, under the stars' flames, so she passes behind each star while the moth flies through it. Not yet seen on screen (the owner is testing).
-- 2026-12-01, owner: "put cori's layer in between the star and the firework (when she does the walk behind the star) and then go ahead and try to map the full tour… we run through the tour a few times polishing the animations, effects, and timings."
-  - Cori drops under the stars' flames (over the fireworks) only while she's passing a star; the rest of the time she's on top as usual.
+- 2026-12-01, owner: "speed up the moth and cor another half second. and then add the partner behind." The leaders fly 2.2 s ahead of the music. During the show C.O.R is drawn on the lower game canvas, under the stars' flames, so she passes behind each star while the moth flies through it. Not yet seen on screen (the owner is testing).
+- 2026-12-01, owner: "put cor's layer in between the star and the firework (when she does the walk behind the star) and then go ahead and try to map the full tour… we run through the tour a few times polishing the animations, effects, and timings."
+  - C.O.R drops under the stars' flames (over the fireworks) only while she's passing a star; the rest of the time she's on top as usual.
   - The full tour, `game/finale/tour.ts`, run from the console with `__tour()` in play. The whole recording, one constellation a scene, cutting between them:
     - A: Cas → And → Peg; B: Aqr → PsA → Gru → Phe → Scl → Cet; A′: Psc → Ari → Per; then the coda (Tri).
     - Each part's time is shared among its constellations by size, snapped to bar lines.
@@ -434,12 +434,12 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 
 ## Finale tour as one path (2026-12-01)
 
-- Owner: "make the tour one path. so it doesn't have to jump around… hit every constellation, with nodes still having notes just they dont have to be in unlock order… the string could route between nodes, and cori and the moth can fly out and lay the eggs."
+- Owner: "make the tour one path. so it doesn't have to jump around… hit every constellation, with nodes still having notes just they dont have to be in unlock order… the string could route between nodes, and cor and the moth can fly out and lay the eggs."
 - `finale/tour.ts` now builds one scene from 0 s to the coda (183.3 s), and the coda follows on without a cut (`CodaScene.follows`; SkyPlay only cuts to a scene that doesn't follow).
 - The string threads each constellation along its own lines, from the star nearest where it comes in to the star nearest the next constellation. It runs straight from star to star, under the pair's waltz.
 - Each part of the song starts on its first star: A at 0 s, B (Aqr) on beat 133, A′ (Psc) on beat 292.
 - The geometry sets the pace. The bare distances need about 15 u/s through A and 14 through A′, and about 12 through B, so each part flies at its own steady pace: at least 10 (`CRUISE_MIN`), at most 18 (`CRUISE_MAX`). Where a part has more stars than fit, the string leaves out the ones that save the least way, keeping one per constellation. The result is 27 stars with notes and spins, and about 920 eggs.
-- moves.ts `planStars` now skips a spin when the spin, or the travel after it, would be shorter than two hand-over blends (0.5 s). Very short legs made Cori and the moth jerk up to 36 u/s.
+- moves.ts `planStars` now skips a spin when the spin, or the travel after it, would be shorter than two hand-over blends (0.5 s). Very short legs made C.O.R and the moth jerk up to 36 u/s.
 - Checks: the path harness gives 9–22.6 u/s (short blend bumps at hand-overs) and no camera jumps, the coda hand-over included. The headless ride on :3000 went through to the end with no errors and the art unchanged.
 - Still open: the plucks' zigzags (seen again in the coda), and fireworks at the top edge when the leaders run far ahead.
 
@@ -476,15 +476,15 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 
 ## String lit to the pair (2026-12-02)
 
-- Owner: "have the red line keep up with the moth/cori rather than the notes".
-- `coda.ts` `leadersS`: the string is lit up to the point on it nearest the middle of Cori and the moth. The search only looks within 60 u (`FIND`) of where the music says they are (AHEAD of it), so a far stretch of string passing close can't catch it.
+- Owner: "have the red line keep up with the moth/cor rather than the notes".
+- `coda.ts` `leadersS`: the string is lit up to the point on it nearest the middle of C.O.R and the moth. The search only looks within 60 u (`FIND`) of where the music says they are (AHEAD of it), so a far stretch of string passing close can't catch it.
 - SkyPlay also draws a following scene's string once they're on it, so the coda's string lights as they reach it, before its music starts.
 - Checked over the whole show: the tip is within 1.3 u of the pair's middle 95% of the time (3.9 u at most). No jumps; it runs back in one frame.
 
 ## Show camera on the string, zoomed in (2026-12-02)
 
 - Owner: "can we have it follow the string instead? I also wanna zoom in slightly".
-- `codaPose` now aims at the lit end of the string (`leadersS`), which is where Cori and the moth have got to. Aiming at the eggs (`nextNotes`/`LOOK`) is removed. After the coda's fff chord the camera still moves to its middle.
+- `codaPose` now aims at the lit end of the string (`leadersS`), which is where C.O.R and the moth have got to. Aiming at the eggs (`nextNotes`/`LOOK`) is removed. After the coda's fff chord the camera still moves to its middle.
 - `VIEW` went from 1.35 to 1.2 (about 11% closer).
 - Path harness, in recording time:
   - camera speed is 17.8 u/s at the 99th percentile and 19.5 at most (31 before);
@@ -495,7 +495,7 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 
 - Owner: "aim it a little behind them, toward the fireworks… The camera start centered and still. the duo take off with the red string, and start laying eggs. then the camera follows the notes timing along the string's path".
 - `tour.ts` `showPose` (SkyPlay's show camera):
-  - The camera looks at the string where Cori and the moth were 0.8 s ago (`CAM_LAG`), taken from the scene they were in then, so the coda's hand-over stays smooth.
+  - The camera looks at the string where C.O.R and the moth were 0.8 s ago (`CAM_LAG`), taken from the scene they were in then, so the coda's hand-over stays smooth.
   - At the opening the lag is AHEAD: the camera holds still where they take off until the first notes hatch. It then follows the notes along the string, closing in to `CAM_LAG` over 6 s (`CAM_CATCH`).
 - The opening:
   - The tour scene now starts 3.7 s before the recording: a 1.5 s still hold (`HOLD`), then take-off AHEAD (2.2 s) before the music.
@@ -521,7 +521,7 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 - `VIEW` went from 1.2 to 1.0 (about 17% closer).
 - Path harness:
   - bursts land a median 0.10 of the way to the screen edge (0.23 at the 90th percentile), none off screen;
-  - Cori and the moth are out of frame 23% of the time, a median 0.67 of the way out;
+  - C.O.R and the moth are out of frame 23% of the time, a median 0.67 of the way out;
   - camera speed is at most 18.2 u/s.
 - At 0.9 the pair are out of frame 28% of the time, with the bursts no more central.
 - Not checked in the browser this round.
@@ -529,7 +529,7 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
 ## String runs ahead, fires first (2026-12-02)
 
 - Owner: "turn up the speed of the red string, so its very ahead of the duo. Kinda like it fires off first. the duo follows and lays the eggs, then the first notes play and the camera follows".
-- `coda.ts` `stringLead`: the string is lit to where Cori and the moth will be 3 s later (`STRING_LEAD`).
+- `coda.ts` `stringLead`: the string is lit to where C.O.R and the moth will be 3 s later (`STRING_LEAD`).
 - Opening (`HOLD` 2 s):
   1. A second of stillness.
   2. The string fires 1 s before they take off, shooting out to its lead over 1.2 s (`STRING_FIRE`), at up to 84 u/s.
@@ -570,9 +570,9 @@ Checked: tsc, lint, build; headless over 40 s on Work: flickers ran on the rail'
   - Not done: the Opening's own deadline (R7). The owner is redesigning the loading screen.
 - **Milky Way haze**: already baked to a texture; measured ~0 ms (results-site-remains). Nothing left to do there.
 - **Firework sprites at 1×**: tried and reverted. In a four-run A/B of the show (1.5× / 1× alternating, prod build, Intel UHD) 1× was no faster (the show's fps varies far more by moment than by sprite size), so the sharper 1.5× stays.
-- **Cori**: on a selected entry she sits beside its left edge, level with its first line (`"side"` perch), instead of on its top edge, where she looked to be on the entry above. The site landing lines marked Done in the sheet (Work, Skills, Projects, Open Source, Play) are in; each section's line is said the first time she lands there in a visit, since a tap of ? now calls her on every entry.
+- **C.O.R**: on a selected entry she sits beside its left edge, level with its first line (`"side"` perch), instead of on its top edge, where she looked to be on the entry above. The site landing lines marked Done in the sheet (Work, Skills, Projects, Open Source, Play) are in; each section's line is said the first time she lands there in a visit, since a tap of ? now calls her on every entry.
 
-## Cori's arc (2026-12-06, bd6e3db)
+## C.O.R's arc (2026-12-06, bd6e3db)
 
 Owner's mock-up: the orb's ? grows into a band up the ring's upper left (9 o'clock to about 11, 30 px out, 24 px wide), a button and a slider in one. Button 2 stays gone.
 - Click: site = she comes over (tour: NEXT); game = disengage, except while her finale offer is up (then it takes it). Owner dropped double-click for hints: the slider does that job.
@@ -584,7 +584,7 @@ Owner's mock-up: the orb's ? grows into a band up the ring's upper left (9 o'clo
 - Owner's correction: in the game a click of the arc means "disengage" from the tying, not the game: it recalls the silk (as R / Recall); her finale offer still takes priority. Leaving the game (Esc, Disengage) now recalls the silk too: before, a sling or a tie under way stayed anchored and the silk trailed from the stars to the tank on the site.
 
 ## Sounds cut to the song (2026-12-06)
-Owner: "take off all the sounds except unlocks and the finale". Every cue in `shared/lib/cues.ts` is off (`CUES_ON` is empty; `playCue` returns early): silk, slam, Cori talking, scanner, Nearby, Index/menu, beam, site UI. Still sounding: the étude stretches on unlocks (star fireworks, constellations charted, sights scanned) and the finale, both through `game/song/song.ts`. A star scanned into the Index (scan.logged) was a cue, so it's quiet now. To bring one back, add its id to `CUES_ON`.
+Owner: "take off all the sounds except unlocks and the finale". Every cue in `shared/lib/cues.ts` is off (`CUES_ON` is empty; `playCue` returns early): silk, slam, C.O.R talking, scanner, Nearby, Index/menu, beam, site UI. Still sounding: the étude stretches on unlocks (star fireworks, constellations charted, sights scanned) and the finale, both through `game/song/song.ts`. A star scanned into the Index (scan.logged) was a cue, so it's quiet now. To bring one back, add its id to `CUES_ON`.
 - Constellation charted (2026-12-07, owner): one note, not a jingle ("bing-bing-bing--bing" for Triangulum): a beat's rest after its stars' pops, then the next melody note, ringing 2 beats. It used to play 14 beats. The unlocks now play 246 of the étude's 415 beats, so the piece isn't finished when the Index is; the finale still plays the whole recording.
 - Unlock notes off the étude (2026-12-07, owner): "the only stars that NEED to have a chopin note are the ones on the final tour" (the finale plays the recording). A constellation's chain now plays a phrase sized to its stars (bars of three from the end back: B F#-B-D#, Am, C, Em, repeating), then its charting plays E after a beat's rest, ringing 2 beats. Sights: E-G-B. `song/etude.ts` (the melody) isn't used any more; kept with its generator in case.
 - Unlock notes softer (2026-12-07, owner: "very sharp"): `playNote` now shapes the piano sample darker (low-pass 1.5 kHz, was 2.8), eases the hammer in over 25 ms, lets it ring (damper 0.45 s, was 0.08), plays a little quieter (0.15, was 0.22), and sends it to a space: an echo every 0.34 s that darkens as it fades, and a 2.4 s hall. Tunings in `NOTE` / `ECHO_*` / `HALL_*` at the top of sound.ts. The finale's recording stays dry.
@@ -592,7 +592,8 @@ Owner: "take off all the sounds except unlocks and the finale". Every cue in `sh
 - 2026-12-08: the unlock notes are quieter and softer (owner: "lower the volume, and touch softer"): gain 0.15 → 0.085 (about −5 dB, the echo with it), low-pass 1500 → 1100 Hz, the hammer 25 → 45 ms. The finale's recording is untouched.
 - 2026-12-08: the scanner's ping is music notes, not rings (owner: "music notes, 1-2 at a time, light, like they are popping out from the center"): a single or beamed eighth note pops out of the target's centre (a small overshoot), drifts up and out with a sway and fades over 1.4 s; one every 1.8 s far off, every 0.7 s close (so at most two out). Same teal, fainter far, brighter close. Calm: one still note. The scan beam, its arc and the logged ring are unchanged (`fx/scanPing.ts`).
 - 2026-12-08: surveying a star now sounds too (owner: "add the unlock sound to surveying star nodes"): a new song key `s:<gameId>`, once per star, plays that star's own note from its constellation's phrase (the one it played when its firework went off). Sights keep E-G-B.
-- 2026-12-08: a music note now and then in Cori's fire trail (owner): every 3–7 s (at random) one warm note pops out of her among the embers, rises and sways, and fades over 1.8 s; none in calm. The note glyph is shared with the scanner's ping (`fx/noteGlyph.ts`).
-- 2026-12-08: the new-story script is in the game (owner: the game is a learning tool; Cori the guide, the owner her creator, the player her student). From the sheet's "New-story draft" column where it has text, otherwise "Your line": the first-flight tour (now with its approach, after-the-chart, scan and last-word lines), the one-time tutorial lines (one table, `TUTORIAL` in scripted.ts, shared with the tour), session start, reactions, chatter, directions, asking, the star scan prefix, the finale offer, and the slam lines (two sets: 16+ speed gets the big-hit pair). Menu: "Skip lesson", Index · "What we've learned". Field notes: C.A.L.E.B's three study and progress notes (3, 7, 13 constellations), no poem yet. The site's tour, landings and Play copy are not changed yet.
+- 2026-12-08: a music note now and then in C.O.R's fire trail (owner): every 3–7 s (at random) one warm note pops out of her among the embers, rises and sways, and fades over 1.8 s; none in calm. The note glyph is shared with the scanner's ping (`fx/noteGlyph.ts`).
+- 2026-12-08: the new-story script is in the game (owner: the game is a learning tool; C.O.R the guide, the owner her creator, the player her student). From the sheet's "New-story draft" column where it has text, otherwise "Your line": the first-flight tour (now with its approach, after-the-chart, scan and last-word lines), the one-time tutorial lines (one table, `TUTORIAL` in scripted.ts, shared with the tour), session start, reactions, chatter, directions, asking, the star scan prefix, the finale offer, and the slam lines (two sets: 16+ speed gets the big-hit pair). Menu: "Skip lesson", Index · "What we've learned". Field notes: C.A.L.E.B's three study and progress notes (3, 7, 13 constellations), no poem yet. The site's tour, landings and Play copy are not changed yet.
 - 2026-12-09: the new-story script on the site too (owner: "apply them too"): the tour (welcome as her guide, the creator's links, the projects, the mission as "your first lesson"; the orb's two plates split the draft at "project myself right here!"), the landings for Work, Projects and Play, the Play section (title "Lesson: The Autumn Sky", readout "LESSON · Autumn Sky", the screen-reader description) and this site's project blurb. Left: the LAUNCH button's label still says ship (not in the sheet).
 - 2026-12-09: the launch button says PLAY (owner), was LAUNCH SHIP.
+- 2026-12-09: the guide is C.O.R (Celestial Operations Research), no longer C.O-R.I / Cori (owner: no real person's name, not even half). Renamed everywhere in the repo: her lines, labels, docs, code (`game/cor/`, `home/cor/`, `CorBubble`, `CorMenu`, `corMenu`), and the localStorage keys (`cor-tour`, `cor-memory`), so a returning visitor sees the tour again. Her hello drops "call me Cori".

@@ -56,9 +56,9 @@ export const CUES = {
   /** Slamming into a star: E and F together, low, the étude's "wrong note". */
   slam: cue([piano(-20, { dur: 0.4, gain: 0.3 }), piano(-19, { dur: 0.4, gain: 0.25 })], 0.5),
 
-  // ── Cori and the scanner ───────────────────────────────────────────────
-  /** Cori talking: two soft high notes. */
-  "cori.say": cue(run([11, 16], 0.07, { dur: 0.12, gain: 0.1 }), 0.3),
+  // ── C.O.R and the scanner ───────────────────────────────────────────────
+  /** C.O.R talking: two soft high notes. */
+  "cor.say": cue(run([11, 16], 0.07, { dur: 0.12, gain: 0.1 }), 0.3),
   /** The scanner's ping, from B5 (the caller steps it up the scale as you close in). */
   "scan.ping": cue([piano(11, { dur: 0.25, gain: 0.07 })], 0.3),
   "scan.start": cue(run([4, 7, 11, 16], 0.14, { dur: 0.9, gain: 0.05 }), 1),
@@ -66,7 +66,7 @@ export const CUES = {
   "scan.logged": cue([piano(11, { dur: 0.5, gain: 0.14 }), piano(16, { at: 0.09, dur: 0.9, gain: 0.14 })], 0.3),
   nearby: cue([piano(11, { dur: 0.12, gain: 0.07 }), piano(11, { at: 0.25, dur: 0.12, gain: 0.045 })], 1),
 
-  // ── Index and Cori's menu ──────────────────────────────────────────────
+  // ── Index and C.O.R's menu ──────────────────────────────────────────────
   "index.open": cue(run([4, 11], 0.06, { dur: 0.2, gain: 0.1 })),
   "index.close": cue(run([11, 4], 0.06, { dur: 0.2, gain: 0.09 })),
   "menu.open": cue([piano(7, { dur: 0.12, gain: 0.09 })]),
@@ -81,7 +81,7 @@ export const CUES = {
 
   // ── Site UI ────────────────────────────────────────────────────────────
   "ui.press": cue([piano(16, { dur: 0.06, gain: 0.07 })], 0.03),
-  /** A step of the slider on Cori's arc. */
+  /** A step of the slider on C.O.R's arc. */
   "ui.step": cue([piano(11, { dur: 0.05, gain: 0.05 })], 0.03),
   "ui.section": cue([piano(11, { dur: 0.1, gain: 0.06 })], 0.15),
 } satisfies Record<string, Cue>;

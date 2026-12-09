@@ -143,7 +143,7 @@ export function rectDistance(r: DOMRect): number {
   return Math.hypot(dx, dy);
 }
 
-/** Send a pulse out from the orb: on appear, section change, Cori landing, and the timed one. */
+/** Send a pulse out from the orb: on appear, section change, C.O.R landing, and the timed one. */
 export function pulse() {
   if (typeof window === "undefined") return;
   notify(); // surfaces measure before the ring sets out

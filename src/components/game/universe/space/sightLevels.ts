@@ -1,5 +1,5 @@
 /**
- * How bright each sight (a nebula or Messier object C.O-R.I knows) is drawn,
+ * How bright each sight (a nebula or Messier object C.O.R knows) is drawn,
  * 0–1: the Index's "dim until found" (Index step 2, owner 2026-11-26). In
  * play, sights not yet in the survey log are drawn dim; logging one brings it
  * up over a moment. On the site everything shows in full.

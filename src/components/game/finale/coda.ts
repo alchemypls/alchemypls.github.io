@@ -4,8 +4,8 @@
  * 130–138 of Neeman's recording, the trills, bar 138's fff chord and the
  * rolled run to the top G♯.
  *
- * Cori and the moth run ahead and lay eggs; the music hatches them (owner:
- * "not to have the moth/cori wait for the notes, but to kinda zoom ahead,
+ * C.O.R and the moth run ahead and lay eggs; the music hatches them (owner:
+ * "not to have the moth/cor wait for the notes, but to kinda zoom ahead,
  * lay the eggs/bombs then the firework plays the note"):
  * - they fly at one steady speed (CRUISE), AHEAD seconds in front of the
  *   music, with the moves in moves.ts, each fitted to its gap so they
@@ -26,7 +26,7 @@
  * - bars 134–137 (the trills) go by the recording, not the score (owner:
  *   "stick with using the recording, so they match for the trills"): an
  *   egg on every chord heard there, and while the trill sounds a shimmer of
- *   small ones, the moth and Cori laying them by turns (a trill between
+ *   small ones, the moth and C.O.R laying them by turns (a trill between
  *   the two). The trill's own notes blur under the pedal, so its shimmer
  *   keeps a steady rate rather than following them;
  * - each egg glows, pulses quicker as its note nears, and hatches into its
@@ -162,9 +162,9 @@ export function musicS(c: Pick<CodaScene, "keys">, t: number): number {
   return (2 * u3 - 3 * u2 + 1) * K[i].s + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * K[i + 1].s + (u3 - u2) * h * m[i + 1];
 }
 
-type Lead = { moth: Vec; cori: Vec; mid: Vec };
+type Lead = { moth: Vec; cor: Vec; mid: Vec };
 
-/** Cori and the moth at `t`: on their flight, AHEAD seconds before the music gets there. */
+/** C.O.R and the moth at `t`: on their flight, AHEAD seconds before the music gets there. */
 function leaders(c: CodaScene, t: number): Lead {
   return flightAt(c.legs, t + AHEAD);
 }
@@ -245,7 +245,7 @@ export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from
   // The ring: from the middle an orbit opening out, their speed easing away
   const rRing = Math.max(wrapR * 1.5, extent * 0.3), tEnd = c.end + AHEAD;
   const into = headings(c.legs[c.legs.length - 1], "end");
-  const ringAxis = { x: into.moth.x + into.cori.x, y: into.moth.y + into.cori.y };
+  const ringAxis = { x: into.moth.x + into.cor.x, y: into.moth.y + into.cor.y };
   const ring = bestSpinStart(Math.hypot(ringAxis.x, ringAxis.y) > 0.1 ? ringAxis : into.moth, into);
   const ringFrac = (tau: number) => (1 - Math.exp(-(tau - top) / RING_EASE)) / (1 - Math.exp(-(tEnd - top) / RING_EASE));
   c.legs.push(fitLeg("orbit", top, tEnd, CRUISE * RING_EASE * (1 - Math.exp(-(tEnd - top) / RING_EASE)),
@@ -263,7 +263,7 @@ export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from
     const key = Math.round(b * 1000) / 1000;
     groups.set(key, [...(groups.get(key) ?? []), d <= 0.13 ? -m : m]);
   }
-  // by: who lays it (0 the moth, 1 Cori; else by turns)
+  // by: who lays it (0 the moth, 1 C.O.R; else by turns)
   const notes: { at: number; size: number; by?: number }[] = [];
   for (const [b, ms] of groups) {
     if (b >= HEARD[0] - 1e-3 && b < HEARD[1] - 0.2) continue; // the recording's below
@@ -294,7 +294,7 @@ export function buildCoda(stars: Star[], lines: { a: number; b: number }[], from
   // Laid by one of them, by turns, where they are AHEAD seconds before the note
   notes.forEach((nt, k) => {
     const rnd = mulberry32(Math.floor(nt.at * 1000) + k);
-    const l = leaders(c, nt.at - AHEAD), at = (nt.by ?? k % 2) ? l.cori : l.moth;
+    const l = leaders(c, nt.at - AHEAD), at = (nt.by ?? k % 2) ? l.cor : l.moth;
     const j = c.wrapR * 0.3;
     c.eggs.push({ drop: nt.at - AHEAD, at: nt.at, x: at.x + (rnd() - 0.5) * j, y: at.y + (rnd() - 0.5) * j, size: nt.size, kind: "note", s: musicS(c, nt.at) });
   });
@@ -320,11 +320,11 @@ export function cameraS(c: CodaScene, t: number): number {
   return leadersS(c, t);
 }
 
-export interface CodaPose { moth: Vec; cori: Vec; /** Where the camera looks, and its half-height. */ look: Vec; half: number }
+export interface CodaPose { moth: Vec; cor: Vec; /** Where the camera looks, and its half-height. */ look: Vec; half: number }
 
 /**
  * Where everyone is at recording time `t`; `play` is the play view's
- * half-height (sim units). The camera looks at the string where Cori and
+ * half-height (sim units). The camera looks at the string where C.O.R and
  * the moth had got to at `lookT` in `lookAt` (default: now, here; the
  * tour's showPose looks a little behind them): steady, as it doesn't
  * swing out with their waltz (owner, 2026-12-02: "follow the string").
@@ -335,7 +335,7 @@ export function codaPose(c: CodaScene, t: number, play: number, lookAt: CodaScen
   const half = c.frame ? VIEW * play * c.frame : t < c.fff ? near : t < c.top ? near + (run - near) * smooth((t - c.fff) / (c.top - c.fff)) : run + (ring - run) * smooth((t - c.top) / 6);
   const toMid = t < c.fff ? 0 : Math.min(1, smooth((t - c.fff) / 3));
   const lx = on.x, ly = on.y;
-  return { moth: l.moth, cori: l.cori, look: { x: lx + (c.center.x - lx) * toMid, y: ly + (c.center.y - ly) * toMid }, half };
+  return { moth: l.moth, cor: l.cor, look: { x: lx + (c.center.x - lx) * toMid, y: ly + (c.center.y - ly) * toMid }, half };
 }
 
 export type CodaEvent =
@@ -354,11 +354,11 @@ export function codaEvents(c: CodaScene, t0: number, t1: number): CodaEvent[] {
   return out;
 }
 
-/** How far round the string to look for Cori and the moth, either side of where they should be (sim units). */
+/** How far round the string to look for C.O.R and the moth, either side of where they should be (sim units). */
 const FIND = 60;
 
 /**
- * How far along the string Cori and the moth have got at `t` (arc
+ * How far along the string C.O.R and the moth have got at `t` (arc
  * length): the nearest point on it to the middle of the pair, looked for
  * only near where the music says they are (AHEAD of it), so a stretch of
  * string elsewhere that passes close never catches it.
@@ -378,7 +378,7 @@ export function leadersS(c: CodaScene, t: number): number {
 }
 
 /**
- * The string runs this far ahead of Cori and the moth (s of their flight):
+ * The string runs this far ahead of C.O.R and the moth (s of their flight):
  * lit to where they'll be then (owner, 2026-12-02: "turn up the speed of
  * the red string, so its very ahead of the duo. Kinda like it fires off
  * first"). At the tour's opening it fires STRING_FIRE.early s before they
@@ -394,7 +394,7 @@ export function stringLead(c: CodaScene, t: number): number {
 }
 
 /**
- * The rail, the red string: faint ahead, lit out ahead of Cori and the
+ * The rail, the red string: faint ahead, lit out ahead of C.O.R and the
  * moth (stringLead: it goes first, they follow), flaring as each firework
  * goes up. A still line (owner,
  * 2026-12-01: its shimmer and plucks were "too much noise").

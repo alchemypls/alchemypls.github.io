@@ -310,7 +310,7 @@ const FRAG_BY_TYPE: Record<string, string> = {
 
 interface DSOItem {
   key: string;
-  /** Its sight id for C.O-R.I and the Index ("M31"), or its name. */
+  /** Its sight id for C.O.R and the Index ("M31"), or its name. */
   sight: string;
   x: number;
   y: number;

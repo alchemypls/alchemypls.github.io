@@ -13,10 +13,10 @@ import { SECTIONS, sectionById, type SectionId } from "@/components/home/section
 import { entryIndex, goToSection, useSectionStore } from "@/components/home/sectionNav";
 import { orbInput, pressOrb, type OrbPress } from "@/components/game/play/orbInput";
 import { useOpening } from "@/components/home/opening/openingStore";
-import { useCoriSite } from "@/components/home/cori/coriSite";
-import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { useCorSite } from "@/components/home/cor/corSite";
+import { useCorMenu } from "@/components/shared/lib/corMenu";
 import { playCue, useSound } from "@/components/shared/lib/sound";
-import CoriMenu, { MAX_W, coriMenuItems, itemAt } from "./CoriMenu";
+import CorMenu, { MAX_W, corMenuItems, itemAt } from "./CorMenu";
 
 /**
  * The orb stick (Responsive, Orb): one round controller for the site and the
@@ -24,11 +24,11 @@ import CoriMenu, { MAX_W, coriMenuItems, itemAt } from "./CoriMenu";
  *
  * Where a pointer goes down picks the zone: inside 70% of the radius is the
  * stick (a tap = button 1: up within 350 ms and under 6 px; anything else
- * steers); the ring does nothing. Cori's arc (owner, 2026-12-06) hugs the
+ * steers); the ring does nothing. C.O.R's arc (owner, 2026-12-06) hugs the
  * ring's upper left, from her ? at 9 o'clock up toward 12: a button and a
  * small slider in one. A click is her action for where you are; sliding
  * along it steps (a detent every STEP_DEG, the grip moves a little and
- * springs back); holding it still (past TAP_MS) opens her menu (CoriMenu,
+ * springs back); holding it still (past TAP_MS) opens her menu (CorMenu,
  * rows left of the ?; slide onto an item and let go to pick it).
  * (The ring's top button 2 is gone, owner 2026-12-04: hard to use; the
  * game's recall moved into her menu, and so did asking her: Hint, or C.)
@@ -45,7 +45,7 @@ import CoriMenu, { MAX_W, coriMenuItems, itemAt } from "./CoriMenu";
 
 const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 350, TAP_PX = 6;
 /**
- * Cori's arc, in degrees clockwise from 12 o'clock round the orb's centre:
+ * C.O.R's arc, in degrees clockwise from 12 o'clock round the orb's centre:
  * her ? sits at ARC_FROM, the band runs to ARC_TO (on phones ARC_TO_PHONE:
  * the content's frame comes down to the orb's top there), its middle ARC_OUT px out
  * from the ring, ARC_W px wide. A slide steps once per STEP_DEG; the grip
@@ -112,12 +112,12 @@ export default function OrbStick() {
   const [lit, setLit] = useState<Lit>(null);
   const [steering, setSteering] = useState(false);
 
-  // Cori's ? button: tap or hold (her menu)
-  const menuOpen = useCoriMenu((s) => s.open);
-  const hushed = useCoriMenu((s) => s.hushed);
+  // C.O.R's ? button: tap or hold (her menu)
+  const menuOpen = useCorMenu((s) => s.open);
+  const hushed = useCorMenu((s) => s.hushed);
   const muted = useSound((s) => s.muted);
-  const finaleReady = useCoriMenu((s) => s.finaleReady);
-  const touring = useCoriMenu((s) => s.touring);
+  const finaleReady = useCorMenu((s) => s.finaleReady);
+  const touring = useCorMenu((s) => s.touring);
   const sideRef = useRef<HTMLButtonElement>(null);
   const gripRef = useRef<SVGGElement>(null);
   /** A press on the arc: where it went down (px, and its angle round the orb), the detents passed. */
@@ -132,14 +132,14 @@ export default function OrbStick() {
   const keyHeld = useRef(false);
   const [hot, setHot] = useState<number | null>(null);
   const [byKey, setByKey] = useState(false);
-  const items = coriMenuItems(playing, hushed, muted, finaleReady, touring);
+  const items = corMenuItems(playing, hushed, muted, finaleReady, touring);
   const openMenu = (keyboard: boolean) => {
     setHot(null);
     const left = sideRef.current?.getBoundingClientRect().left ?? MAX_W;
     setMenuW(Math.max(120, Math.min(MAX_W, left - 8 - 12)));
     setByKey(keyboard);
     playCue("menu.open");
-    useCoriMenu.getState().setOpen(true);
+    useCorMenu.getState().setOpen(true);
     try {
       navigator.vibrate?.(10);
     } catch {
@@ -147,12 +147,12 @@ export default function OrbStick() {
     }
   };
   const closeMenu = useCallback((refocus: boolean) => {
-    useCoriMenu.getState().setOpen(false);
+    useCorMenu.getState().setOpen(false);
     setHot(null);
     if (refocus) sideRef.current?.focus({ preventScroll: true });
   }, []);
   // Leaving or entering the game closes it (its items change)
-  useEffect(() => { const m = useCoriMenu.getState(); m.setOpen(false); m.setIndexOpen(false); }, [playing]);
+  useEffect(() => { const m = useCorMenu.getState(); m.setOpen(false); m.setIndexOpen(false); }, [playing]);
 
   // The projection's source: tell it where the orb is
   useEffect(() => {
@@ -199,9 +199,9 @@ export default function OrbStick() {
   const press = (p: OrbPress) => {
     flash(p === "button1" ? "b1" : "side");
     playCue("ui.press");
-    const tour = useCoriSite.getState();
-    const menu = useCoriMenu.getState();
-    // A window opened from Cori's menu (the Index): clicking her again closes it
+    const tour = useCorSite.getState();
+    const menu = useCorMenu.getState();
+    // A window opened from C.O.R's menu (the Index): clicking her again closes it
     if (p === "side" && menu.indexOpen) menu.setIndexOpen(false);
     else if (useSurveyStore.getState().isGameActive) pressOrb(p); // the arc: the silk back (or her offer)
     else if (p === "side" && tour.stop !== null) tour.next(); // on the tour: NEXT
@@ -293,14 +293,14 @@ export default function OrbStick() {
     if (go && !useSurveyStore.getState().isGameActive) goToSection(go);
   };
 
-  // ── Cori's arc: a click, a slide (steps), or a hold that opens her menu ──
+  // ── C.O.R's arc: a click, a slide (steps), or a hold that opens her menu ──
   /**
    * One detent of the slider: `dir` 1 = down (the next), -1 = up (the one
    * before). `quiet`: no sound; a slide sounds once, on its first step.
    */
   const slideStep = (dir: 1 | -1, quiet = false) => {
     flash("side");
-    if (useSurveyStore.getState().isGameActive) useCoriMenu.getState().stepNearby(dir, quiet);
+    if (useSurveyStore.getState().isGameActive) useCorMenu.getState().stepNearby(dir, quiet);
     else {
       if (!quiet) playCue("ui.step");
       if (sectionById(useSectionStore.getState().section)?.layout !== "launch") stepSite(true, dir);
@@ -308,7 +308,7 @@ export default function OrbStick() {
   };
   /** The site after a slide (or arrow keys): she comes over to where you stopped. */
   const slideDone = () => {
-    if (!useSurveyStore.getState().isGameActive && useCoriSite.getState().stop === null) useCoriMenu.getState().summon();
+    if (!useSurveyStore.getState().isGameActive && useCorSite.getState().stop === null) useCorMenu.getState().summon();
   };
   const moveGrip = (deg: number, ease: boolean) => {
     const el = gripRef.current;
@@ -424,7 +424,7 @@ export default function OrbStick() {
     <div
       ref={orbRef}
       data-own-swipe=""
-      data-cori-spot="orb"
+      data-cor-spot="orb"
       inert={transmitting || away}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -433,7 +433,7 @@ export default function OrbStick() {
       className={cn(
         // z 30 on the site (Shape's ladder); over the game canvas (40) in play
         "projected pointer-events-auto fixed touch-none select-none",
-        // …and over the content while Cori's menu is open, so it's never under a panel
+        // …and over the content while C.O.R's menu is open, so it's never under a panel
         playing || menuOpen ? "z-50" : "z-30",
         // Page edge + size per tier, as vars so the transmitter can centre from them
         "[--edge:12px] [--size:136px] tablet:[--edge:24px] tablet:[--size:168px] desktop:[--edge:48px] desktop:[--size:200px]",
@@ -556,17 +556,17 @@ export default function OrbStick() {
         <PressBurst />
       </button>
 
-      {/* Cori's arc: the band up the ring's upper left (slide it; it's one control with the ? below) */}
-      {radius > 0 && <CoriArc radius={radius} lit={lit === "side"} hidden={transmitting} gripRef={gripRef}
+      {/* C.O.R's arc: the band up the ring's upper left (slide it; it's one control with the ? below) */}
+      {radius > 0 && <CorArc radius={radius} lit={lit === "side"} hidden={transmitting} gripRef={gripRef}
         onPointerDown={onSideDown} onPointerMove={onSideMove} onPointerUp={onSideUp} onPointerCancel={onSideUp} />}
       {/* Her ? at the arc's foot (a click: the site calls her over, the game disengages; slide: steps; hold: her menu) */}
       <button
         ref={sideRef}
         type="button"
         data-orb-button=""
-        data-cori-button=""
+        data-cor-button=""
         aria-label={
-          (playing ? "Cori: silk back (arrows: Nearby; hold: her menu)" : "Cori: call her over (arrows: entries; hold: her menu)") +
+          (playing ? "C.O.R: silk back (arrows: Nearby; hold: her menu)" : "C.O.R: call her over (arrows: entries; hold: her menu)") +
           (hasNew ? ", new in the Index" : "")
         }
         aria-haspopup="menu"
@@ -607,7 +607,7 @@ export default function OrbStick() {
       {/* Her menu: rows left of the ?, from its centre (nothing over the arc) */}
       <div className="pointer-events-none absolute top-1/2 right-[calc(100%+30px)] size-0 [&_[role=menuitem]]:pointer-events-auto">
         <AnimatePresence>
-          {menuOpen && <CoriMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} width={menuW} />}
+          {menuOpen && <CorMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} width={menuW} />}
         </AnimatePresence>
       </div>
     </div>
@@ -615,12 +615,12 @@ export default function OrbStick() {
 }
 
 /**
- * Cori's arc, drawn: a band ARC_W px wide, ARC_OUT px out from the ring, from
+ * C.O.R's arc, drawn: a band ARC_W px wide, ARC_OUT px out from the ring, from
  * the ? (ARC_FROM, under the ? button) to ARC_TO (phones: ARC_TO_PHONE), with a grip of three ticks
  * mid-way that the slider turns a little (OrbStick moves it by `gripRef`).
  * The band takes the pointer (its own shape only); the keyboard has the ?.
  */
-function CoriArc({
+function CorArc({
   radius, lit, hidden, gripRef, ...handlers
 }: {
   radius: number;

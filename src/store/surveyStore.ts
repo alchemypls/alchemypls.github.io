@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 interface SurveyState {
   scannedNodeIds: (string | number)[];
-  /** Stars C.O-R.I has inspected (read out their info), in order — the player's star log. */
+  /** Stars C.O.R has inspected (read out their info), in order — the player's star log. */
   inspectedStars: (string | number)[];
   unlockedConstellations: string[];
   /** Constellation the butterfly is latched in right now (its boundary shows), or null. */

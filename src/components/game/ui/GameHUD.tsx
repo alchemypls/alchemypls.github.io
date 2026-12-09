@@ -5,11 +5,11 @@ import { motion } from 'framer-motion';
 import { useSurveyStore } from '@/store/surveyStore';
 import { Button } from '@/components/shared/ui/Button';
 import { Plate } from '@/components/shared/ui/containers/Frame';
-import CoriBubble from '@/components/game/cori/CoriBubble';
+import CorBubble from '@/components/game/cor/CorBubble';
 import { DUR, EASE } from '@/components/shared/lib/motion';
 import dynamic from 'next/dynamic';
 
-// The survey Index (opened from Cori's menu); loaded with the game, not the site
+// The survey Index (opened from C.O.R's menu); loaded with the game, not the site
 const IndexScreen = dynamic(() => import('@/components/game/index/IndexScreen'), { ssr: false });
 
 // Dev controls (dev builds only, not designed): quiet sm Buttons on a Plate
@@ -105,8 +105,8 @@ export default function GameHUD() {
         </div>
       </Plate>}
 
-      {/* C.O-R.I, riding on the butterfly (quiet through the finale) */}
-      {!showtime && <CoriBubble />}
+      {/* C.O.R, riding on the butterfly (quiet through the finale) */}
+      {!showtime && <CorBubble />}
 
       {/* The survey Index, over the sky (the game keeps running) */}
       {!showtime && <IndexScreen />}
@@ -114,7 +114,7 @@ export default function GameHUD() {
       {DEV && !showtime && <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-3 tablet:p-6 desktop:p-12">
         {/* Controls hint */}
         <div className="font-mono text-micro tracking-spaced text-text-faint uppercase leading-relaxed">
-          WASD · move · Shift · thrust · hold LMB / space · silk · RMB / R · recall · C · ask C.O-R.I
+          WASD · move · Shift · thrust · hold LMB / space · silk · RMB / R · recall · C · ask C.O.R
         </div>
 
         {/* Progress */}

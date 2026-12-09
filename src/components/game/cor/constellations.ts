@@ -1,5 +1,5 @@
 /**
- * What C.O-R.I knows about each autumn constellation — myth and science, a
+ * What C.O.R knows about each autumn constellation — myth and science, a
  * few lines each. Said when the player asks (C) while tying one.
  */
 

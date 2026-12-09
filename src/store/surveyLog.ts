@@ -5,18 +5,18 @@ import { loadJson, saveJson } from "@/components/game/io";
  * The survey's logbook (Index, step 1; see the Index proposal doc): every
  * constellation charted, star scanned and sight seen, kept across visits.
  * Only the real sky goes in: no slingshots, no fireworks art (owner,
- * 2026-11-26). The Index screen reads it; Cori's watcher writes it.
+ * 2026-11-26). The Index screen reads it; C.O.R's watcher writes it.
  *
  * Dates are ISO days ("2026-11-26"); `null` = logged before the log existed
- * (seeded from Cori's memory, which kept stars and sights but not when).
+ * (seeded from C.O.R's memory, which kept stars and sights but not when).
  * `unread` holds the keys of entries not yet opened in the Index (for the
  * orb's unread dot, step 4): "c:<group>", "s:<gameId>", "o:<sightId>".
  * `noticed` holds the unread keys that were there when the Index was last
- * opened: the dot on Cori's ? shows only for unread entries newer than that.
+ * opened: the dot on C.O.R's ? shows only for unread entries newer than that.
  * `song` is every unlock in the order it happened (game/song: each plays
  * the next stretch of the étude): "p:<gameId>" a star's firework,
  * "c:<group>" a constellation charted, "o:<sightId>" a sight scanned.
- * `finaleAt` = the day Cori's finale (offered once the Index is complete) first played to its end.
+ * `finaleAt` = the day C.O.R's finale (offered once the Index is complete) first played to its end.
  */
 
 const LOG_KEY = "star-survey-log";
@@ -36,7 +36,7 @@ export interface FoundEntry {
 }
 
 export interface SightEntry extends FoundEntry {
-  /** Visits so far (each unlocks one more of Cori's facts). */
+  /** Visits so far (each unlocks one more of C.O.R's facts). */
   visits: number;
 }
 
@@ -55,13 +55,13 @@ interface SurveyLogState extends SurveyLog {
   /** A constellation's chain fired; `figure` = the silk's path (world units). */
   chart: (group: string, figure: readonly { x: number; y: number }[]) => void;
   scanStar: (gameId: string | number) => void;
-  /** A sight Cori remarked on; `visits` = its visit count now. */
+  /** A sight C.O.R remarked on; `visits` = its visit count now. */
   seeSight: (id: string, visits: number) => void;
   /** Opened in the Index: no longer unread. */
   markRead: (key: string) => void;
   /** The Index was opened: everything unread now has been noticed (the dot clears). */
   notice: () => void;
-  /** Carry over what Cori already remembered (stars scanned, sights visited) without dates. */
+  /** Carry over what C.O.R already remembered (stars scanned, sights visited) without dates. */
   seed: (stars: (string | number)[], sights: Record<string, number>) => void;
   /** Add an unlock to the song; its place in it, or null if it was already there. */
   addToSong: (key: string) => number | null;
@@ -97,7 +97,7 @@ const pick = (s: SurveyLog): SurveyLog => ({
   song: s.song, finaleAt: s.finaleAt,
 });
 
-/** Is there anything unread the player hasn't seen the Index since? (the dot on Cori's ?) */
+/** Is there anything unread the player hasn't seen the Index since? (the dot on C.O.R's ?) */
 export const hasNewEntries = (s: SurveyLog) => s.unread.some((k) => !s.noticed.includes(k));
 
 /** Minimum gap (world units) between kept figure points; arcs round stars come in very fine. */

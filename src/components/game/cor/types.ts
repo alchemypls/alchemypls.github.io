@@ -1,17 +1,17 @@
 /**
- * C.O-R.I — Celestial Operations Research and Information.
+ * C.O.R — Celestial Operations Research.
  *
  * The player's buddy, riding on the butterfly: points things out, gives
  * directions, guides the first steps, shares what's known about the sky, and
  * makes light small talk.
  *
  * Three parts, kept apart so any one can be swapped:
- * - the watcher (`watch.ts`) turns what happens in the game into `CoriEvent`s;
- * - a provider (`CoriProvider`) decides what C.O-R.I says about an event —
+ * - the watcher (`watch.ts`) turns what happens in the game into `CorEvent`s;
+ * - a provider (`CorProvider`) decides what C.O.R says about an event —
  *   scripted today (`scripted.ts`), an LLM later, same interface;
  * - the director (`director.ts`) decides *when*: priorities, cooldowns, a
  *   short queue, so lines never pile up or talk over each other.
- * The speech bubble (`CoriBubble.tsx`) just shows the director's current line.
+ * The speech bubble (`CorBubble.tsx`) just shows the director's current line.
  */
 
 import type { StarInfo } from "./starInfo";
@@ -21,7 +21,7 @@ export interface Vec2 {
   y: number;
 }
 
-/** A star, as C.O-R.I talks about it. */
+/** A star, as C.O.R talks about it. */
 export interface StarRef {
   /** Index in the sim's star list. */
   index: number;
@@ -45,8 +45,8 @@ export interface Sight {
   r: number;
 }
 
-/** What happened, in C.O-R.I's terms. */
-export type CoriEvent =
+/** What happened, in C.O.R's terms. */
+export type CorEvent =
   /** The player launched into the game. `returning`: they've played before. */
   | { type: "session_start"; returning: boolean }
   /** A star just came within reach of the silk. */
@@ -54,7 +54,7 @@ export type CoriEvent =
   /** The butterfly landed on a star — a constellation tie has begun (or, on a finished star, a slingshot). */
   | { type: "latched"; star: StarRef; finished: boolean }
   /**
-   * Back on a star that's been tied: C.O-R.I scans it and reads out what it
+   * Back on a star that's been tied: C.O.R scans it and reads out what it
    * is. `first`: never inspected before (any session).
    */
   | { type: "inspect"; star: StarRef; info: StarInfo; first: boolean }
@@ -85,7 +85,7 @@ export type CoriEvent =
   /** A quiet stretch of free flight — room for small talk. */
   | { type: "chatter" };
 
-export type CoriEventType = CoriEvent["type"];
+export type CorEventType = CorEvent["type"];
 
 /** Where the next unfinished constellation is, from the moth. */
 export interface Heading {
@@ -103,7 +103,7 @@ export interface Heading {
  * A snapshot of the game for the provider. Everything an LLM would need to
  * write a fitting line, in plain values (serialisable as-is into a prompt).
  */
-export interface CoriContext {
+export interface CorContext {
   /** Seconds since the session started. */
   time: number;
   /** Constellations finished / in the sky. */
@@ -127,10 +127,10 @@ export interface CoriContext {
   recent: string[];
 }
 
-export type CoriMood = "neutral" | "happy" | "curious" | "alert";
+export type CorMood = "neutral" | "happy" | "curious" | "alert";
 
-/** Something C.O-R.I says. */
-export interface CoriLine {
+/** Something C.O.R says. */
+export interface CorLine {
   /** Stable id of the line (or line + variant), for repeat avoidance and memory. */
   id: string;
   text: string;
@@ -143,13 +143,13 @@ export interface CoriLine {
   point?: Vec2;
   /** Seconds to keep it up after it's fully typed (default: by length). */
   hold?: number;
-  mood?: CoriMood;
+  mood?: CorMood;
 }
 
 /** A provider's answer: nothing, a line, or a few lines said in order. */
-export type CoriAnswer = CoriLine | CoriLine[] | null;
+export type CorAnswer = CorLine | CorLine[] | null;
 
-/** Writes C.O-R.I's lines. Scripted now; an LLM can implement the same thing (and may answer async). */
-export interface CoriProvider {
-  respond(event: CoriEvent, ctx: CoriContext): CoriAnswer | Promise<CoriAnswer>;
+/** Writes C.O.R's lines. Scripted now; an LLM can implement the same thing (and may answer async). */
+export interface CorProvider {
+  respond(event: CorEvent, ctx: CorContext): CorAnswer | Promise<CorAnswer>;
 }

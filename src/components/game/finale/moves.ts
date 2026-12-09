@@ -1,11 +1,11 @@
 /**
- * The finale's moves: how Cori and the moth fly between the notes (owner,
+ * The finale's moves: how C.O.R and the moth fly between the notes (owner,
  * 2026-12-01: "a few types of these animations throughout the tour… build
  * them to fit the timing better rather than trying to make them cool
  * first").
  *
  * A flight is a list of legs over music time. Every leg is a pair mirrored
- * about its own axis — a middle, plus an offset the moth takes and Cori
+ * about its own axis — a middle, plus an offset the moth takes and C.O.R
  * flips — so the two always fly the same distance at the same speed. Each
  * move has one knob that absorbs the timing:
  * - travel: from a star (or a point) to the next, in waltz arcs, one a
@@ -22,11 +22,11 @@
 export interface Vec { x: number; y: number }
 /** A move's shape: the middle and the moth's offset at u in [0, 1], for knob value k. */
 export type Shape = (u: number, k: number) => { mid: Vec; n: Vec };
-export interface Pair { mid: Vec; moth: Vec; cori: Vec }
+export interface Pair { mid: Vec; moth: Vec; cor: Vec }
 
 /**
  * A leg over music time [t0, t1]: sampled points (a middle plus an offset
- * the moth takes and Cori mirrors), with arc length (the mean of their two
+ * the moth takes and C.O.R mirrors), with arc length (the mean of their two
  * ways). `go(tau)` says how far along (arc length) they are at `tau`.
  */
 export interface Leg { kind: string; t0: number; t1: number; mid: Vec[]; n: Vec[]; cum: number[]; go: (tau: number) => number }
@@ -88,11 +88,11 @@ function at(l: Leg, s: number): Pair {
   const u = cum[hi] > cum[lo] ? Math.max(0, Math.min(1, (s - cum[lo]) / (cum[hi] - cum[lo]))) : 0;
   const L = (a: Vec, b: Vec) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
   const mid = L(l.mid[lo], l.mid[hi]), n = L(l.n[lo], l.n[hi]);
-  return { mid, moth: { x: mid.x + n.x, y: mid.y + n.y }, cori: { x: mid.x - n.x, y: mid.y - n.y } };
+  return { mid, moth: { x: mid.x + n.x, y: mid.y + n.y }, cor: { x: mid.x - n.x, y: mid.y - n.y } };
 }
 
 const mix = (a: Vec, b: Vec, w: number): Vec => ({ x: a.x + (b.x - a.x) * w, y: a.y + (b.y - a.y) * w });
-const mixPair = (a: Pair, b: Pair, w: number): Pair => ({ mid: mix(a.mid, b.mid, w), moth: mix(a.moth, b.moth, w), cori: mix(a.cori, b.cori, w) });
+const mixPair = (a: Pair, b: Pair, w: number): Pair => ({ mid: mix(a.mid, b.mid, w), moth: mix(a.moth, b.moth, w), cor: mix(a.cor, b.cor, w) });
 const plus = (p: Vec, v: Vec, k: number): Vec => ({ x: p.x + v.x * k, y: p.y + v.y * k });
 
 /** Where a leg has them at `tau`; past either end, carried on straight at the speed they had there. */
@@ -103,7 +103,7 @@ function legPair(l: Leg, tau: number): Pair {
   return {
     mid: plus(p.mid, { x: q.mid.x - p.mid.x, y: q.mid.y - p.mid.y }, -k * 1),
     moth: plus(p.moth, { x: q.moth.x - p.moth.x, y: q.moth.y - p.moth.y }, -k),
-    cori: plus(p.cori, { x: q.cori.x - p.cori.x, y: q.cori.y - p.cori.y }, -k),
+    cor: plus(p.cor, { x: q.cor.x - p.cor.x, y: q.cor.y - p.cor.y }, -k),
   };
 }
 
@@ -119,17 +119,17 @@ export function flightAt(legs: readonly Leg[], tau: number): Pair {
 }
 
 /** Which way each is heading at a leg's start or end (unit vectors). */
-export function headings(l: Leg, end: "start" | "end"): { moth: Vec; cori: Vec } {
+export function headings(l: Leg, end: "start" | "end"): { moth: Vec; cor: Vec } {
   const s = end === "start" ? 0 : l.cum[l.cum.length - 1], d = end === "start" ? 0.05 : -0.05;
   const p = at(l, s), q = at(l, s + d), k = Math.sign(d);
-  return { moth: unit({ x: (q.moth.x - p.moth.x) * k, y: (q.moth.y - p.moth.y) * k }), cori: unit({ x: (q.cori.x - p.cori.x) * k, y: (q.cori.y - p.cori.y) * k }) };
+  return { moth: unit({ x: (q.moth.x - p.moth.x) * k, y: (q.moth.y - p.moth.y) * k }), cor: unit({ x: (q.cor.x - p.cor.x) * k, y: (q.cor.y - p.cor.y) * k }) };
 }
 
 // ── The moves ──────────────────────────────────────────────────────────────
 
 /**
  * Travel from `a` to `b` over `bars` bars: they start `off` to the side
- * (the moth at +off along the left normal, Cori mirrored; 0: together),
+ * (the moth at +off along the left normal, C.O.R mirrored; 0: together),
  * close in, and swing out in an arc a bar, crossing back through each
  * other on each bar line, meeting at `b`. Along the straight way, so they
  * mirror exactly. k: the arcs' height.
@@ -178,7 +178,7 @@ export const spinExitOff = (r: number, dir: 1 | -1) => (dir > 0 ? -r : r);
  * (`into`: their headings arriving): the angle and direction whose first
  * headings turn least from those.
  */
-export function bestSpinStart(axis: Vec, into: { moth: Vec; cori: Vec }): { th0: number; dir: 1 | -1 } {
+export function bestSpinStart(axis: Vec, into: { moth: Vec; cor: Vec }): { th0: number; dir: 1 | -1 } {
   const a = unit(axis), nr = { x: -a.y, y: a.x };
   let best = { th0: 0, dir: 1 as 1 | -1, cost: Infinity };
   for (const dir of [1, -1] as const) for (let k = 0; k < 72; k++) {
@@ -186,7 +186,7 @@ export function bestSpinStart(axis: Vec, into: { moth: Vec; cori: Vec }): { th0:
     // Spiralling out: they first head straight out from the middle
     const m = { x: a.x * Math.cos(th) + nr.x * Math.sin(th), y: a.y * Math.cos(th) + nr.y * Math.sin(th) };
     const cr = { x: a.x * Math.cos(th) - nr.x * Math.sin(th), y: a.y * Math.cos(th) - nr.y * Math.sin(th) };
-    const cost = 2 - (m.x * into.moth.x + m.y * into.moth.y) - (cr.x * into.cori.x + cr.y * into.cori.y);
+    const cost = 2 - (m.x * into.moth.x + m.y * into.moth.y) - (cr.x * into.cor.x + cr.y * into.cor.y);
     if (cost < best.cost) best = { th0: th, dir, cost };
   }
   return { th0: best.th0, dir: best.dir };

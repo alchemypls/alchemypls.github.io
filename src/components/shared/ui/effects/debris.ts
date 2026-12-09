@@ -7,7 +7,7 @@ import { binary, drawGlyph, glyphFont, isBinary, pickGlyph, type Glyph } from "@
 /**
  * The projection cracking (Projection, owner's direction 2026-11-24): instead
  * of only flickering, a piece of the overlay sometimes breaks. A stretch of a
- * frame's side, a line (the rail, a leader, Cori's pointer, the info rule),
+ * frame's side, a line (the rail, a leader, C.O.R's pointer, the info rule),
  * a corner tick or a rail moon drops out and its code spills out of the gap
  * (shared/lib/glyphs), in the colour of what broke, tumbling down and fading.
  * The gap stays open until the pulse comes, and the pulse repairs it in two
@@ -277,7 +277,7 @@ export function crackSide(host: HTMLElement, side: Side): boolean {
 
 /**
  * Crack a line: a thin filled element (the rail's line, a stem, the info
- * rule) or an SVG path (a leader, Cori's pointer). Short ones break whole.
+ * rule) or an SVG path (a leader, C.O.R's pointer). Short ones break whole.
  */
 export function crackLine(el: Element): boolean {
   if (!canCrack() || busy(el) || !shown(el)) return false;

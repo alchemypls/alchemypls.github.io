@@ -1,5 +1,5 @@
 /**
- * Nearby (Index step 4, from Cori's menu): for a few seconds she rings every
+ * Nearby (Index step 4, from C.O.R's menu): for a few seconds she rings every
  * star and sight within about a screen and a half: a solid faint ring for
  * what's already logged, a bright dashed ring for what's new. Things off
  * screen get a small arrow at the edge pointing to them (filled = new).
@@ -25,7 +25,7 @@ const EDGE = 28;
 /**
  * `things` in sim units; `X`/`Y`/`R` to screen; `w`/`h` the screen; `alpha`
  * the fade (0–1); `time` (s) turns the dashes unless `still`. `picked` (one
- * of `things`, from the slider on Cori's arc) gets corner brackets round its
+ * of `things`, from the slider on C.O.R's arc) gets corner brackets round its
  * ring, or a bigger arrow on the edge.
  */
 export function drawNearby(

@@ -1,8 +1,8 @@
 /**
- * Watches the game and tells C.O-R.I what happened.
+ * Watches the game and tells C.O.R what happened.
  *
  * Fed each frame from SkyPlay with the world's notes (silk events) and state;
- * turns them into `CoriEvent`s, adds the ones it notices itself (a star coming
+ * turns them into `CorEvent`s, adds the ones it notices itself (a star coming
  * in reach, the player idling, a nebula drifting into view, quiet stretches),
  * builds the context snapshot, and steps the director. Publishes the current
  * line to the store and the bubble's screen anchor every frame.
@@ -13,31 +13,31 @@ import { CONSTELLATION_NAMES, Sky } from "../sim/sky";
 import { finishedStars, revealTime } from "../sim/run";
 import { nearestStar } from "../silk/silkRope";
 import { View } from "../render/skyRender";
-import { HUSHED_FLOOR, useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { HUSHED_FLOOR, useCorMenu } from "@/components/shared/lib/corMenu";
 import { Director, createDirector, hush, quietFor, say, stepDirector, tell } from "./director";
 import { FIRST_FLIGHT, Flight, TOUR_REPLACES, createFlight, flightBefore, flightSaw, stepFlight } from "./firstFlight";
-import { CoriMemory, createScriptedCori, loadMemory, saveMemory } from "./scripted";
-import { coriAnchor, useCoriStore } from "./store";
+import { CorMemory, createScriptedCor, loadMemory, saveMemory } from "./scripted";
+import { corAnchor, useCorStore } from "./store";
 import { StarInfoTable, loadStarInfo } from "./starInfo";
 import { useSurveyStore } from "@/store/surveyStore";
 import { useSurveyLog } from "@/store/surveyLog";
 import { playCue } from "@/components/shared/lib/sound";
 import { songUnlock } from "../song/song";
-import { CoriContext, CoriEvent, CoriProvider, Heading, Sight, StarRef, Vec2 } from "./types";
+import { CorContext, CorEvent, CorProvider, Heading, Sight, StarRef, Vec2 } from "./types";
 
 /** No input for this long (s) → an idle nudge. */
 const IDLE_AFTER = 18;
-/** Free flight with C.O-R.I quiet this long (s) → small talk. */
+/** Free flight with C.O.R quiet this long (s) → small talk. */
 const CHATTER_AFTER = 50;
 /** Longest wait for a constellation's fireworks before calling it charted anyway (s). */
 const CHART_MAX = 30;
 /** How often to look for sights (s). */
 const SIGHT_EVERY = 0.5;
-/** A logged sight's next fact (a revisit) waits until C.O-R.I has been quiet this long (s). */
+/** A logged sight's next fact (a revisit) waits until C.O.R has been quiet this long (s). */
 const SIGHT_QUIET = 2.5;
 
 // ─── Scanning (Index step 2) ─────────────────────────────────────────────────
-/** How long C.O-R.I takes to scan something in range (s). */
+/** How long C.O.R takes to scan something in range (s). */
 export const SCAN_TIME = 1.5;
 /** Pings start this far (sim units) past a target's scan range. */
 export const PING_RANGE = 30;
@@ -47,7 +47,7 @@ const SIGHT_REACH_MIN = 5;
 const SIGHT_REACH_MAX = 18;
 
 /**
- * Something not yet in the survey log that C.O-R.I can scan: a sight (its
+ * Something not yet in the survey log that C.O.R can scan: a sight (its
  * nebula or galaxy shows dim until then) or a star of a charted
  * constellation she hasn't read out yet.
  */
@@ -69,24 +69,24 @@ export interface ScanState {
   near: number;
   /** Scan progress 0–1 (only while in range in free flight). */
   progress: number;
-  /** Last thing logged, and when (Cori's clock), for the flash. */
+  /** Last thing logged, and when (C.O.R's clock), for the flash. */
   logged: { at: Vec2; reach: number; time: number; kind: "star" | "sight" } | null;
-  /** "LOGGED · Mirach" stamps rising off the moth (Cori's clock when logged). */
+  /** "LOGGED · Mirach" stamps rising off the moth (C.O.R's clock when logged). */
   stamps: { text: string; time: number }[];
 }
 
 /** How long a LOGGED stamp shows (s). */
 export const STAMP_TIME = 1.8;
 
-function stamp(c: CoriWatch, name: string) {
+function stamp(c: CorWatch, name: string) {
   c.scan.stamps = c.scan.stamps.filter((s) => c.time - s.time < STAMP_TIME);
   c.scan.stamps.push({ text: `LOGGED · ${name}`, time: c.time });
 }
 
-export interface CoriWatch {
+export interface CorWatch {
   director: Director;
-  provider: CoriProvider;
-  memory: CoriMemory;
+  provider: CorProvider;
+  memory: CorMemory;
   /** Game clock (s) — the director's time base. */
   time: number;
   started: boolean;
@@ -115,11 +115,11 @@ export interface CoriWatch {
   tourSkips: number;
 }
 
-export function createCoriWatch(provider?: CoriProvider): CoriWatch {
+export function createCorWatch(provider?: CorProvider): CorWatch {
   const memory = loadMemory();
-  const c: CoriWatch = {
+  const c: CorWatch = {
     director: createDirector(),
-    provider: provider ?? createScriptedCori(memory),
+    provider: provider ?? createScriptedCor(memory),
     memory,
     time: 0,
     started: false,
@@ -136,30 +136,30 @@ export function createCoriWatch(provider?: CoriProvider): CoriWatch {
     inspected: new Set(),
     scan: { target: null, near: 0, progress: 0, logged: null, stamps: [] },
     flight: null,
-    tourSkips: useCoriMenu.getState().tourSkips,
+    tourSkips: useCorMenu.getState().tourSkips,
   };
-  loadStarInfo().then((t) => { c.info = t; }).catch((err) => console.warn("C.O-R.I: no star info", err));
+  loadStarInfo().then((t) => { c.info = t; }).catch((err) => console.warn("C.O.R: no star info", err));
   // The star log carries over from earlier visits
   if (memory.stars.length) useSurveyStore.getState().addInspectedStars(memory.stars);
-  // …and into the Index's log (undated: Cori kept what, not when)
+  // …and into the Index's log (undated: C.O.R kept what, not when)
   useSurveyLog.getState().seed(memory.stars, memory.sights);
   return c;
 }
 
 /** The tour's over (finished or skipped): remembered, and her usual voice comes back. */
-function endFlight(c: CoriWatch) {
+function endFlight(c: CorWatch) {
   c.flight = null;
   c.memory.flight = FIRST_FLIGHT.length;
   saveMemory(c.memory);
 }
 
-/** The player asked C.O-R.I for directions. */
-export function askCori(c: CoriWatch) {
+/** The player asked C.O.R for directions. */
+export function askCor(c: CorWatch) {
   c.asked = true;
 }
 
 /** The Index is complete: she offers the finale. */
-export function offerFinale(c: CoriWatch) {
+export function offerFinale(c: CorWatch) {
   c.offering = true;
 }
 
@@ -221,7 +221,7 @@ function nextUntied(w: World, sky: Sky, group: string, from: Vec2) {
 /** She's latched on a star that's already finished — a slingshot. */
 const onFinished = (w: World) => w.silk.phase === "anchored" && w.silk.finished.includes(w.silk.targetStar);
 
-function context(c: CoriWatch, w: World, sky: Sky): CoriContext {
+function context(c: CorWatch, w: World, sky: Sky): CorContext {
   const g = w.silk.group;
   const slingStar = onFinished(w) ? sky.stars[w.silk.targetStar] : undefined;
   const tying = g && !slingStar && (w.silk.phase === "anchored" || w.silk.phase === "firing")
@@ -257,7 +257,7 @@ const sightReach = (s: Sight) => Math.min(SIGHT_REACH_MAX, Math.max(SIGHT_REACH_
  * Read out star `i` (a finished star with star info) if she hasn't this
  * session: logs it and queues the readout. False if there's nothing to read.
  */
-function inspect(c: CoriWatch, sky: Sky, i: number, events: CoriEvent[]): boolean {
+function inspect(c: CorWatch, sky: Sky, i: number, events: CorEvent[]): boolean {
   const star = starRef(sky, i);
   const info = star && c.info?.[String(star.gameId)];
   if (!star || !info) return false;
@@ -277,9 +277,9 @@ function inspect(c: CoriWatch, sky: Sky, i: number, events: CoriEvent[]): boolea
  * The scanner (Index step 2): find the nearest unlogged sight, or star of a
  * charted constellation, within ping range; in its scan range, in free flight,
  * fill the scan over SCAN_TIME (it drains if you leave), then log it and let
- * C.O-R.I say her piece.
+ * C.O.R say her piece.
  */
-function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number, events: CoriEvent[]) {
+function stepScan(c: CorWatch, w: World, sky: Sky, sights: Sight[], dt: number, events: CorEvent[]) {
   const log = useSurveyLog.getState();
   const m = w.flight.moth;
   let best: ScanTarget | null = null, bestGap = PING_RANGE;
@@ -331,15 +331,15 @@ function stepScan(c: CoriWatch, w: World, sky: Sky, sights: Sight[], dt: number,
 // ─── Each frame ──────────────────────────────────────────────────────────────
 
 /**
- * Step C.O-R.I. `notes`: the world's events since last frame; `inputActive`:
+ * Step C.O.R. `notes`: the world's events since last frame; `inputActive`:
  * the player is steering / holding; `sights`: what's out there to remark on.
  */
-export function stepCori(
-  c: CoriWatch, w: World, sky: Sky, notes: WorldNote[], dt: number,
+export function stepCor(
+  c: CorWatch, w: World, sky: Sky, notes: WorldNote[], dt: number,
   opts: { playing: boolean; inputActive: boolean; view: View; sights: Sight[]; latchRange: number; silent?: boolean },
 ) {
   const { playing, view } = opts;
-  coriAnchor.live = playing;
+  corAnchor.live = playing;
   // Off, or silent (the finale: she's playing the song): no lines, no scanning
   if (!playing || opts.silent) {
     if (c.director.current || c.director.queue.length) hush(c.director, c.time);
@@ -350,8 +350,8 @@ export function stepCori(
   }
   c.time += dt;
 
-  const events: CoriEvent[] = [];
-  let ctx: CoriContext | null = null;
+  const events: CorEvent[] = [];
+  let ctx: CorContext | null = null;
   const ctxNow = () => (ctx ??= context(c, w, sky));
 
   if (!c.started) {
@@ -486,8 +486,8 @@ export function stepCori(
   }
 
   const clock = () => c.time;
-  const floor = useCoriMenu.getState().hushed ? HUSHED_FLOOR : 0;
-  const menu = useCoriMenu.getState();
+  const floor = useCorMenu.getState().hushed ? HUSHED_FLOOR : 0;
+  const menu = useCorMenu.getState();
   if (c.flight && menu.tourSkips !== c.tourSkips) endFlight(c);
   c.tourSkips = menu.tourSkips;
   const touring = c.flight;
@@ -522,19 +522,19 @@ export function stepCori(
 }
 
 /** Current line → store (when it changes); butterfly + pointer → screen anchor. */
-function publish(c: CoriWatch, w: World, v: View) {
+function publish(c: CorWatch, w: World, v: View) {
   const line = c.director.current;
   const key = line?.key ?? 0;
   if (key !== c.shownKey) {
     c.shownKey = key;
-    useCoriStore.getState().setLine(line);
-    if (line) playCue("cori.say");
+    useCorStore.getState().setLine(line);
+    if (line) playCue("cor.say");
   }
   const X = (x: number) => (x - v.cx) * v.scale + v.w / 2;
   const Y = (y: number) => v.h / 2 - (y - v.cy) * v.scale;
-  coriAnchor.x = X(w.silk.butterfly.x);
-  coriAnchor.y = Y(w.silk.butterfly.y);
-  coriAnchor.w = v.w;
-  coriAnchor.h = v.h;
-  coriAnchor.point = line?.point ? { x: X(line.point.x), y: Y(line.point.y) } : null;
+  corAnchor.x = X(w.silk.butterfly.x);
+  corAnchor.y = Y(w.silk.butterfly.y);
+  corAnchor.w = v.w;
+  corAnchor.h = v.h;
+  corAnchor.point = line?.point ? { x: X(line.point.x), y: Y(line.point.y) } : null;
 }

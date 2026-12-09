@@ -4,7 +4,7 @@
  * should try and make the tour one path. so it doesn't have to jump
  * around… hit every constellation, with nodes still having notes just they
  * dont have to be in unlock order… the string could route between nodes,
- * and cori and the moth can fly out and lay the eggs").
+ * and cor and the moth can fly out and lay the eggs").
  *
  * The route goes round the sky once, in the song's three parts, each part
  * starting on the first star of its first constellation:
@@ -16,7 +16,7 @@
  * The string (the rail) threads each constellation along its own lines,
  * from the star nearest where it comes in to the star nearest where it goes
  * next, and on across the gap. Each of those stars gets a note (on a beat)
- * and a spin; between them Cori and the moth waltz out either side of the
+ * and a spin; between them C.O.R and the moth waltz out either side of the
  * string, laying an egg wherever the score has a note. The pace is steady
  * through each part (the way over its time), never below CRUISE_MIN.
  *
@@ -247,7 +247,7 @@ export function buildTour(sky: TourSky, field?: { cx: number; cy: number; hw: nu
     const at = beatTime(b);
     if (nodes.some((n) => Math.abs(n.at - at) < 0.05)) continue;
     const rnd = mulberry32(Math.floor(at * 1000) + k);
-    const l = flightAt(legs, at), who = k++ % 2 ? l.cori : l.moth, j = 0.6;
+    const l = flightAt(legs, at), who = k++ % 2 ? l.cor : l.moth, j = 0.6;
     sc.eggs.push({ drop: at - AHEAD, at, x: who.x + (rnd() - 0.5) * j, y: who.y + (rnd() - 0.5) * j, size: SIZE.note + SIZE.chord * (count - 1), kind: "note", s: musicS(sc, at) });
   }
   sc.eggs.sort((p, q) => p.at - q.at);
@@ -256,7 +256,7 @@ export function buildTour(sky: TourSky, field?: { cx: number; cy: number; hw: nu
 
 /**
  * Where everyone is at `t`, over a run of scenes, and where the camera
- * looks: on the string where Cori and the moth were CAM_LAG ago, where
+ * looks: on the string where C.O.R and the moth were CAM_LAG ago, where
  * the notes are going off (owner: "follow the notes along the string";
  * before that, just behind them and just before the next note), from the
  * scene they were in then (the coda follows on from the tour). At the

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Regenerates public/data/star_info.json — what the survey knows about each
- * playable star, for C.O-R.I to read out when the player inspects one.
+ * playable star, for C.O.R to read out when the player inspects one.
  *
  * Source: the HYG v4.1 catalogue (src/data/hygdata_v41.csv, or the last copy in
  * git history if the file isn't on disk). Pass a path to use another copy:

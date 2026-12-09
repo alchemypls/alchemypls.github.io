@@ -41,7 +41,7 @@ export default function InfoBar({ activeSection }: { activeSection: SectionId })
               {/* The launch is alive: it glows at rest */}
               <Button
                 ref={launchRef}
-                data-cori-spot="launch"
+                data-cor-spot="launch"
                 variant="action"
                 size="lg"
                 onClick={() => setGameActive(true)}

@@ -11,7 +11,7 @@ const CRACK_SHARE = 0.75;
 
 /**
  * The projection on a line or a mark (Projection): leaders, the rail's line,
- * dots and stems, the info readout's rule, Cori's pointers. They have no
+ * dots and stems, the info readout's rule, C.O.R's pointers. They have no
  * surface for rings, so they get the rest: the shimmer by distance from the
  * orb (`data-far` → the .proj-line filters) and the pulse lighting them as the
  * ring reaches them (`data-lit` for a moment). Now and then one drops out:

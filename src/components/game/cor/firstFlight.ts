@@ -1,6 +1,6 @@
 /**
  * First flight: the game's opening tour (owner, 2026-12-04). Light, and it
- * takes its time: one thing to do per step, Cori says one line pointing at
+ * takes its time: one thing to do per step, C.O.R says one line pointing at
  * it (her pointer only, no marker), then goes quiet and waits, with no
  * timer. Once it's done, a few seconds' pause before the next step, so what
  * just happened can land. Her small talk and idle nudges stay off until the
@@ -10,7 +10,7 @@
  * Order (owner): arrive → fly → approach → latch → tie → chart → scan →
  * slingshot → the Index and asking.
  *
- * Lines: the sheet, Cori · Game, "First flight" (the new-story script,
+ * Lines: the sheet, C.O.R · Game, "First flight" (the new-story script,
  * 2026-12-08: the tour is her first lesson). A line left "" would be
  * Needed: development shows a marker; production says nothing.
  */
@@ -19,7 +19,7 @@ import type { World } from "../sim/world";
 import { TUTORIAL } from "./scripted";
 import type { Sky } from "../sim/sky";
 import { useSurveyLog } from "@/store/surveyLog";
-import type { CoriEvent, CoriLine, Sight, Vec2 } from "./types";
+import type { CorEvent, CorLine, Sight, Vec2 } from "./types";
 
 /** What the tour knows about play, each frame. */
 export interface FlightView {
@@ -136,7 +136,7 @@ export const TOUR_REPLACES = ["tut:hello", "tut:controls", "tut:near", "tut:latc
 export interface Flight {
   /** Step index (FIRST_FLIGHT.length = finished). */
   step: number;
-  /** Cori's clock when this step's line was said, null until it is. */
+  /** C.O.R's clock when this step's line was said, null until it is. */
   saidAt: number | null;
   /** When it was done (its pause runs from here), null until it is. */
   doneAt: number | null;
@@ -153,7 +153,7 @@ export function createFlight(step: number): Flight {
 }
 
 /** Note what the player did, from this frame's events. */
-export function flightSaw(f: Flight, events: CoriEvent[]) {
+export function flightSaw(f: Flight, events: CorEvent[]) {
   for (const e of events) {
     if (e.type === "latched" && !e.finished) f.did.add("latched");
     else if (e.type === "knot") f.did.add("knot");
@@ -202,8 +202,8 @@ const needed = (id: string): string | null =>
 export function stepFlight(
   f: Flight, now: number, w: World, sky: Sky,
   o: { sights: Sight[]; next: Vec2 | undefined; inReach: boolean; quiet: boolean; fill: (t: string) => string },
-): { lines: CoriLine[]; finished: boolean } {
-  const lines: CoriLine[] = [];
+): { lines: CorLine[]; finished: boolean } {
+  const lines: CorLine[] = [];
   const step = FIRST_FLIGHT[f.step];
   if (!step) return { lines, finished: false };
   const m = w.flight.moth;

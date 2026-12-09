@@ -5,7 +5,7 @@ import { petalPath } from "@/components/game/fireworks/drawFirework";
 import { DUR, EASE, prefersReducedMotion } from "@/components/shared/lib/motion";
 
 /**
- * The press burst (Effects): Cori's mini paper firework on every press.
+ * The press burst (Effects): C.O.R's mini paper firework on every press.
  * Eight petals open from the press point inside the pressed object, radius
  * 0 → 60% of its short side, opacity .7 → 0 over DUR.slow with EASE.exit,
  * in the object's --glow-color (or alternating through `colors`).

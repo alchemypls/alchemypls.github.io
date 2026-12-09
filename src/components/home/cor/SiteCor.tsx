@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { drawFireButterfly } from "@/components/game/fx/butterfly";
 import { createMothAnimator, mothPose, stepMothAnimator } from "@/components/game/fx/mothAnimator";
 import { dropoutWing, newDropoutClock } from "@/components/game/fx/avatarProjection";
-import { TYPE_RATE } from "@/components/game/cori/director";
+import { TYPE_RATE } from "@/components/game/cor/director";
 import { DUR, EASE, prefersReducedMotion } from "@/components/shared/lib/motion";
 import { orbCenter, pulse, pulseRadius } from "@/components/shared/lib/projection";
 import { anchorOn, leaderPath } from "@/components/shared/ui/Leader";
@@ -15,12 +15,12 @@ import { Button } from "@/components/shared/ui/Button";
 import { useSurveyStore } from "@/store/surveyStore";
 import { goToSection, useSectionStore } from "@/components/home/sectionNav";
 import { useOpening } from "@/components/home/opening/openingStore";
-import { useCoriMenu } from "@/components/shared/lib/coriMenu";
+import { useCorMenu } from "@/components/shared/lib/corMenu";
 import { playCue } from "@/components/shared/lib/sound";
-import { SPOTS, lineOrMarker, tourDone, tourStops, useCoriSite } from "./coriSite";
+import { SPOTS, lineOrMarker, tourDone, tourStops, useCorSite } from "./corSite";
 
 /**
- * Cori on the site (Story, Opening, Orb & Cori): the fire butterfly, flying
+ * C.O.R on the site (Story, Opening, Orb & C.O.R): the fire butterfly, flying
  * over the page as she does in the game. She sparks out of the orb once
  * space is on, gives her welcome and the tour (once; the orb's ? menu replays it),
  * then lands on what matters in each section, and between times idles:
@@ -66,7 +66,7 @@ function perchPoint(p: Perch, span: number, style = true): Pt | null {
 function blocks(plate: Element): DOMRect[] {
   const els = new Set<Element>();
   document.querySelectorAll("[data-tick]").forEach((t) => t.parentElement && els.add(t.parentElement));
-  document.querySelectorAll("[data-info], nav[aria-label=Sections], aside[aria-label=Links], [data-cori-spot=orb], [data-cori-spot=launch]").forEach((e) => els.add(e));
+  document.querySelectorAll("[data-info], nav[aria-label=Sections], aside[aria-label=Links], [data-cor-spot=orb], [data-cor-spot=launch]").forEach((e) => els.add(e));
   return Array.from(els)
     .filter((e) => !plate.contains(e) && !e.contains(plate) && visible(e))
     .map((e) => e.getBoundingClientRect())
@@ -112,11 +112,11 @@ const bez = (a: number, b: number, c: number, d: number, t: number) => {
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 };
 
-export default function SiteCori() {
+export default function SiteCor() {
   const playing = useSurveyStore((s) => s.isGameActive);
   const docked = useOpening((s) => s.phase === "docked");
   const section = useSectionStore((s) => s.section);
-  const stop = useCoriSite((s) => s.stop);
+  const stop = useCorSite((s) => s.stop);
   const active = docked && !playing;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -194,7 +194,7 @@ export default function SiteCori() {
   const speak = (text: string, tour: boolean) => {
     if (!text) return;
     me.current.sayKey += 1;
-    playCue("cori.say");
+    playCue("cor.say");
     setSay({ key: me.current.sayKey, text, tour });
   };
 
@@ -204,7 +204,7 @@ export default function SiteCori() {
   const goSpot = (called = false) => {
     const section = useSectionStore.getState().section;
     const spots = SPOTS[section] ?? [];
-    const talk = (called || !useCoriMenu.getState().hushed) && !me.current.said.has(section);
+    const talk = (called || !useCorMenu.getState().hushed) && !me.current.said.has(section);
     for (const s of spots) {
       const el = find(s.target);
       const land = () => {
@@ -234,7 +234,7 @@ export default function SiteCori() {
       const f = frames[Math.floor(Math.random() * frames.length)];
       if (!f || !landOn(f, undefined, Math.random() < 0.5 ? "left" : "right")) goSpot();
     } else {
-      const orb = find("[data-cori-spot=orb]");
+      const orb = find("[data-cor-spot=orb]");
       if (orb) landOn(orb);
     }
   };
@@ -253,8 +253,8 @@ export default function SiteCori() {
     me.current.idleAt = performance.now() + rand(8000, 20000);
     const t = window.setTimeout(() => {
       // A tour still under way picks up at its stop (the tour effect lands her there)
-      if (useCoriSite.getState().stop !== null) return;
-      if (!tourDone() && tourStops().length) useCoriSite.getState().start();
+      if (useCorSite.getState().stop !== null) return;
+      if (!tourDone() && tourStops().length) useCorSite.getState().start();
       else goSpot();
     }, 900);
     return () => clearTimeout(t);
@@ -279,16 +279,16 @@ export default function SiteCori() {
   }, [active, stop]);
 
   // A tap of the orb's ? calls her to what matters here (the tour has its own NEXT)
-  const summons = useCoriMenu((s) => s.summons);
+  const summons = useCorMenu((s) => s.summons);
   useEffect(() => {
-    if (!active || !summons || useCoriSite.getState().stop !== null) return;
+    if (!active || !summons || useCorSite.getState().stop !== null) return;
     goSpot(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summons]);
 
   // A section change outside the tour sends her to what matters there
   useEffect(() => {
-    if (!active || useCoriSite.getState().stop !== null) return;
+    if (!active || useCorSite.getState().stop !== null) return;
     const t = window.setTimeout(goSpot, 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -400,7 +400,7 @@ export default function SiteCori() {
       }
 
       // Idles (not on the tour, not while speaking; calm: none)
-      if (now > m.idleAt && !m.flight && !m.loop && useCoriSite.getState().stop === null && !prefersReducedMotion()) {
+      if (now > m.idleAt && !m.flight && !m.loop && useCorSite.getState().stop === null && !prefersReducedMotion()) {
         m.idleAt = now + rand(8000, 20000);
         idle();
       }
@@ -462,7 +462,7 @@ export default function SiteCori() {
   }, [active]);
 
   if (!active) return null;
-  const tour = useCoriSite.getState();
+  const tour = useCorSite.getState();
   const last = stop !== null && stop >= tourStops().length - 1;
 
   return (
@@ -487,7 +487,7 @@ export default function SiteCori() {
             <Plate variant="reading" alive={n < say.text.length} className="flex flex-col gap-2">
               <div aria-hidden="true" className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-signal" />
-                <span className="font-mono text-micro uppercase tracking-spaced text-signal">C.O-R.I</span>
+                <span className="font-mono text-micro uppercase tracking-spaced text-signal">C.O.R</span>
               </div>
               <p aria-hidden="true" className="text-body leading-snug text-text">
                 {say.text.slice(0, n)}

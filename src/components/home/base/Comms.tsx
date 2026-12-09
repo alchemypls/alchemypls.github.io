@@ -12,13 +12,13 @@ function Links() {
     <>
       {SITE_LINKS.map((l) =>
         l.href ? (
-          <Button key={l.label} data-cori-spot={l.label.toLowerCase()} href={l.href} size="sm" aria-label={l.external ? `${l.label} (opens in a new tab)` : l.label}>
+          <Button key={l.label} data-cor-spot={l.label.toLowerCase()} href={l.href} size="sm" aria-label={l.external ? `${l.label} (opens in a new tab)` : l.label}>
             {l.label}
             {l.external && <span aria-hidden="true">↗</span>}
           </Button>
         ) : (
           // No URL from the owner yet: shown, but not a link
-          <Button key={l.label} data-cori-spot={l.label.toLowerCase()} size="sm" disabled title="Link coming soon">
+          <Button key={l.label} data-cor-spot={l.label.toLowerCase()} size="sm" disabled title="Link coming soon">
             {l.label}
             {l.external && <span aria-hidden="true">↗</span>}
           </Button>
@@ -63,7 +63,7 @@ export default function Comms() {
 
       {/* Below 1100: LINKS opens a small Frame */}
       <div ref={boxRef} className="relative min-[1100px]:hidden">
-        <Button size="sm" data-cori-spot="links" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)}>
+        <Button size="sm" data-cor-spot="links" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)}>
           Links
         </Button>
         <AnimatePresence>

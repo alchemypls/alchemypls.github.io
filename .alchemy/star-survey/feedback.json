@@ -77,10 +77,10 @@
     "why": "Never invented; step 9 needs them."
   },
   {
-    "id": "cori-intro-line",
+    "id": "cor-intro-line",
     "topic": "story",
     "kind": "evidence",
-    "text": "Cori's current opening line in the game still says 'C.O-R.I online — Celestial Operations Research and Information. Call me Cori. I'll ride along on the butterfly.' The story now has Cosmic Operations, and she is the butterfly. Left for the owner's lines (step 9).",
+    "text": "C.O.R's current opening line in the game still says 'C.O.R online — Celestial Operations Research and Information. Call me C.O.R. I'll ride along on the butterfly.' The story now has Cosmic Operations, and she is the butterfly. Left for the owner's lines (step 9).",
     "why": "Old copy contradicts the decided story."
   },
   {
@@ -122,7 +122,7 @@
     "id": "game-sr-description",
     "topic": "accessibility",
     "kind": "question",
-    "text": "The one sr-only paragraph about the game (in Play's <main>) reads: \"A game over the real night sky: steer a luna moth, latch the butterfly onto stars and tie them with silk for fireworks. Keys: W A S D to move, Shift to thrust, hold Space for silk and let go to slingshot, R to recall, C to ask C.O-R.I, Escape to disengage.\" Worded from the pitch and the old controls hint. Keep, or give the wording?",
+    "text": "The one sr-only paragraph about the game (in Play's <main>) reads: \"A game over the real night sky: steer a luna moth, latch the butterfly onto stars and tie them with silk for fireworks. Keys: W A S D to move, Shift to thrust, hold Space for silk and let go to slingshot, R to recall, C to ask C.O.R, Escape to disengage.\" Worded from the pitch and the old controls hint. Keep, or give the wording?",
     "why": "Copy comes from the owner; the brief asked for the paragraph but not its words."
   },
   {
@@ -150,7 +150,7 @@
     "id": "orb-side-site",
     "topic": "orb",
     "kind": "question",
-    "text": "On the site the orb's ? (Cori) is shown disabled until her site lines exist. Keep it visible-but-disabled, or hide it on the site until step 9?",
+    "text": "On the site the orb's ? (C.O.R) is shown disabled until her site lines exist. Keep it visible-but-disabled, or hide it on the site until step 9?",
     "why": "A button that does nothing yet; the brief maps it to a site guide that needs lines the owner hasn't written."
   },
   {
@@ -217,11 +217,11 @@
     "why": "Under a 4px blur the moth was a smudge."
   },
   {
-    "id": "cori-lines-needed",
+    "id": "cor-lines-needed",
     "topic": "opening",
     "kind": "question",
-    "text": "Cori's lines are needed for: tour stops orb, comms, rail, entry, mission; and a landing line per section (about, work, skills, projects, osc, play). Until then production's tour is the welcome alone and she lands silently. Dev builds show [line needed: …] markers.",
-    "why": "Never invent Cori's lines; the Opening gives only the welcome."
+    "text": "C.O.R's lines are needed for: tour stops orb, comms, rail, entry, mission; and a landing line per section (about, work, skills, projects, osc, play). Until then production's tour is the welcome alone and she lands silently. Dev builds show [line needed: …] markers.",
+    "why": "Never invent C.O.R's lines; the Opening gives only the welcome."
   },
   {
     "id": "tour-sections",
@@ -234,7 +234,7 @@
     "id": "plate-placement",
     "topic": "orb",
     "kind": "evidence",
-    "text": "Cori's plate tries 10 places around her and takes the one that covers the least of frames, the info readout, the rail, comms, the orb and LAUNCH (then the nearest), re-checked every 0.5 s or when she moves.",
+    "text": "C.O.R's plate tries 10 places around her and takes the one that covers the least of frames, the info readout, the rail, comms, the orb and LAUNCH (then the nearest), re-checked every 0.5 s or when she moves.",
     "why": "'Never covers content': the side-with-more-room rule put it over the Play title."
   },
   {
@@ -255,14 +255,14 @@
     "id": "side-replays-tour",
     "topic": "orb",
     "kind": "evidence",
-    "text": "On the site the orb's ? is enabled and replays Cori's tour (Opening: 'the side button replays it').",
+    "text": "On the site the orb's ? is enabled and replays C.O.R's tour (Opening: 'the side button replays it').",
     "why": "Answers orb-side-site: no longer disabled."
   },
   {
     "id": "projection-lines",
     "topic": "projection",
     "kind": "evidence",
-    "text": "Lines and marks with no surface (rail line/dots/stems, leaders, the info rule, Cori's leader and pointers) get the shimmer by distance and a 320 ms pulse-light when the ring reaches them; no rings, no dropouts.",
+    "text": "Lines and marks with no surface (rail line/dots/stems, leaders, the info rule, C.O.R's leader and pointers) get the shimmer by distance and a 320 ms pulse-light when the ring reaches them; no rings, no dropouts.",
     "why": "Owner asked for every part of the UI to carry the projection; rings need a surface."
   },
   {
@@ -325,29 +325,29 @@
     "id": "cracks-everywhere",
     "topic": "projection",
     "kind": "evidence",
-    "text": "Cracks now reach the rest of the overlay. DOM lines (useProjectedLine): leaders and Cori's pointers crack along the path (the gap cut with its dash; code laid along the path, following it as it moves); the rail line, stems and info rule crack as bars (short pieces break whole); lines drop out every 8–24 s, 75% crack. Game canvas (game/fx/canvasCracks.ts): red strings, star nodes and the moth's and Cori's wing rims crack a 12–34% stretch, spill their code onto the page's debris layer in their colour (strings #A4101C, nodes their ring colour, rims signal), and the same two-pass pulse rebuilds them; max 3 open on the canvas. A crack whose owner goes away (faded for play) mends at once. The moth's glitter is now teal code: 0/1 flipping, its glints an element or metal, over a faint teal halo; still the boost gauge, still ¼ in calm.",
+    "text": "Cracks now reach the rest of the overlay. DOM lines (useProjectedLine): leaders and C.O.R's pointers crack along the path (the gap cut with its dash; code laid along the path, following it as it moves); the rail line, stems and info rule crack as bars (short pieces break whole); lines drop out every 8–24 s, 75% crack. Game canvas (game/fx/canvasCracks.ts): red strings, star nodes and the moth's and C.O.R's wing rims crack a 12–34% stretch, spill their code onto the page's debris layer in their colour (strings #A4101C, nodes their ring colour, rims signal), and the same two-pass pulse rebuilds them; max 3 open on the canvas. A crack whose owner goes away (faded for play) mends at once. The moth's glitter is now teal code: 0/1 flipping, its glints an element or metal, over a faint teal halo; still the boost gauge, still ¼ in calm.",
     "why": "Owner (2026-11-24): replace most flickering with the crack, everywhere; the glitter becomes part of the projection. Violet glitter (brief: a character colour) is retired by the owner."
   },
   {
     "id": "step9-first-pass",
     "topic": "content",
     "kind": "evidence",
-    "text": "Step 9, first pass from the owner's sheet (2026-11-25): Cori's tour lines and the About landing are the owner's (light typo fixes only: vibrant, than, creator, 'it seems', important). The orb stop is split into two beats, orb then avatar. Her name is Celestial Operations everywhere. Links: GitHub, résumé (Google Doc, tracking query stripped), repos and PRs. CiviForm left Work: the owner didn't work there; it's under Open Source as PR contributions with Scrapy (PR #6904). Housing Assistant and IsItWalkTime moved to Projects only. Eyebrows: Justice Through Code, L&L Hawaiian Barbecue, civiform/civiform, scrapy/scrapy. Avatar rim 90% → 80%; orb tap window 250 → 350 ms.",
+    "text": "Step 9, first pass from the owner's sheet (2026-11-25): C.O.R's tour lines and the About landing are the owner's (light typo fixes only: vibrant, than, creator, 'it seems', important). The orb stop is split into two beats, orb then avatar. Her name is Celestial Operations everywhere. Links: GitHub, résumé (Google Doc, tracking query stripped), repos and PRs. CiviForm left Work: the owner didn't work there; it's under Open Source as PR contributions with Scrapy (PR #6904). Housing Assistant and IsItWalkTime moved to Projects only. Eyebrows: Justice Through Code, L&L Hawaiian Barbecue, civiform/civiform, scrapy/scrapy. Avatar rim 90% → 80%; orb tap window 250 → 350 ms.",
     "why": "Owner's answers in the lines & content sheet. Pending: Contact (email approach), four landing lines, game lines in her new voice, new entries' text (drafts in the sheet), callsign."
   },
   {
     "id": "step9-second-pass",
     "topic": "content",
     "kind": "evidence",
-    "text": "Owner's eyebrows applied; Contact is a copy-to-clipboard button that assembles a site-only address from parts at click time, disabled until the owner sets it. Landing and game lines drafted in Cori's new voice, in the sheet for review.",
+    "text": "Owner's eyebrows applied; Contact is a copy-to-clipboard button that assembles a site-only address from parts at click time, disabled until the owner sets it. Landing and game lines drafted in C.O.R's new voice, in the sheet for review.",
     "why": "Owner chose a dedicated address plus browser assembly over a form service; the game lines read as a different character from the site tour."
   },
   {
-    "id": "cori-hold-menu",
+    "id": "cor-hold-menu",
     "topic": "orb",
     "kind": "evidence",
-    "text": "Cori's ? button: tap = her contextual action, hold = a radial fan menu (quarter arc, one-line plates). Two-line plates collided at four items on a 92 px arc; one-line labels on a 104 px arc fit.",
-    "why": "The owner asked for a hold-and-select menu for Cori on the orb's left gold button; the design had only a single press."
+    "text": "C.O.R's ? button: tap = her contextual action, hold = a radial fan menu (quarter arc, one-line plates). Two-line plates collided at four items on a 92 px arc; one-line labels on a 104 px arc fit.",
+    "why": "The owner asked for a hold-and-select menu for C.O.R on the orb's left gold button; the design had only a single press."
   },
   {
     "id": "momentum-streaks",

@@ -1,7 +1,7 @@
 /**
  * Star info — what the survey knows about each playable star
  * (public/data/star_info.json, from src/scripts/generate_star_info.mjs), and
- * how C.O-R.I reads it out when the player inspects a star.
+ * how C.O.R reads it out when the player inspects a star.
  */
 
 import { STAR_FACTS } from "./starFacts";

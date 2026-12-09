@@ -1,5 +1,5 @@
 /**
- * The avatars as feed (Avatars, Projection): the moth and Cori keep their art
+ * The avatars as feed (Avatars, Projection): the moth and C.O.R keep their art
  * and get the overlay's projection from the orb on top, a second pass per
  * wing: still scanline rings centred on the orb (1px every 3px, signal 10%),
  * clipped to the wing, so they line up with the UI's; a 1px signal rim at 90%

@@ -1,10 +1,10 @@
 /**
- * Decides *when* C.O-R.I speaks: one line at a time, a short priority queue,
+ * Decides *when* C.O.R speaks: one line at a time, a short priority queue,
  * a breath between lines, and higher-priority lines cutting in on small talk.
  * Pure — the caller steps it with the game clock and shows `current`.
  */
 
-import { CoriAnswer, CoriContext, CoriEvent, CoriLine, CoriProvider } from "./types";
+import { CorAnswer, CorContext, CorEvent, CorLine, CorProvider } from "./types";
 
 /** Typing speed of the bubble (chars / s) — the director times lines with it. */
 export const TYPE_RATE = 48;
@@ -19,7 +19,7 @@ const RECENT_MAX = 12;
 /** An async (LLM) answer that takes longer than this is dropped. */
 const ASYNC_TIMEOUT = 4;
 
-export interface ShownLine extends CoriLine {
+export interface ShownLine extends CorLine {
   /** Unique per showing (the same line can be shown twice). */
   key: number;
   /** Game time it started / ends. */
@@ -29,7 +29,7 @@ export interface ShownLine extends CoriLine {
 
 export interface Director {
   current: ShownLine | null;
-  queue: { line: CoriLine; at: number }[];
+  queue: { line: CorLine; at: number }[];
   /** Game time the last line ended (for the gap). */
   quietSince: number;
   recent: string[];
@@ -43,20 +43,20 @@ export function createDirector(): Director {
 }
 
 /** How long a line stays up: typing time plus a read time that grows with length. */
-export function lineDuration(line: CoriLine): number {
+export function lineDuration(line: CorLine): number {
   const typing = line.text.length / TYPE_RATE;
   const read = line.hold ?? Math.min(7, 1.8 + line.text.length * 0.035);
   return typing + read;
 }
 
-function enqueueAll(d: Director, answer: CoriAnswer, now: number, floor: number) {
+function enqueueAll(d: Director, answer: CorAnswer, now: number, floor: number) {
   if (!answer) return;
   const lines = (Array.isArray(answer) ? answer : [answer]).filter((l) => l.priority >= floor);
   // A sequence keeps its order: later lines queue a hair behind the first
   lines.forEach((l, i) => enqueue(d, l, now + i * 1e-3));
 }
 
-function enqueue(d: Director, line: CoriLine, now: number) {
+function enqueue(d: Director, line: CorLine, now: number) {
   if (d.current && line.id === d.current.id) return;
   if (d.queue.some((q) => q.line.id === line.id)) return;
   // Cut in on a lower-priority line that's showing (tutorial and milestones
@@ -70,30 +70,30 @@ function enqueue(d: Director, line: CoriLine, now: number) {
   if (d.queue.length > QUEUE_MAX) d.queue.length = QUEUE_MAX;
 }
 
-function show(d: Director, line: CoriLine, now: number) {
+function show(d: Director, line: CorLine, now: number) {
   d.current = { ...line, key: d.nextKey++, start: now, end: now + lineDuration(line) };
   d.recent.push(line.id);
   if (d.recent.length > RECENT_MAX) d.recent.shift();
 }
 
 /** Hand an event to the provider; its answer joins the queue (lines under `floor` are dropped: she's hushed). */
-export function tell(d: Director, provider: CoriProvider, event: CoriEvent, ctx: CoriContext, now: number, clock: () => number, floor = 0) {
+export function tell(d: Director, provider: CorProvider, event: CorEvent, ctx: CorContext, now: number, clock: () => number, floor = 0) {
   const ctxWithRecent = { ...ctx, recent: [...d.recent] };
   const answer = provider.respond(event, ctxWithRecent);
-  if (answer && typeof (answer as Promise<CoriAnswer>).then === "function") {
+  if (answer && typeof (answer as Promise<CorAnswer>).then === "function") {
     d.pending++;
-    (answer as Promise<CoriAnswer>).then((a) => {
+    (answer as Promise<CorAnswer>).then((a) => {
       d.pending--;
       const t = clock();
       if (t - now < ASYNC_TIMEOUT) enqueueAll(d, a, t, floor);
     }, () => { d.pending--; });
     return;
   }
-  enqueueAll(d, answer as CoriAnswer, now, floor);
+  enqueueAll(d, answer as CorAnswer, now, floor);
 }
 
 /** Say these lines (a scripted sequence that doesn't come from an event: the first-flight tour). */
-export function say(d: Director, lines: CoriLine[], now: number) {
+export function say(d: Director, lines: CorLine[], now: number) {
   enqueueAll(d, lines, now, 0);
 }
 
@@ -109,7 +109,7 @@ export function stepDirector(d: Director, now: number) {
   }
 }
 
-/** Seconds since C.O-R.I last said anything (0 while talking). */
+/** Seconds since C.O.R last said anything (0 while talking). */
 export function quietFor(d: Director, now: number): number {
   return d.current ? 0 : now - d.quietSince;
 }

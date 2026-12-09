@@ -1,26 +1,26 @@
 /**
- * C.O-R.I's scripted voice: hand-written lines for every event, with
+ * C.O.R's scripted voice: hand-written lines for every event, with
  * variants, one-time tutorial lines (remembered across visits), cooldowns so
  * routine events aren't narrated every time, and directions toward the next
  * constellation.
  *
  * Personality: a playful guide to this sector of the night sky (owner,
- * 2026-12-08: the game is a learning tool; Cori, with her projections and
+ * 2026-12-08: the game is a learning tool; C.O.R, with her projections and
  * music, teaches; the portfolio's owner is her creator, the player her
- * student). Lines: the sheet, Cori · Game (the new-story script).
+ * student). Lines: the sheet, C.O.R · Game (the new-story script).
  */
 
 import { SIGHT_FACTS } from "./sights";
 import { CONSTELLATION_FACTS } from "./constellations";
 import { StarInfo, describeStar } from "./starInfo";
-import { CoriAnswer, CoriContext, CoriEvent, CoriEventType, CoriLine, CoriProvider } from "./types";
+import { CorAnswer, CorContext, CorEvent, CorEventType, CorLine, CorProvider } from "./types";
 import { loadJson, saveJson } from "../io";
 
 // ─── Memory (across visits) ──────────────────────────────────────────────────
 
-const MEMORY_KEY = "cori-memory";
+const MEMORY_KEY = "cor-memory";
 
-export interface CoriMemory {
+export interface CorMemory {
   /** Sessions started. */
   sessions: number;
   /** One-time lines already said. */
@@ -33,18 +33,18 @@ export interface CoriMemory {
   flight?: number;
 }
 
-export function loadMemory(): CoriMemory {
-  const m = (loadJson(MEMORY_KEY) ?? {}) as Partial<CoriMemory>;
+export function loadMemory(): CorMemory {
+  const m = (loadJson(MEMORY_KEY) ?? {}) as Partial<CorMemory>;
   return { sessions: m.sessions ?? 0, once: m.once ?? [], sights: m.sights ?? {}, stars: m.stars ?? [], flight: m.flight };
 }
 
-export function saveMemory(m: CoriMemory) {
+export function saveMemory(m: CorMemory) {
   saveJson(MEMORY_KEY, m);
 }
 
 // ─── Lines ───────────────────────────────────────────────────────────────────
 
-type Variant = (e: CoriEvent, c: CoriContext) => string;
+type Variant = (e: CorEvent, c: CorContext) => string;
 
 const pick = <T,>(xs: T[], avoid: (x: T, i: number) => boolean): [T, number] => {
   const ok = xs.map((x, i) => [x, i] as [T, number]).filter(([x, i]) => !avoid(x, i));
@@ -57,7 +57,7 @@ const starName = (e: { star: { name?: string; constellationName: string } }) =>
 
 /** The one-time tutorial lines (for a player who skipped the first-flight tour): the same words as the tour's. */
 export const TUTORIAL = {
-  hello: "C.O-R.I online! Celestial Operations – Research and Information, but you can call me Cori, your guide tonight. I'm the butterfly, you're the moth. Today's lesson: the autumn sky!",
+  hello: "C.O.R online! Celestial Operations Research, your guide tonight. I'm the butterfly, you're the moth. Today's lesson: the autumn sky!",
   controls: "Fly with WASD. When a star's close, hold click or Space and I'll zip the silk over to it!",
   near: "Ooo, that one's in reach! Hold click or Space — I've got the silk.",
   latched: "Anchored! Now loop the silk round the other stars of {const}. Every loop ties a knot... and every knot plays a note!",
@@ -75,7 +75,7 @@ const SLAM_HARD_LINES = [
   "Haha, I felt that one from up here!",
 ];
 
-const LINES: Partial<Record<CoriEventType, Variant[]>> = {
+const LINES: Partial<Record<CorEventType, Variant[]>> = {
   session_start: [
     () => "Back to class! All systems... mostly nominal.",
     () => "Ooo, flying again! I missed this.",
@@ -152,19 +152,19 @@ const LINES: Partial<Record<CoriEventType, Variant[]>> = {
 };
 
 /** Minimum seconds between two lines for the same event type (0 = always). */
-const COOLDOWN: Partial<Record<CoriEventType, number>> = {
+const COOLDOWN: Partial<Record<CorEventType, number>> = {
   near_star: 40, latched: 12, missed: 15, dropped: 20, knot: 6, slingshot: 25, chatter: 60, idle: 25, slam: 10,
 };
 /** Chance a routine event gets a line at all, once its tutorial line is done. */
-const CHANCE: Partial<Record<CoriEventType, number>> = {
+const CHANCE: Partial<Record<CorEventType, number>> = {
   near_star: 0.35, latched: 0.6, missed: 0.6, dropped: 0.5, knot: 0.55, slingshot: 0.5, slam: 0.8,
 };
-const PRIORITY: Record<CoriEventType, number> = {
+const PRIORITY: Record<CorEventType, number> = {
   chain_fired: 4, session_start: 3, inspect: 3, near_star: 1, latched: 2, missed: 2, dropped: 1, knot: 1,
   constellation_complete: 3, all_complete: 3, finale_offer: 4, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0, slam: 2,
 };
 
-function fill(text: string, c: CoriContext, e: CoriEvent): string {
+function fill(text: string, c: CorContext, e: CorEvent): string {
   const constName =
     (e.type === "latched" || e.type === "knot" || e.type === "near_star") ? e.star.constellationName
     : e.type === "constellation_complete" ? e.name
@@ -172,10 +172,10 @@ function fill(text: string, c: CoriContext, e: CoriEvent): string {
   return text.replace(/\{const\}/g, constName);
 }
 
-/** The hand-written C.O-R.I. */
-export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvider & { memory: CoriMemory } {
-  const lastAt = new Map<CoriEventType, number>();
-  const lastVariant = new Map<CoriEventType, number>();
+/** The hand-written C.O.R. */
+export function createScriptedCor(memory: CorMemory = loadMemory()): CorProvider & { memory: CorMemory } {
+  const lastAt = new Map<CorEventType, number>();
+  const lastVariant = new Map<CorEventType, number>();
 
   const once = (key: string) => {
     if (memory.once.includes(key)) return false;
@@ -183,14 +183,14 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
     saveMemory(memory);
     return true;
   };
-  const cooled = (t: CoriEventType, now: number) => now - (lastAt.get(t) ?? -Infinity) >= (COOLDOWN[t] ?? 0);
+  const cooled = (t: CorEventType, now: number) => now - (lastAt.get(t) ?? -Infinity) >= (COOLDOWN[t] ?? 0);
 
-  function line(id: string, text: string, priority: number, extra: Partial<CoriLine> = {}): CoriLine {
+  function line(id: string, text: string, priority: number, extra: Partial<CorLine> = {}): CorLine {
     return { id, text, priority, ...extra };
   }
 
   /** Directions to the next constellation, pointing the way. */
-  function heading(c: CoriContext, id: string): CoriLine | null {
+  function heading(c: CorContext, id: string): CorLine | null {
     const n = c.next;
     if (!n) return null;
     const close = n.distance < 40;
@@ -206,7 +206,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
 
   /** Asked while tying: how it's going, where the next star is, and something about the constellation. */
   const factIndex = new Map<string, number>();
-  function aboutTying(c: CoriContext): CoriLine[] {
+  function aboutTying(c: CorContext): CorLine[] {
     const t = c.tying!;
     if (t.firing) return [line("ask:firing", "Hang on — it's going off!!", 3, { hold: 1.5, mood: "happy" })];
     const left = t.total - t.tied;
@@ -229,7 +229,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
   }
 
   /** The star readout: what it is, how far and how big, and something worth knowing. */
-  function readout(info: StarInfo, key: string | number, scanning: boolean): CoriLine[] {
+  function readout(info: StarInfo, key: string | number, scanning: boolean): CorLine[] {
     const d = describeStar(info);
     const out = [line(`star:${key}:id`, `${scanning ? "Scan complete, logging it! " : ""}${d.identity}`, 3, { mood: "curious", hold: 3 })];
     if (d.scale) out.push(line(`star:${key}:scale`, d.scale, 3, { mood: "curious", hold: 3.2 }));
@@ -237,7 +237,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
     return out;
   }
 
-  function variant(e: CoriEvent, c: CoriContext): CoriLine | null {
+  function variant(e: CorEvent, c: CorContext): CorLine | null {
     const vs = LINES[e.type];
     if (!vs?.length) return null;
     const [v, i] = pick(vs, (_, k) => k === lastVariant.get(e.type) || c.recent.includes(`${e.type}:${k}`));
@@ -248,9 +248,9 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
 
   const provider = {
     memory,
-    respond(e: CoriEvent, c: CoriContext): CoriAnswer {
+    respond(e: CorEvent, c: CorContext): CorAnswer {
       const now = c.time;
-      const result = <T extends CoriAnswer>(l: T): T => { if (l) lastAt.set(e.type, now); return l; };
+      const result = <T extends CorAnswer>(l: T): T => { if (l) lastAt.set(e.type, now); return l; };
 
       switch (e.type) {
         case "session_start": {
@@ -316,7 +316,7 @@ export function createScriptedCori(memory: CoriMemory = loadMemory()): CoriProvi
         case "ask": {
           if (c.slinging) {
             // On a charted star: read it out again, then where to go next
-            const out: CoriLine[] = c.slinging.info
+            const out: CorLine[] = c.slinging.info
               ? readout(c.slinging.info, c.slinging.star.gameId, false)
               : [line(`ask:sling:${c.slinging.constellation}`, `We already charted ${c.slinging.name}! Wrap round this star and let go to slingshot.`, 3, { hold: 3 })];
             const h = heading(c, "ask:heading");

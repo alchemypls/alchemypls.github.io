@@ -4,16 +4,16 @@ import { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/components/shared/lib/utils";
 import { DUR, EASE } from "@/components/shared/lib/motion";
-import { useCoriMenu, type CoriMenuItem } from "@/components/shared/lib/coriMenu";
+import { useCorMenu, type CorMenuItem } from "@/components/shared/lib/corMenu";
 import { useSurveyStore } from "@/store/surveyStore";
-import { useCoriSite } from "@/components/home/cori/coriSite";
+import { useCorSite } from "@/components/home/cor/corSite";
 import { pressOrb } from "@/components/game/play/orbInput";
 import { playCue, useSound } from "@/components/shared/lib/sound";
 
 /**
  * The layout (owner, 2026-12-06: "under and wide"): rows of plates running
  * left from the ? button (44 px), the first row level with it, the next ones
- * below, the first item nearest the ?. Nothing covers Cori's arc above. Rows
+ * below, the first item nearest the ?. Nothing covers C.O.R's arc above. Rows
  * wrap at the width given (at most MAX_W, less where the screen runs out).
  * (Before: a column rising from the ?, over the arc.)
  */
@@ -22,14 +22,14 @@ const HALF = 22, GAP = 8, ROW = 28;
 export const MAX_W = 290;
 
 /** The menu's items, by where you are. Nearby and the Index are game only. */
-export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean, finaleReady = false, touring = false): CoriMenuItem[] {
-  const hush: CoriMenuItem = {
+export function corMenuItems(playing: boolean, hushed: boolean, muted: boolean, finaleReady = false, touring = false): CorMenuItem[] {
+  const hush: CorMenuItem = {
     id: "hush",
     label: hushed ? "Chat" : "Hush",
     hint: hushed ? "She talks again" : "Only when asked",
-    run: () => useCoriMenu.getState().toggleHush(),
+    run: () => useCorMenu.getState().toggleHush(),
   };
-  const sound: CoriMenuItem = {
+  const sound: CorMenuItem = {
     id: "sound",
     label: muted ? "Sound" : "Mute",
     hint: muted ? "Sounds back on" : "No sounds",
@@ -37,48 +37,48 @@ export function coriMenuItems(playing: boolean, hushed: boolean, muted: boolean,
   };
   if (playing)
     return [
-      // Her reward once the Index is complete (label and hint wait on the owner's copy: sheet, Cori · Game)
+      // Her reward once the Index is complete (label and hint wait on the owner's copy: sheet, C.O.R · Game)
       ...(finaleReady
-        ? [{ id: "finale", label: "Finale", hint: "The whole song", run: () => useCoriMenu.getState().askFinale() }]
+        ? [{ id: "finale", label: "Finale", hint: "The whole song", run: () => useCorMenu.getState().askFinale() }]
         : []),
       // The first-flight tour, while it runs
-      ...(touring ? [{ id: "skip", label: "Skip lesson", hint: "Fly on your own", run: () => useCoriMenu.getState().skipTour() }] : []),
+      ...(touring ? [{ id: "skip", label: "Skip lesson", hint: "Fly on your own", run: () => useCorMenu.getState().skipTour() }] : []),
       // The silk back (was the orb's button 2)
       { id: "recall", label: "Recall", hint: "Silk back", run: () => pressOrb("button2") },
       { id: "hint", label: "Hint", hint: "Where to next", run: () => pressOrb("ask") },
-      { id: "nearby", label: "Nearby", hint: "Ring what's around", run: () => useCoriMenu.getState().showNearby() },
-      { id: "index", label: "Index", hint: "What we've learned", run: () => useCoriMenu.getState().setIndexOpen(true) },
+      { id: "nearby", label: "Nearby", hint: "Ring what's around", run: () => useCorMenu.getState().showNearby() },
+      { id: "index", label: "Index", hint: "What we've learned", run: () => useCorMenu.getState().setIndexOpen(true) },
       hush,
       sound,
     ];
   // The site: only the tour (owner, 2026-12-04); a tap of ? is how you move down a section
-  return [{ id: "tour", label: "Replay tour", hint: "From the welcome", run: () => useCoriSite.getState().start() }];
+  return [{ id: "tour", label: "Replay tour", hint: "From the welcome", run: () => useCorSite.getState().start() }];
 }
 
 
 /** The enabled item under the pointer at (x, y) (viewport px), or null: the plate it's on, as laid out. */
-export function itemAt(items: CoriMenuItem[], x: number, y: number): number | null {
+export function itemAt(items: CorMenuItem[], x: number, y: number): number | null {
   const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[role=menuitem][data-index]");
   const i = el ? Number(el.dataset.index) : -1;
   return i >= 0 && items[i]?.run ? i : null;
 }
 
 /**
- * Cori's hold menu (todo 3): rows of plates left of the orb's ? button.
+ * C.O.R's hold menu (todo 3): rows of plates left of the orb's ? button.
  * Held open by a pointer, the plate the pointer slides onto is hot
  * and letting go picks it; let go on the button and it stays open as a plain
  * menu (click an item, Esc or a tap elsewhere closes). From the keyboard it
  * opens focused on its first item: arrows move, Enter picks, Esc closes.
  * Calm: no rising, it just appears.
  */
-export default function CoriMenu({
+export default function CorMenu({
   items,
   hot,
   keyboard,
   onClose,
   width = MAX_W,
 }: {
-  items: CoriMenuItem[];
+  items: CorMenuItem[];
   hot: number | null;
   /** How wide the rows may run (px). */
   width?: number;
@@ -99,7 +99,7 @@ export default function CoriMenu({
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element;
-      if (!boxRef.current?.contains(t) && !t.closest("[data-cori-button]")) onClose(false);
+      if (!boxRef.current?.contains(t) && !t.closest("[data-cor-button]")) onClose(false);
     };
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -143,7 +143,7 @@ export default function CoriMenu({
     <div
       ref={boxRef}
       role="menu"
-      aria-label="Cori"
+      aria-label="C.O.R"
       onKeyDown={onKey}
       // From the ? button's centre: right edge GAP left of the button, first row level with it
       style={{ right: HALF + GAP, top: -ROW / 2, width }}

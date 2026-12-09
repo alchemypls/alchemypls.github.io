@@ -24,7 +24,7 @@ import { CUES, CUES_ON, type CueId, type Tone } from "./cues";
  *
  * Browsers hold audio until the visitor clicks or presses a key, so the
  * context wakes on the first one; cues before that are dropped, not queued.
- * One mute (Cori's menu), remembered across visits. Reduced motion doesn't
+ * One mute (C.O.R's menu), remembered across visits. Reduced motion doesn't
  * change sound.
  */
 

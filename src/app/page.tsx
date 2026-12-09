@@ -7,7 +7,7 @@ import GameHUD from '@/components/game/ui/GameHUD';
 import OrbStick from '@/components/home/base/OrbStick';
 import { ProjectionDefs } from '@/components/shared/ui/effects/Projection';
 import Opening from '@/components/home/opening/Opening';
-import SiteCori from '@/components/home/cori/SiteCori';
+import SiteCor from '@/components/home/cor/SiteCor';
 import { useSurveyStore } from '@/store/surveyStore';
 import { useEffect } from 'react';
 import { initSound } from '@/components/shared/lib/sound';
@@ -42,8 +42,8 @@ export default function Home() {
         {/* The Opening: the transmitter holds until the site is ready, then docks */}
         <Opening />
 
-        {/* C.O-R.I on the site: the guide (her game self flies in play) */}
-        <SiteCori />
+        {/* C.O.R on the site: the guide (her game self flies in play) */}
+        <SiteCor />
 
         {/* Game HUD: fades in after the shell has gone */}
         <AnimatePresence>{isGameActive && <GameHUD key="hud" />}</AnimatePresence>
