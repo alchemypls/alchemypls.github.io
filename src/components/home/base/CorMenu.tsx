@@ -23,17 +23,18 @@ export const MAX_W = 290;
 
 /** The menu's items, by where you are. Nearby and the Index are game only. */
 export function corMenuItems(playing: boolean, hushed: boolean, muted: boolean, finaleReady = false, touring = false): CorMenuItem[] {
+  // Hush and Mute in one (owner, 2026-12-09): quiet is both, and a pick sets both
+  // the same way (from either half on, its first pick goes fully quiet)
+  const quiet = hushed && muted;
   const hush: CorMenuItem = {
     id: "hush",
-    label: hushed ? "Chat" : "Hush",
-    hint: hushed ? "She talks again" : "Only when asked",
-    run: () => useCorMenu.getState().toggleHush(),
-  };
-  const sound: CorMenuItem = {
-    id: "sound",
-    label: muted ? "Sound" : "Mute",
-    hint: muted ? "Sounds back on" : "No sounds",
-    run: () => useSound.getState().toggleMute(),
+    label: quiet ? "Sound" : "Mute",
+    hint: quiet ? "Sounds and chat back on" : "No sounds; she talks only when asked",
+    run: () => {
+      const want = !quiet;
+      if (useCorMenu.getState().hushed !== want) useCorMenu.getState().toggleHush();
+      if (useSound.getState().muted !== want) useSound.getState().toggleMute();
+    },
   };
   if (playing)
     return [
@@ -45,11 +46,13 @@ export function corMenuItems(playing: boolean, hushed: boolean, muted: boolean, 
       ...(touring ? [{ id: "skip", label: "Skip lesson", hint: "Fly on your own", run: () => useCorMenu.getState().skipTour() }] : []),
       // The silk back (was the orb's button 2)
       { id: "recall", label: "Recall", hint: "Silk back", run: () => pressOrb("button2") },
-      { id: "hint", label: "Hint", hint: "Where to next", run: () => pressOrb("ask") },
-      { id: "nearby", label: "Nearby", hint: "Ring what's around", run: () => useCorMenu.getState().showNearby() },
+      // Hint and Nearby in one (owner, 2026-12-09): she says where to next and rings what's around
+      {
+        id: "hint", label: "Hint", hint: "Where to next, and ring what's around",
+        run: () => { pressOrb("ask"); useCorMenu.getState().showNearby(); },
+      },
       { id: "index", label: "Index", hint: "What we've learned", run: () => useCorMenu.getState().setIndexOpen(true) },
       hush,
-      sound,
     ];
   // The site: only the tour (owner, 2026-12-04); a tap of ? is how you move down a section
   return [{ id: "tour", label: "Replay tour", hint: "From the welcome", run: () => useCorSite.getState().start() }];
