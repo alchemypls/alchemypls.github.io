@@ -102,6 +102,8 @@ export interface CorWatch {
   asked: boolean;
   /** Set by `offerFinale()`, consumed next step. */
   offering: boolean;
+  /** Set by `leadFinale()`, consumed next step. */
+  leading: boolean;
   /** Constellations whose chain fired, waiting for their fireworks to finish (game time fired). */
   charting: Map<string, number>;
   /** Star info (loaded in the background; null until then). */
@@ -131,6 +133,7 @@ export function createCorWatch(provider?: CorProvider): CorWatch {
     shownKey: 0,
     asked: false,
     offering: false,
+    leading: false,
     charting: new Map(),
     info: null,
     inspected: new Set(),
@@ -161,6 +164,11 @@ export function askCor(c: CorWatch) {
 /** The Index is complete: she offers the finale. */
 export function offerFinale(c: CorWatch) {
   c.offering = true;
+}
+
+/** The finale is starting: she says her lead-in. */
+export function leadFinale(c: CorWatch) {
+  c.leading = true;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -454,6 +462,10 @@ export function stepCor(
   if (c.offering) {
     c.offering = false;
     events.push({ type: "finale_offer" });
+  }
+  if (c.leading) {
+    c.leading = false;
+    events.push({ type: "finale_lead" });
   }
   if (c.asked) {
     c.asked = false;

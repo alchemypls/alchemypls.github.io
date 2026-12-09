@@ -125,6 +125,10 @@ const LINES: Partial<Record<CorEventType, Variant[]>> = {
   finale_offer: [
     () => "You learned the whole autumn sky! I saved something for you: the whole song, played across every star you tied. Tap ? to hear it!",
   ],
+  // The finale starting (owner, 2026-12-09): she leads, then they jump to its start
+  finale_lead: [
+    () => "I have something to show you, follow my lead.",
+  ],
   // The moth slamming into a star: she laughs (owner, 2026-11-26: no HP to
   // lose, so it's a joke). The big hits (SLAM_HARD) have their own lines.
   slam: [
@@ -161,7 +165,7 @@ const CHANCE: Partial<Record<CorEventType, number>> = {
 };
 const PRIORITY: Record<CorEventType, number> = {
   chain_fired: 4, session_start: 3, inspect: 3, near_star: 1, latched: 2, missed: 2, dropped: 1, knot: 1,
-  constellation_complete: 3, all_complete: 3, finale_offer: 4, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0, slam: 2,
+  constellation_complete: 3, all_complete: 3, finale_offer: 4, finale_lead: 5, slingshot: 1, idle: 2, ask: 3, sight: 1, chatter: 0, slam: 2,
 };
 
 function fill(text: string, c: CorContext, e: CorEvent): string {
@@ -292,6 +296,10 @@ export function createScriptedCor(memory: CorMemory = loadMemory()): CorProvider
         case "finale_offer": {
           const v = variant(e, c);
           return result(v && { ...v, hold: 6, mood: "happy" });
+        }
+        case "finale_lead": {
+          const v = variant(e, c);
+          return result(v && { ...v, hold: 3, mood: "happy" });
         }
         case "slam": {
           if (!cooled("slam", now) || Math.random() > (CHANCE.slam ?? 1)) return null;

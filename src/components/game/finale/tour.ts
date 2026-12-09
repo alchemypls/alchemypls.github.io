@@ -65,6 +65,8 @@ const CAM_LAG = AHEAD;
 const CAM_CATCH = 6;
 /** Where they take off stays this far inside the play field (sim units: about half a wide screen across, half a screen down), so the camera can centre on it. */
 const OPEN_ROOM = { x: 64, y: 40 };
+/** At the opening they wait side by side, this far either side of the string (sim units), and close in as they take off (owner, 2026-12-09: "line up better when spawning"). */
+const OPEN_SIDE = 1.5;
 
 type Star = { i: number; x: number; y: number };
 export interface TourSky { stars: readonly { x: number; y: number }[]; groups: ReadonlyMap<string, readonly number[]>; lines: readonly { a: number; b: number; group?: string }[] }
@@ -225,7 +227,7 @@ export function buildTour(sky: TourSky, field?: { cx: number; cy: number; hw: nu
   const legs: Leg[] = sc.legs;
   // Taking off: from still, up to speed over RAMP, then steady
   const D = nodes[0].at - fly, up = (tau: number) => { const u = Math.max(0, tau - fly); return (u < RAMP ? (u * u) / (2 * RAMP) : u - RAMP / 2) / (D - RAMP / 2); };
-  legs.push(fitLeg("travel", fly, nodes[0].at, pace[0] * (D - RAMP / 2), travel(entry, nodes[0].p, bars(Math.max(0, fly), nodes[0].at)), SWING, up));
+  legs.push(fitLeg("travel", fly, nodes[0].at, pace[0] * (D - RAMP / 2), travel(entry, nodes[0].p, bars(Math.max(0, fly), nodes[0].at), OPEN_SIDE), SWING, up));
   nodes.forEach((n, k) => {
     const to = k + 1 < nodes.length ? { t: nodes[k + 1].at, p: nodes[k + 1].p, swings: 0 } : { t: end, p: codaIn, swings: 0 };
     planStars(legs, [{ t: n.at, p: n.p }], [to], { cruise: pace[k], spinR: way[k].wrapR * SPIN.r, maxTurns: SPIN.maxTurns, room: 1.1, kMax: SWING, bars });

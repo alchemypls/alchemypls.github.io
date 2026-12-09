@@ -72,6 +72,8 @@ export type CorEvent =
   | { type: "all_complete" }
   /** The Index is complete: she offers the finale (the player accepts from her menu or the ? tap). */
   | { type: "finale_offer" }
+  /** The finale is starting: she leads the way, then they jump to its start. */
+  | { type: "finale_lead" }
   /** Flung off a finished star. */
   | { type: "slingshot" }
   /** The moth slammed into a star (no damage in this game: she laughs). `speed` = how hard, into it. */

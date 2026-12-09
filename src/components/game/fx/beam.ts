@@ -8,6 +8,10 @@
  *   he left off, and he digitizes there, row by row in the projection's
  *   3 px scanlines, before he takes the stick.
  *
+ * - The finale's jumps ("gone", then "in"): he (or C.O.R) bursts into bits
+ *   that scatter and fade where he was; the camera cuts; the bits come in
+ *   from round the landing and he digitizes there.
+ *
  * The bits are the projection's code (shared/lib/glyphs: mostly 0s and 1s,
  * now and then an element or a metal), in its signal teal. Screen space; the
  * landing point can move (the camera is still settling), so it's passed in
@@ -29,6 +33,8 @@ export const BEAM_BUILD_AT = 0.55;
 export const BEAM_BUILD = 0.5;
 /** The whole beam, start to the moth whole again. */
 export const BEAM_TIME = BEAM_BUILD_AT + BEAM_BUILD;
+/** "gone": unbuilt row by row over this long (s), the bits scattering. */
+export const BEAM_GONE = 0.5;
 
 interface Bit {
   glyph: Glyph;
@@ -43,7 +49,7 @@ interface Bit {
 }
 
 export interface Beam {
-  kind: "home" | "out";
+  kind: "home" | "out" | "gone" | "in";
   /** performance.now() / 1000 at the start. */
   start: number;
   /** Where he burst, viewport px. */
@@ -80,6 +86,7 @@ export const beamRunning = (b: Beam | null, now: number): b is Beam => !!b && no
 export function mothBuilt(b: Beam | null, now: number): number {
   if (!b) return 1;
   const t = now - b.start;
+  if (b.kind === "gone") return 1 - smooth(t / BEAM_GONE);
   if (b.still) return smooth(t / BEAM_TIME);
   return smooth((t - BEAM_BUILD_AT) / BEAM_BUILD);
 }
@@ -97,17 +104,27 @@ export function drawBeam(ctx: CanvasRenderingContext2D, b: Beam, bx: number, by:
   const lx = bx - b.ax, ly = by - b.ay, ll = Math.hypot(lx, ly) || 1;
   const px = -ly / ll, py = lx / ll;
   for (const bit of b.bits) {
-    // Out from the moth, easing to a stop…
-    const burst = 1 - Math.pow(1 - Math.min(1, t / 0.25), 3);
-    const sx = b.ax + bit.dx * bit.reach * BURST_PX * burst;
-    const sy = b.ay + bit.dy * bit.reach * BURST_PX * burst;
+    if (b.kind === "gone") {
+      // Out from him and on, fading: there's no landing in sight
+      const k = 1 - Math.pow(1 - Math.min(1, t / 0.6), 2);
+      const x = b.ax + bit.dx * bit.reach * BURST_PX * 1.6 * k, y = b.ay + bit.dy * bit.reach * BURST_PX * 1.6 * k;
+      const a = Math.min(1, t / 0.06) * (1 - smooth((t - 0.2) / 0.45)) * 0.9;
+      drawGlyph(ctx, bit.glyph, x, y, bit.spin * t, TEAL, a, 1, false);
+      continue;
+    }
+    // Out from the moth, easing to a stop (in: already scattered round the landing)…
+    const arriving = b.kind === "in";
+    const burst = arriving ? 1 : 1 - Math.pow(1 - Math.min(1, t / 0.25), 3);
+    const ox = arriving ? bx : b.ax, oy = arriving ? by : b.ay;
+    const sx = ox + bit.dx * bit.reach * BURST_PX * 1.4 * burst * (arriving ? 1 : 1 / 1.4);
+    const sy = oy + bit.dy * bit.reach * BURST_PX * 1.4 * burst * (arriving ? 1 : 1 / 1.4);
     // …then off to the landing on a bow, arriving together-ish
     const trip = smooth((t - bit.delay) / (BEAM_FLIGHT - bit.delay));
     const bowNow = Math.sin(trip * Math.PI) * bit.bow;
     const x = sx + (bx - sx) * trip + px * bowNow;
     const y = sy + (by - sy) * trip + py * bowNow;
     // Bright as it bursts, fading as it lands (it becomes the moth)
-    const a = Math.min(1, t / 0.06) * (1 - smooth((trip - 0.75) / 0.25)) * 0.9;
+    const a = Math.min(1, t / (arriving ? 0.15 : 0.06)) * (1 - smooth((trip - 0.75) / 0.25)) * 0.9;
     drawGlyph(ctx, bit.glyph, x, y, bit.spin * t, TEAL, a, 1, false);
   }
   ctx.restore();

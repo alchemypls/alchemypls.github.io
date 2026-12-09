@@ -55,12 +55,12 @@ import { rebuildOnContextLoss } from "../render/contextRestore";
 import { gameDpr } from "../render/pixelRatio";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
-import { CorWatch, STAMP_TIME, askCor, createCorWatch, offerFinale, stepCor } from "../cor/watch";
+import { CorWatch, STAMP_TIME, askCor, createCorWatch, leadFinale, offerFinale, stepCor } from "../cor/watch";
 import { buildSights } from "../cor/sights";
 import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
 import { SIGHT_DIM, stepSightLevels } from "../universe/space/sightLevels";
-import { BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
+import { BEAM_GONE, BEAM_TIME, Beam, beamRunning, drawBeam, drawBuilt, mothBuilt, startBeam } from "../fx/beam";
 import { loadRecording, playCue } from "@/components/shared/lib/sound";
 import { RECORDING } from "../song/recording";
 import { CodaScene, codaEvents, codaPose, drawEggs, drawRail } from "../finale/coda";
@@ -149,6 +149,8 @@ const STRINGS_ON_SHOW = 0.15, STRINGS_FADE = 0.6;
 /** How long after her offer a click of her arc (or C) takes it up instead of asking her (ms). */
 const OFFER_MS = 15000;
 
+/** The finale's lead-in: C.O.R says her line, and this long after (s) she and the moth jump to its start. */
+const LEAD_SAY = 2.6;
 /** Her finale offer is up: a click of her arc (or C) takes it. */
 const offerUp = (g: { finaleOfferAt: number }) =>
   g.finaleOfferAt > 0 && performance.now() - g.finaleOfferAt < OFFER_MS && !useSurveyLog.getState().finaleAt;
@@ -222,6 +224,18 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     wasPlaying: false,
     /** The moth beaming between the sky and his tank (launch / disengage). */
     beam: null as Beam | null,
+    /** C.O.R's own jump (the finale's: out, and in at the far end). */
+    corBeam: null as Beam | null,
+    /**
+     * The finale's jumps: "say" her lead-in, then "gone" (both burst into
+     * bits), the show starts and they "arrive" (built at its start); at its
+     * end "exit" (bits again) and "arrive" back where the player was.
+     */
+    lead: null as { stage: "say" | "gone" | "arrive" | "exit"; at: number } | null,
+    /** Where the moth was when the finale started: he comes back here after it. */
+    showFrom: null as { x: number; y: number } | null,
+    /** The camera jumps (no easing) to the moth next frame. */
+    camCut: false,
     /** Where the site's sky sits: the start constellation, then wherever play was left (no swing back). */
     homeAt: null as { x: number; y: number } | null,
     /** Sound bookkeeping: the scanner ping's phase, scanning or not, the last log flash heard. */
@@ -531,8 +545,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       }
       g.wasPlaying = playing;
     }
-    // Still arriving on launch: he takes the stick once he's whole
-    if (playing && g.beam?.kind === "out" && mothBuilt(g.beam, nowS) < 1) {
+    // Still arriving on launch (or a finale jump): he takes the stick once he's whole
+    if (playing && (g.lead || ((g.beam?.kind === "out" || g.beam?.kind === "in") && mothBuilt(g.beam, nowS) < 1))) {
       input.ix = 0; input.iy = 0; input.boost = false; input.hold = false;
       f.vel = { x: 0, y: 0 };
     }
@@ -609,11 +623,21 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // Accepted (or replayed from her menu): she plays the whole song with every firework
     if (g.finaleWanted) {
       g.finaleWanted = false;
-      if (playing && g.indexDone && !g.show) {
+      if (playing && g.indexDone && !g.show && !g.lead) {
         g.finaleOfferAt = -1;
-        startShow();
+        // She says her lead-in first; the jump and the show follow (below)
+        g.showFrom = { ...f.moth };
+        g.lead = { stage: "say", at: nowS };
+        if (g.cor) leadFinale(g.cor);
       }
     }
+    // The finale's jumps: both burst into bits where they are, and build again where they're going
+    const jumpOut = () => {
+      const ts = toScreen(vw), b = w.silk.butterfly, still = prefersReducedMotion();
+      g.beam = startBeam("gone", ts.X(f.moth.x), ts.Y(f.moth.y), nowS, still);
+      g.corBeam = startBeam("gone", ts.X(b.x), ts.Y(b.y), nowS, still);
+      playCue("beam.home");
+    };
     if (g.show) {
       const c = g.show, t = excerptTime();
       const ended = t !== null && t > c.scenes[c.scenes.length - 1].end;
@@ -622,6 +646,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (t === null || !playing || ended) {
         if (!playing) stopSong(); else endExcerpt();
         g.show = null;
+        // Over: they jump back to where the player was
+        if (playing) { jumpOut(); g.lead = { stage: "exit", at: nowS }; }
       } else if (t > c.last) {
         // Its fireworks play and fade: they aren't kept in the player's art
         const once = { ...TUNING, persistent: false };
@@ -635,6 +661,33 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
           } else addPiece(w.run, { seed, x: e.x, y: e.y, size: TUNING.fireworkSize * e.size, rotation }, once);
         }
         c.last = t;
+      }
+    }
+    if (g.lead && !playing) g.lead = null;
+    if (g.lead) {
+      const L = g.lead, el = nowS - L.at;
+      if (L.stage === "say" && el >= LEAD_SAY) {
+        jumpOut();
+        g.lead = { stage: "gone", at: nowS };
+      } else if (L.stage === "gone" && el >= BEAM_GONE) {
+        // Gone: the show puts them at its start (next frame's steps), and they build there
+        startShow();
+        g.lead = { stage: "arrive", at: nowS };
+      } else if (L.stage === "exit" && el >= BEAM_GONE) {
+        const back = g.showFrom ?? { ...f.moth };
+        f.moth = { ...back };
+        f.vel = { x: 0, y: 0 };
+        w.silk.butterfly = { x: back.x + 1.5, y: back.y + 1 };
+        resetFxAt(g.fx, back);
+        g.camCut = true;
+        g.lead = { stage: "arrive", at: nowS };
+      } else if (L.stage === "arrive") {
+        const still = prefersReducedMotion();
+        g.beam = startBeam("in", 0, 0, nowS, still);
+        g.corBeam = startBeam("in", 0, 0, nowS, still);
+        playCue("beam.out");
+        playCue("beam.built", { delay: BEAM_TIME });
+        g.lead = null;
       }
     }
     pumpSong();
@@ -699,9 +752,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const z0 = (size.height / 2) / (PLAY_PX_PER_UNIT / K * tanHalf) * (store.devZoom / 25);
       const zoom = stepCameraLead(g.fx, f.vel, TUNING, 2 * tanHalf * z0 / K, delta);
       const z = z0 * zoom;
-      cam.position.x += ((f.moth.x + g.fx.lead.x) * K - cam.position.x) * ease(CAMERA_FOLLOW);
-      cam.position.y += ((f.moth.y + g.fx.lead.y) * K - cam.position.y) * ease(CAMERA_FOLLOW);
-      cam.position.z += (z - cam.position.z) * ease(3);
+      // Back from the finale: straight there (the jump), not a swoop across the sky
+      const cut = g.camCut;
+      g.camCut = false;
+      cam.position.x += ((f.moth.x + g.fx.lead.x) * K - cam.position.x) * (cut ? 1 : ease(CAMERA_FOLLOW));
+      cam.position.y += ((f.moth.y + g.fx.lead.y) * K - cam.position.y) * (cut ? 1 : ease(CAMERA_FOLLOW));
+      cam.position.z += (z - cam.position.z) * (cut ? 1 : ease(3));
     } else {
       const at = g.homeAt ?? home;
       cam.position.x += (at.x * K - cam.position.x) * ease(1.8);
@@ -800,7 +856,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // elsewhere she's on top
     const bf = w.silk.butterfly;
     const behind = onShow && sky.stars.some((st) => Math.hypot(st.x - bf.x, st.y - bf.y) < st.r * 2.5 + 1.5);
-    if (playing) drawSwarm(behind ? ctx : top, scene);
+    // C.O.R as much of her as has built (a finale jump), and her bits
+    if (playing) {
+      const ts = toScreen(v), bx = ts.X(bf.x), by = ts.Y(bf.y), on = behind ? ctx : top;
+      drawBuilt(on, mothBuilt(g.corBeam, nowS), bx, by, TUNING.bflySpan * (scene.spriteScale ?? 1) * 2, prefersReducedMotion(), () => drawSwarm(on, scene));
+      if (beamRunning(g.corBeam, nowS)) drawBeam(top, g.corBeam, bx, by, nowS);
+      else g.corBeam = null;
+    }
     if (playing && !onShow) {
       drawSlingshot(top, scene); // the thruster bar is gone from play: the trail shows boost
       drawTieProgress(top, scene, CONSTELLATION_NAMES);
