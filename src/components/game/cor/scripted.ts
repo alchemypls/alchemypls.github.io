@@ -75,6 +75,19 @@ const SLAM_HARD_LINES = [
   "Haha, I felt that one from up here!",
 ];
 
+// The finale's exchanges (owner, 2026-12-09): as they arrive at its start,
+// and back where they were once it's over. C.O.R, then C.A.L.E.B.
+export const FINALE_TALK = {
+  begin: [
+    { id: "finale:begin", text: "Ok, let's begin!", priority: 5, hold: 1.4, mood: "happy" },
+    { id: "finale:begin:moth", text: "Yeah.. ok, I'll do my best.", priority: 5, hold: 1.8, who: "moth" },
+  ],
+  end: [
+    { id: "finale:end", text: "Wasn't that fun! Thank you so much for helping me pull it off!", priority: 5, hold: 2.6, mood: "happy" },
+    { id: "finale:end:moth", text: "Yeah, it was fun... thank you..", priority: 5, hold: 2.2, who: "moth" },
+  ],
+} satisfies Record<string, CorLine[]>;
+
 const LINES: Partial<Record<CorEventType, Variant[]>> = {
   session_start: [
     () => "Back to class! All systems... mostly nominal.",

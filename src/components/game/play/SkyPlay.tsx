@@ -55,7 +55,7 @@ import { rebuildOnContextLoss } from "../render/contextRestore";
 import { gameDpr } from "../render/pixelRatio";
 import { WarpLayer, createWarpLayer } from "../fx/warpLayer";
 import { DSOData } from "../universe/space/DSOLayer";
-import { CorWatch, STAMP_TIME, askCor, createCorWatch, leadFinale, offerFinale, stepCor } from "../cor/watch";
+import { CorWatch, STAMP_TIME, askCor, createCorWatch, finaleTalk, leadFinale, offerFinale, stepCor } from "../cor/watch";
 import { buildSights } from "../cor/sights";
 import { drawScan } from "../fx/scanPing";
 import { NearbyThing, drawNearby, drawStamps, nearbyAlpha } from "../fx/nearby";
@@ -231,7 +231,9 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
      * bits), the show starts and they "arrive" (built at its start); at its
      * end "exit" (bits again) and "arrive" back where the player was.
      */
-    lead: null as { stage: "say" | "gone" | "arrive" | "exit"; at: number } | null,
+    lead: null as { stage: "say" | "gone" | "arrive" | "exit"; at: number; then?: "begin" | "end" } | null,
+    /** Their exchange, once they're built: at this time (s, performance clock), which one. */
+    talk: null as { at: number; which: "begin" | "end" } | null,
     /** Where the moth was when the finale started: he comes back here after it. */
     showFrom: null as { x: number; y: number } | null,
     /** The camera jumps (no easing) to the moth next frame. */
@@ -590,7 +592,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     // ── What happened → C.O.R, and the survey store ─────────────────────
     g.cor ??= createCorWatch();
     stepCor(g.cor, w, sky, w.out, Math.min(0.1, delta), {
-      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange, silent: !!g.show,
+      playing, view: g.view, sights, latchRange: TUNING.silk.latchRange,
+      // The finale: their exchange before the music, then she's quiet (she's playing the song); the jumps: no remarks
+      silent: !!g.show && (excerptTime() ?? 0) >= 0,
+      scriptOnly: !!g.show || (!!g.lead && g.lead.stage !== "say"),
       inputActive: input.ix !== 0 || input.iy !== 0 || input.boost || input.hold,
     });
     if (w.out.length) {
@@ -678,7 +683,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       } else if (L.stage === "gone" && el >= BEAM_GONE) {
         // Gone: the show puts them at its start (next frame's steps), and they build there
         startShow();
-        g.lead = { stage: "arrive", at: nowS };
+        g.lead = { stage: "arrive", at: nowS, then: "begin" };
       } else if (L.stage === "exit" && el >= BEAM_GONE) {
         const back = g.showFrom ?? { ...f.moth };
         f.moth = { ...back };
@@ -686,15 +691,22 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
         w.silk.butterfly = { x: back.x + 1.5, y: back.y + 1 };
         resetFxAt(g.fx, back);
         g.camCut = true;
-        g.lead = { stage: "arrive", at: nowS };
+        g.lead = { stage: "arrive", at: nowS, then: "end" };
       } else if (L.stage === "arrive") {
         const still = prefersReducedMotion();
         g.beam = startBeam("in", 0, 0, nowS, still);
         g.corBeam = startBeam("in", 0, 0, nowS, still);
         playCue("beam.out");
         playCue("beam.built", { delay: BEAM_TIME });
+        // Once they're whole: their exchange (owner, 2026-12-09)
+        if (L.then) g.talk = { at: nowS + BEAM_TIME * 0.9, which: L.then };
         g.lead = null;
       }
+    }
+    if (g.talk && !playing) g.talk = null;
+    if (g.talk && nowS >= g.talk.at && g.cor) {
+      finaleTalk(g.cor, g.talk.which);
+      g.talk = null;
     }
     pumpSong();
     // The page's UI stands back while the show's on (GameHUD, the orb)

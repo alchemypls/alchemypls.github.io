@@ -105,8 +105,9 @@ export default function GameHUD() {
         </div>
       </Plate>}
 
-      {/* C.O.R, riding on the butterfly (quiet through the finale) */}
-      {!showtime && <CorBubble />}
+      {/* C.O.R, riding on the butterfly (quiet once the finale's music plays) */}
+      {/* In the finale too: their exchange before the music (she's silent once it plays) */}
+      <CorBubble />
 
       {/* The survey Index, over the sky (the game keeps running) */}
       {!showtime && <IndexScreen />}

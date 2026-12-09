@@ -16,7 +16,7 @@ import { View } from "../render/skyRender";
 import { HUSHED_FLOOR, useCorMenu } from "@/components/shared/lib/corMenu";
 import { Director, createDirector, hush, quietFor, say, stepDirector, tell } from "./director";
 import { FIRST_FLIGHT, Flight, TOUR_REPLACES, createFlight, flightBefore, flightSaw, stepFlight } from "./firstFlight";
-import { CorMemory, createScriptedCor, loadMemory, saveMemory } from "./scripted";
+import { CorMemory, FINALE_TALK, createScriptedCor, loadMemory, saveMemory } from "./scripted";
 import { corAnchor, useCorStore } from "./store";
 import { StarInfoTable, loadStarInfo } from "./starInfo";
 import { useSurveyStore } from "@/store/surveyStore";
@@ -164,6 +164,13 @@ export function askCor(c: CorWatch) {
 /** The Index is complete: she offers the finale. */
 export function offerFinale(c: CorWatch) {
   c.offering = true;
+}
+
+/** One of the finale's exchanges (C.O.R, then C.A.L.E.B), said now. */
+export function finaleTalk(c: CorWatch, which: keyof typeof FINALE_TALK) {
+  say(c.director, FINALE_TALK[which], c.time);
+  // The player had no stick through the jumps: that wasn't idling
+  c.idleFor = 0;
 }
 
 /** The finale is starting: she says her lead-in. */
@@ -344,10 +351,20 @@ function stepScan(c: CorWatch, w: World, sky: Sky, sights: Sight[], dt: number, 
  */
 export function stepCor(
   c: CorWatch, w: World, sky: Sky, notes: WorldNote[], dt: number,
-  opts: { playing: boolean; inputActive: boolean; view: View; sights: Sight[]; latchRange: number; silent?: boolean },
+  opts: { playing: boolean; inputActive: boolean; view: View; sights: Sight[]; latchRange: number; silent?: boolean; scriptOnly?: boolean },
 ) {
   const { playing, view } = opts;
   corAnchor.live = playing;
+  // Scripted only (the finale before its music): what's been said to her plays out; the world gets no remarks, no scanning
+  if (playing && opts.scriptOnly && !opts.silent) {
+    c.time += dt;
+    c.scan.target = null; c.scan.near = 0; c.scan.progress = 0;
+    // Only the finale's own lines: whatever else was waiting (a tutorial line, a remark) is dropped
+    c.director.queue = c.director.queue.filter((q) => q.line.id.startsWith("finale"));
+    stepDirector(c.director, c.time);
+    publish(c, w, view);
+    return;
+  }
   // Off, or silent (the finale: she's playing the song): no lines, no scanning
   if (!playing || opts.silent) {
     if (c.director.current || c.director.queue.length) hush(c.director, c.time);
@@ -544,8 +561,10 @@ function publish(c: CorWatch, w: World, v: View) {
   }
   const X = (x: number) => (x - v.cx) * v.scale + v.w / 2;
   const Y = (y: number) => v.h / 2 - (y - v.cy) * v.scale;
-  corAnchor.x = X(w.silk.butterfly.x);
-  corAnchor.y = Y(w.silk.butterfly.y);
+  // The speaker: her, or the moth for his line
+  const who = line?.who === "moth" ? w.flight.moth : w.silk.butterfly;
+  corAnchor.x = X(who.x);
+  corAnchor.y = Y(who.y);
   corAnchor.w = v.w;
   corAnchor.h = v.h;
   corAnchor.point = line?.point ? { x: X(line.point.x), y: Y(line.point.y) } : null;

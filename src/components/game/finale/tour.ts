@@ -55,8 +55,8 @@ const SWING = 16;
 const MIN_GAP = 1.5;
 /** The string's samples between two stars. */
 const PER = 24;
-/** The opening: the camera still on them this long (s) before they take off (AHEAD before the recording starts); the string fires a second before they do (coda.ts STRING_FIRE). */
-const HOLD = 2;
+/** The opening: the camera still on them this long (s) before they take off (long enough for their exchange as they arrive, owner 2026-12-09) (AHEAD before the recording starts); the string fires a second before they do (coda.ts STRING_FIRE). */
+const HOLD = 3.8;
 /** Taking off, they come up to speed over this long (s). */
 const RAMP = 1.5;
 /** The camera on the string where they were this long ago (s): AHEAD, on the notes as they go off (owner: "follow the notes along the string, and not worry if we can't view the duo all the time… the fireworks to the music is the star of the show"). */

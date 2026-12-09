@@ -146,6 +146,8 @@ export interface CorLine {
   /** Seconds to keep it up after it's fully typed (default: by length). */
   hold?: number;
   mood?: CorMood;
+  /** Who says it: C.O.R (default), or now and then C.A.L.E.B, the moth (the finale's exchanges). */
+  who?: "moth";
 }
 
 /** A provider's answer: nothing, a line, or a few lines said in order. */
