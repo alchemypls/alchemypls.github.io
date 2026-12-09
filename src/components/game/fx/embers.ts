@@ -4,7 +4,8 @@
  * Embers burn out like real sparks: white-hot with a little halo and a motion
  * streak → yellow → orange, flickering and crackling → deep red, shrinking,
  * sometimes a last flare → grey ash that drifts and fades. Smoke: faint grey
- * wisps that swell and fade more slowly.
+ * wisps that swell and fade more slowly. Now and then a music note
+ * (owner, 2026-12-08): it pops out of her, rises, sways and fades.
  */
 
 export interface Particle {
@@ -15,7 +16,7 @@ export interface Particle {
   age: number;
   life: number;
   size: number;
-  kind: "ember" | "smoke";
+  kind: "ember" | "smoke" | "note";
   /** Per-particle randomness (flicker phase, whether it flares before dying). */
   seed: number;
 }
@@ -25,12 +26,19 @@ export interface EmberSystem {
   /** Fractional particles carried between steps so low rates still spawn. */
   emberDebt: number;
   smokeDebt: number;
+  /** Seconds until the next note. */
+  noteIn: number;
 }
 
 import { compactInPlace, drawGlow, glowSprite } from "./util";
+import { noteGlyph, pop } from "./noteGlyph";
+
+/** A note every this many seconds (at random between), lasting NOTE_LIFE. */
+const NOTE_EVERY: [number, number] = [3, 7], NOTE_LIFE = 1.8;
+const nextNote = () => NOTE_EVERY[0] + Math.random() * (NOTE_EVERY[1] - NOTE_EVERY[0]);
 
 export function createEmbers(): EmberSystem {
-  return { list: [], emberDebt: 0, smokeDebt: 0 };
+  return { list: [], emberDebt: 0, smokeDebt: 0, noteIn: nextNote() };
 }
 
 const MAX = 400;
@@ -42,7 +50,7 @@ const MAX = 400;
 export function stepEmbers(
   e: EmberSystem, dt: number,
   src: { x: number; y: number; vx: number; vy: number; radius: number },
-  emberRate: number, smokeRate: number,
+  emberRate: number, smokeRate: number, notes = true,
 ) {
   e.emberDebt += emberRate * dt;
   e.smokeDebt += smokeRate * dt;
@@ -62,12 +70,22 @@ export function stepEmbers(
   };
   while (e.emberDebt >= 1) { spawn("ember"); e.emberDebt -= 1; }
   while (e.smokeDebt >= 1) { spawn("smoke"); e.smokeDebt -= 1; }
+  e.noteIn -= dt;
+  if (e.noteIn <= 0) {
+    e.noteIn = nextNote();
+    if (notes) e.list.push({
+      x: src.x, y: src.y,
+      // Up and a little to one side (world y is up), a touch of her drift
+      vx: src.vx * 0.1 + (Math.random() - 0.5) * 0.8, vy: src.vy * 0.1 + 0.9 + Math.random() * 0.4,
+      age: 0, life: NOTE_LIFE, size: 0, kind: "note", seed: Math.random(),
+    });
+  }
 
   for (const p of e.list) {
     p.age += dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    const drag = Math.pow(p.kind === "ember" ? 0.4 : 0.6, dt);
+    const drag = Math.pow(p.kind === "ember" ? 0.4 : p.kind === "note" ? 0.7 : 0.6, dt);
     p.vx *= drag; p.vy *= drag;
   }
   compactInPlace(e.list, (p) => p.age < p.life);
@@ -135,6 +153,24 @@ export function drawEmbers(
     }
     ctx.fillStyle = `rgba(${r},${g},${b},${(Math.min(1, 0.95 * k) * fade).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+  }
+  // Notes, on top: warm, light, a soft glow behind
+  ctx.globalCompositeOperation = "lighter";
+  const warm = glowSprite(255, 192, 96);
+  for (const p of e.list) {
+    if (p.kind !== "note") continue;
+    const t = p.age / p.life;
+    const a = 0.75 * Math.min(1, t * 8) * (1 - t * t);
+    if (a < 0.01) continue;
+    const sway = Math.sin(p.age * 3 + p.seed * 6) * 3;
+    const x = X(p.x) + sway, y = Y(p.y), size = 12 * (0.4 + 0.6 * pop(Math.min(1, t * 4)));
+    drawGlow(ctx, warm, x + 2, y - size * 0.4, size * 1.2, 0.3 * a);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((p.seed - 0.5) * 0.5 + sway * 0.03);
+    ctx.fillStyle = ctx.strokeStyle = `rgba(255,214,150,${a.toFixed(3)})`;
+    noteGlyph(ctx, p.seed < 0.35 ? 1 : 0, size);
+    ctx.restore();
   }
   ctx.restore();
 }

@@ -91,7 +91,8 @@ export function stepFx(fx: FxState, w: World, thrusting: boolean, t: GameTuning,
   stepEmbers(fx.embers, dt,
     { x: b.x, y: b.y, vx: bvx, vy: bvy, radius: (t.bflySpan / pxPerUnit) * 0.35 },
     (3 + bsp * 0.5 + (firing ? 45 : 0) + (perched ? 0 : 2)) * emit,
-    (1 + (firing ? 6 : 0)) * emit);
+    (1 + (firing ? 6 : 0)) * emit,
+    !calm()); // now and then a note (none in calm)
 
   // Rush: builds in about 0.25 s, fades over about 0.8 s
   const sp = Math.hypot(f.vel.x, f.vel.y);
