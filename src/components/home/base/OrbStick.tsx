@@ -40,7 +40,7 @@ import { prefersReducedMotion } from "@/components/shared/lib/motion";
  * button 1 = next entry (a Readout scrolls down a step; on Play, LAUNCH) ·
  * the arc: click = she comes over (on the tour, NEXT); slide = up and down
  * the section's entries (round at the ends; a Readout scrolls a step), and
- * she follows when you let go. Game: the stick floats from where the thumb lands and asks for a speed (held at its edge = thruster)
+ * she follows when you let go. Game: the stick floats from where the thumb lands and asks for a speed (out to the orb's rim = thruster)
  * · button 1 ties the silk, again lets go · the arc: click = the silk lets
  * go and comes back (recall; or take her finale offer while it's up); slide = Nearby, stepping through
  * the unlogged things in reach, nearest first.
@@ -49,12 +49,14 @@ import { prefersReducedMotion } from "@/components/shared/lib/motion";
 const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 350, TAP_PX = 6;
 /**
  * In the game the stick floats (playtests, 2026-12-10): its centre is where
- * the thumb went down, full tilt TRAVEL px from there, and past that the
- * centre trails the thumb. The tilt is the speed asked for (a crawl at
- * DEAD, full speed by THRUST); the thruster fires once the thumb has held
- * at the edge (EDGE) for EDGE_MS, so brushing it does nothing.
+ * the thumb went down, full tilt the orb's radius from there (the whole orb
+ * for fine moves, owner), and past that the centre trails the thumb. The
+ * tilt is the speed asked for (a crawl at DEAD, full speed by THRUST); at
+ * full tilt the stick's edge meets the orb's rim and the thruster fires.
  */
-const TRAVEL = 40, EDGE = 0.95, EDGE_MS = 200, CRAWL = 0.1;
+const EDGE = 0.97, CRAWL = 0.1;
+/** The stick (40% of the orb) travels this × the orb's radius to touch its rim. */
+const NUB_TRAVEL = 0.6;
 /**
  * C.O.R's arc, in degrees clockwise from 12 o'clock round the orb's centre:
  * her ? sits at ARC_FROM, the band runs to ARC_TO (on phones ARC_TO_PHONE:
@@ -117,14 +119,6 @@ export default function OrbStick() {
   const orbRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; t: number; moved: boolean; ax: number; ay: number } | null>(null);
-  // The thruster's hold at the stick's edge
-  const edgeTimer = useRef(0);
-  const offEdge = () => {
-    clearTimeout(edgeTimer.current);
-    edgeTimer.current = 0;
-    orbInput.boost = false;
-  };
-  useEffect(() => () => clearTimeout(edgeTimer.current), []);
   const aimedRef = useRef<SectionId | null>(null);
   const [aimed, setAimed] = useState<SectionId | null>(null);
   const [lit, setLit] = useState<Lit>(null);
@@ -273,7 +267,8 @@ export default function OrbStick() {
     d.moved = true;
     const g = geom();
     if (useSurveyStore.getState().isGameActive) {
-      // The floating stick: from where the thumb went down, the centre trailing past TRAVEL
+      // The floating stick: from where the thumb went down, the centre trailing past the orb's radius
+      const TRAVEL = g.R;
       let vx = e.clientX - d.ax, vy = e.clientY - d.ay;
       const len = Math.hypot(vx, vy);
       if (len > TRAVEL) {
@@ -284,17 +279,11 @@ export default function OrbStick() {
       }
       const tilt = Math.min(1, len / TRAVEL);
       const ux = len > 0 ? vx / Math.hypot(vx, vy) : 0, uy = len > 0 ? vy / Math.hypot(vx, vy) : 0;
-      moveStick(ux * tilt * g.R * 0.3, uy * tilt * g.R * 0.3, false);
+      moveStick(ux * tilt * g.R * NUB_TRAVEL, uy * tilt * g.R * NUB_TRAVEL, false);
       const speed = tilt < DEAD ? 0 : CRAWL + (1 - CRAWL) * Math.min(1, (tilt - DEAD) / (THRUST - DEAD));
       orbInput.x = ux * speed;
       orbInput.y = uy * speed;
-      if (tilt < EDGE) offEdge();
-      else if (!edgeTimer.current && !orbInput.boost) {
-        edgeTimer.current = window.setTimeout(() => {
-          edgeTimer.current = 0;
-          if (drag.current) orbInput.boost = true;
-        }, EDGE_MS);
-      }
+      orbInput.boost = tilt >= EDGE;
       return;
     }
     const inner = g.R * 0.7;
@@ -326,7 +315,7 @@ export default function OrbStick() {
     const up = e.type === "pointerup";
     moveStick(0, 0, true);
     orbInput.x = orbInput.y = 0;
-    offEdge();
+    orbInput.boost = false;
     if (!d.moved && up && e.timeStamp - d.t <= TAP_MS) {
       press("button1");
       return;
