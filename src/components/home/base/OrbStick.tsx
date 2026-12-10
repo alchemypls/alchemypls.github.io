@@ -40,13 +40,21 @@ import { prefersReducedMotion } from "@/components/shared/lib/motion";
  * button 1 = next entry (a Readout scrolls down a step; on Play, LAUNCH) ·
  * the arc: click = she comes over (on the tour, NEXT); slide = up and down
  * the section's entries (round at the ends; a Readout scrolls a step), and
- * she follows when you let go. Game: the stick steers (past 85% = thruster)
+ * she follows when you let go. Game: the stick floats from where the thumb lands and asks for a speed (held at its edge = thruster)
  * · button 1 ties the silk, again lets go · the arc: click = the silk lets
  * go and comes back (recall; or take her finale offer while it's up); slide = Nearby, stepping through
  * the unlogged things in reach, nearest first.
  */
 
 const DEAD = 0.12, AIM = 0.35, THRUST = 0.85, TAP_MS = 350, TAP_PX = 6;
+/**
+ * In the game the stick floats (playtests, 2026-12-10): its centre is where
+ * the thumb went down, full tilt TRAVEL px from there, and past that the
+ * centre trails the thumb. The tilt is the speed asked for (a crawl at
+ * DEAD, full speed by THRUST); the thruster fires once the thumb has held
+ * at the edge (EDGE) for EDGE_MS, so brushing it does nothing.
+ */
+const TRAVEL = 40, EDGE = 0.95, EDGE_MS = 200, CRAWL = 0.1;
 /**
  * C.O.R's arc, in degrees clockwise from 12 o'clock round the orb's centre:
  * her ? sits at ARC_FROM, the band runs to ARC_TO (on phones ARC_TO_PHONE:
@@ -108,7 +116,15 @@ export default function OrbStick() {
 
   const orbRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLButtonElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number; t: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; t: number; moved: boolean; ax: number; ay: number } | null>(null);
+  // The thruster's hold at the stick's edge
+  const edgeTimer = useRef(0);
+  const offEdge = () => {
+    clearTimeout(edgeTimer.current);
+    edgeTimer.current = 0;
+    orbInput.boost = false;
+  };
+  useEffect(() => () => clearTimeout(edgeTimer.current), []);
   const aimedRef = useRef<SectionId | null>(null);
   const [aimed, setAimed] = useState<SectionId | null>(null);
   const [lit, setLit] = useState<Lit>(null);
@@ -241,7 +257,7 @@ export default function OrbStick() {
     const g = geom(), dist = Math.hypot(e.clientX - g.cx, e.clientY - g.cy) / g.R;
     if (dist > 0.7) return; // the ring: nothing
     e.preventDefault();
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false, ax: e.clientX, ay: e.clientY };
     try {
       orbRef.current?.setPointerCapture(e.pointerId);
     } catch {
@@ -255,7 +271,33 @@ export default function OrbStick() {
     if (!d || e.pointerId !== d.id) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_PX) return;
     d.moved = true;
-    const g = geom(), inner = g.R * 0.7;
+    const g = geom();
+    if (useSurveyStore.getState().isGameActive) {
+      // The floating stick: from where the thumb went down, the centre trailing past TRAVEL
+      let vx = e.clientX - d.ax, vy = e.clientY - d.ay;
+      const len = Math.hypot(vx, vy);
+      if (len > TRAVEL) {
+        d.ax += (vx * (len - TRAVEL)) / len;
+        d.ay += (vy * (len - TRAVEL)) / len;
+        vx = e.clientX - d.ax;
+        vy = e.clientY - d.ay;
+      }
+      const tilt = Math.min(1, len / TRAVEL);
+      const ux = len > 0 ? vx / Math.hypot(vx, vy) : 0, uy = len > 0 ? vy / Math.hypot(vx, vy) : 0;
+      moveStick(ux * tilt * g.R * 0.3, uy * tilt * g.R * 0.3, false);
+      const speed = tilt < DEAD ? 0 : CRAWL + (1 - CRAWL) * Math.min(1, (tilt - DEAD) / (THRUST - DEAD));
+      orbInput.x = ux * speed;
+      orbInput.y = uy * speed;
+      if (tilt < EDGE) offEdge();
+      else if (!edgeTimer.current && !orbInput.boost) {
+        edgeTimer.current = window.setTimeout(() => {
+          edgeTimer.current = 0;
+          if (drag.current) orbInput.boost = true;
+        }, EDGE_MS);
+      }
+      return;
+    }
+    const inner = g.R * 0.7;
     let vx = (e.clientX - g.cx) / inner, vy = (e.clientY - g.cy) / inner;
     const m = Math.hypot(vx, vy);
     if (m > 1) {
@@ -264,11 +306,7 @@ export default function OrbStick() {
     }
     const mag = Math.min(1, m);
     moveStick(vx * g.R * 0.3, vy * g.R * 0.3, false);
-    if (useSurveyStore.getState().isGameActive) {
-      orbInput.x = mag < DEAD ? 0 : vx;
-      orbInput.y = mag < DEAD ? 0 : vy;
-      orbInput.boost = mag > THRUST;
-    } else if (mag < AIM) aim(null);
+    if (mag < AIM) aim(null);
     else {
       const turn = (Math.atan2(vx, -vy) + 2 * Math.PI) % (2 * Math.PI);
       aim(SECTIONS[Math.round((turn / (2 * Math.PI)) * SECTIONS.length) % SECTIONS.length].id);
@@ -288,7 +326,7 @@ export default function OrbStick() {
     const up = e.type === "pointerup";
     moveStick(0, 0, true);
     orbInput.x = orbInput.y = 0;
-    orbInput.boost = false;
+    offEdge();
     if (!d.moved && up && e.timeStamp - d.t <= TAP_MS) {
       press("button1");
       return;

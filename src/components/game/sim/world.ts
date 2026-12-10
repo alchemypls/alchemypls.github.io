@@ -28,6 +28,8 @@ export interface WorldInput {
   iy: number;
   /** Thruster held. */
   boost: boolean;
+  /** The orb stick: (ix, iy)'s length is the speed asked for (flight.ts, steerStick). */
+  analog?: boolean;
   /** Silk hold (left mouse / space): drives the butterfly and the silk tension. */
   hold: boolean;
 }

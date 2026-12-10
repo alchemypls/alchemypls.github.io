@@ -491,7 +491,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
 
     // ── Sim, fixed steps ──────────────────────────────────────────────────
     let ix = 0, iy = 0;
-    if (playing && (orbInput.x !== 0 || orbInput.y !== 0)) {
+    const analog = playing && (orbInput.x !== 0 || orbInput.y !== 0);
+    if (analog) {
       // The stick is analog (screen y is down)
       ix = orbInput.x;
       iy = -orbInput.y;
@@ -506,6 +507,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const input = {
       ix, iy,
       boost: playing && (g.keys.has("shift") || orbInput.boost),
+      analog,
       hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ")),
     };
     // The coda: C.O.R and the moth fly the script, not the stick. Its clock is

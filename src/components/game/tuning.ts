@@ -75,6 +75,8 @@ export const DEFAULT_GAME_TUNING: GameTuning = {
   slingBase: 2,
   slingPerTier: 6,
   slingFreeBoost: 2,
+  // The orb stick steers its velocity at 2× accel (playtests, 2026-12-10): a 90° turn at cruise in ~0.2 s
+  stickSteer: 2,
   gravityOn: true,
   gravity: { ...DEFAULT_GRAVITY, G: 45, wellRadius: 12, edgeFade: 0.25 },
   fireworkSize: 7,

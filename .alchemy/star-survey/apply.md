@@ -623,3 +623,8 @@ Owner: "take off all the sounds except unlocks and the finale". Every cue in `sh
   - **No WebGL / a slow sky:** the Opening docks without waiting for the sky (`noSky` when WebGL can't start; otherwise at most 12 s after the bumper) and the page doesn't mount the Scene without WebGL. PLAY and the orb's launch wait for `skyReady`. The bake restores its render target and clears its pending count even if a render throws (try/finally).
   - **Hydration (#418) with reduced motion:** the Opening and OrbStick use the SSR-safe `useMedia` instead of framer's `useReducedMotion`. The Bumper doesn't start for its one hydration render when calm.
   - **Checked** on the production export served locally: reduced motion (no errors), WebGL off (docks at 10 s, PLAY disabled, no errors), and a normal load.
+- 2026-12-10: Phone controls, from the owner's playtests (players struggled to turn, overshot; micro circles on the orb jolted forward instead of turning).
+  - **Floating stick** (game only): its centre is where the thumb lands, full tilt 40 px from there, the centre trailing the thumb past that. The site's section aiming is unchanged.
+  - **Tilt is the speed asked for:** from a crawl (10%) just past the dead zone up to full speed at 85% tilt. Flight steers the velocity toward it at 2× accel (`stickSteer`), so turns bend instead of fighting momentum. Over top speed the stick only turns; letting go glides as before. Keys are unchanged.
+  - **Thruster:** only after the thumb has held at the stick's edge (95%) for 200 ms.
+  - **Measured** (sim, at cruise): 90° turn within 10° in 0.19 s (keys 0.80 s), drift 0.8 vs 3.6 units. A 14 px thumb circle turns the stick full circle on a 390×844 touch emulation. The thruster dwell is not yet tested on a device.
