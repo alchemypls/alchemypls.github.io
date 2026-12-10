@@ -269,20 +269,22 @@ function context(c: CorWatch, w: World, sky: Sky): CorContext {
 const sightReach = (s: Sight) => Math.min(SIGHT_REACH_MAX, Math.max(SIGHT_REACH_MIN, s.r));
 
 /**
- * Read out star `i` (a finished star with star info) if she hasn't this
- * session: logs it and queues the readout. False if there's nothing to read.
+ * Read out star `i` (a finished star with star info) if it isn't in the
+ * survey log yet: logs it and queues the readout. False if there's nothing
+ * to read. Once logged (this visit or an earlier one) it's only read again
+ * when asked (C / Hint): owner, 2026-12-10, "cor scans twice".
  */
 function inspect(c: CorWatch, sky: Sky, i: number, events: CorEvent[]): boolean {
   const star = starRef(sky, i);
   const info = star && c.info?.[String(star.gameId)];
   if (!star || !info) return false;
   const key = String(star.gameId);
-  if (c.inspected.has(key)) return false;
+  if (c.inspected.has(key) || useSurveyLog.getState().stars[key]) return false;
   c.inspected.add(key);
   const first = !c.memory.stars.map(String).includes(key);
   if (first) { c.memory.stars.push(star.gameId); saveMemory(c.memory); }
   useSurveyStore.getState().addInspectedStars([star.gameId]);
-  if (!useSurveyLog.getState().stars[key]) stamp(c, star.name ?? info.designation ?? key);
+  stamp(c, star.name ?? info.designation ?? key);
   useSurveyLog.getState().scanStar(star.gameId);
   events.push({ type: "inspect", star, info, first });
   return true;
@@ -409,8 +411,15 @@ export function stepCor(
         const star = starRef(sky, n.star);
         if (!star) break;
         const finished = w.silk.finished.includes(n.star);
-        // Back on a tied star: inspect it (once a session — after that it's just a slingshot)
-        if (!(finished && inspect(c, sky, n.star, events))) events.push({ type: "latched", star, finished });
+        // Back on a charted star not logged yet: latching completes the scan
+        // (the one her scanner may have started on the way in), one readout;
+        // after that it's just a slingshot
+        if (finished && inspect(c, sky, n.star, events)) {
+          const st = sky.stars[n.star];
+          c.scan.progress = 0;
+          c.scan.logged = { at: { x: st.x, y: st.y }, reach: st.r + STAR_REACH, time: c.time, kind: "star" };
+          songUnlock(`s:${st.gameId}`); // its note, as the scanner gives it
+        } else events.push({ type: "latched", star, finished });
         break;
       }
       case "slam":
