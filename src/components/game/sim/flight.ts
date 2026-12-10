@@ -80,8 +80,10 @@ export interface FlightTuning {
   slingPerTier: number;
   /** Seconds of free (undrained) thruster after a slingshot launch. */
   slingFreeBoost: number;
-  /** The orb stick (analog): how hard it steers the velocity toward its target, × accel. */
+  /** The orb stick (analog): how hard it turns the velocity (and brakes), × accel. */
   stickSteer: number;
+  /** The orb stick: how fast it speeds up along the stick, × accel. */
+  stickAccel: number;
   gravityOn: boolean;
   gravity: GravityParams;
 }
@@ -125,19 +127,27 @@ export interface FlightInput {
  * star's pull) the stick only turns you; the excess bleeds off as before.
  * Let go and the moth glides as with the keys.
  */
-function steerStick(vel: Vec, ix: number, iy: number, cap: number, accel: number, dt: number) {
+function steerStick(vel: Vec, ix: number, iy: number, cap: number, accel: number, t: FlightTuning, dt: number) {
   const m = Math.hypot(ix, iy);
   if (m < 1e-6) return;
+  const ux = ix / m, uy = iy / m;
   const s0 = Math.hypot(vel.x, vel.y);
   const target = s0 > cap ? s0 : Math.min(1, m) * cap;
-  let dx = (ix / m) * target - vel.x, dy = (iy / m) * target - vel.y;
-  const dl = Math.hypot(dx, dy), most = accel * dt;
-  if (dl > most) {
-    dx *= most / dl;
-    dy *= most / dl;
+  // Along the stick: speeding up is gentle (owner, 2026-12-10: "jumps gears
+  // too quickly"); slowing down or reversing gets the turn's authority
+  const along = vel.x * ux + vel.y * uy;
+  const up = target - along;
+  const alongMost = (up > 0 && along >= 0 ? t.stickAccel : t.stickSteer) * accel * dt;
+  const dAlong = Math.max(-alongMost, Math.min(alongMost, up));
+  // Across it: the turn
+  let cx = -(vel.x - along * ux), cy = -(vel.y - along * uy);
+  const cl = Math.hypot(cx, cy), crossMost = t.stickSteer * accel * dt;
+  if (cl > crossMost) {
+    cx *= crossMost / cl;
+    cy *= crossMost / cl;
   }
-  vel.x += dx;
-  vel.y += dy;
+  vel.x += ux * dAlong + cx;
+  vel.y += uy * dAlong + cy;
 }
 
 export function createFlight(at: Vec, t: FlightTuning): FlightState {
@@ -255,7 +265,7 @@ export function stepFlight(
 
   const accelMul = f.boosting ? t.boostAccel : 1;
   if (input.analog) {
-    steerStick(f.vel, input.ix, input.iy, f.speedCapNow, t.accel * accelMul * t.stickSteer, dt);
+    steerStick(f.vel, input.ix, input.iy, f.speedCapNow, t.accel * accelMul, t, dt);
     f.bump = stepMoth(f.moth, f.vel, 0, 0, stars, knotted, t, dt, f.speedCapNow, accelMul);
   } else {
     f.bump = stepMoth(f.moth, f.vel, input.ix, input.iy, stars, knotted, t, dt, f.speedCapNow, accelMul);
