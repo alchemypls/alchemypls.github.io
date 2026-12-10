@@ -474,6 +474,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (p === "button1") {
         if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
         else if (holdStart(g.world, TUNING) === "release") g.stickHold = true;
+      } else if (p === "lift") {
+        // Tap to latch, steer round with the thumb down, lift it to let go
+        // (owner, 2026-12-10), as the mouse's release does: the slingshot if
+        // wound up, else the silk reels in. Not while she's still taking the
+        // silk out (letting go then would drop it): a tap still lets go.
+        const ph = g.world.silk.phase;
+        if (g.stickHold && ph !== "fetch" && ph !== "flying") { g.stickHold = false; launch(g.world, TUNING); }
       } else if (p === "button2") {
         // With the Index open, button 2 closes it rather than recalling
         if (useCorMenu.getState().indexOpen) useCorMenu.getState().setIndexOpen(false);

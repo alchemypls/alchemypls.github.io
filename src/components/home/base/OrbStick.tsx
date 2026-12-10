@@ -316,6 +316,8 @@ export default function OrbStick() {
     moveStick(0, 0, true);
     orbInput.x = orbInput.y = 0;
     orbInput.boost = false;
+    // Steering ended: the game lets go of the silk's hold, like the mouse (owner, 2026-12-10)
+    if (d.moved && useSurveyStore.getState().isGameActive) pressOrb("lift");
     if (!d.moved && up && e.timeStamp - d.t <= TAP_MS) {
       press("button1");
       return;
