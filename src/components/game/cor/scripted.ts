@@ -61,8 +61,8 @@ const starName = (e: { star: { name?: string; constellationName: string } }) =>
  */
 export const touchOnly = () => typeof matchMedia === "function" && !matchMedia("(any-pointer: fine)").matches;
 const TOUCH = {
-  controls: "Drag anywhere on the right to fly. When a star's close, hold Silk and I'll zip the silk over to it!",
-  near: "Ooo, that one's in reach! Hold Silk — I've got it.",
+  controls: "Drag anywhere on the right to fly. When a star's close, tap Silk and I'll zip the silk over to it!",
+  near: "Ooo, that one's in reach! Tap Silk — I've got it.",
   ask: "Lost? Hold the butterfly icon and pick Hint, and I'll point you to the next constellation.",
   askAgain: "Wrap round it and let go of Silk to slingshot... or pick Hint in my menu and ask me again!",
 };

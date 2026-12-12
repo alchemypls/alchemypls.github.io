@@ -518,7 +518,10 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       ix, iy,
       boost: playing && (g.keys.has("shift") || orbInput.boost),
       analog,
-      hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ")),
+      // Fire and forget (owner, 2026-12-11): once sent, she carries the silk
+      // out and latches whether or not the press is still held (letting go
+      // used to drop it); C.O.R's tap still calls her back
+      hold: playing && (g.mouseHeld || g.stickHold || g.keys.has(" ") || w.silk.phase === "fetch" || w.silk.phase === "flying"),
     };
     // The coda: C.O.R and the moth fly the script, not the stick. Its clock is
     // the recording's; each substep below gets its share of this frame's time
