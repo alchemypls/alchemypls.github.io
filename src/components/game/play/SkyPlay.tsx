@@ -398,7 +398,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       g.keys.delete(k);
-      if (k === " " && g.ready && !g.show) launch(g.world, TUNING); // letting go launches when wound up
+      if (k === " " && g.ready && !g.show) launch(g.world, TUNING, true); // letting go slingshots
     };
     const onPointerDown = (e: PointerEvent) => {
       if (!active() || !g.ready || g.show) return;
@@ -419,7 +419,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       const was = g.mouseHeld;
       g.mouseHeld = false;
       g.holdPointer = -1;
-      if (was && g.ready && !g.show) launch(g.world, TUNING);
+      if (was && g.ready && !g.show) launch(g.world, TUNING, true);
     };
     const onContextMenu = (e: Event) => { if (active()) e.preventDefault(); };
     const onBlur = () => { g.keys.clear(); g.mouseHeld = false; g.holdPointer = -1; };
@@ -476,14 +476,14 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     if (!playing || g.show) g.stickHold = false; // the show flies itself: presses do nothing
     else for (const p of presses) {
       if (p === "button1") {
-        if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
+        if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING, true); }
         else if (holdStart(g.world, TUNING) === "release") g.stickHold = true;
       } else if (p === "silkDown") {
         // The touch layout's Silk button (owner, 2026-12-11): held like the
         // mouse. Press: latch (or launch if wound up); let go: the slingshot
         if (!g.stickHold && holdStart(g.world, TUNING) === "release") g.stickHold = true;
       } else if (p === "silkUp") {
-        if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
+        if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING, true); }
       } else if (p === "button2") {
         // With the Index open, button 2 closes it rather than recalling
         if (useCorMenu.getState().indexOpen) useCorMenu.getState().setIndexOpen(false);

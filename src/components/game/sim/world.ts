@@ -70,7 +70,12 @@ export interface World {
   run: RunState;
   /** What happened since the caller last emptied it. */
   out: WorldNote[];
+  /** Sim time the silk last latched onto a star (for the release slingshot's grace). */
+  landedAt: number;
 }
+
+/** A release this soon after the latch (s) is the latching press still ending: no slingshot. */
+export const RELEASE_GRACE = 0.35;
 
 /** Keeps the moth inside a box (e.g. the screen), bouncing off its edges. */
 export interface Bounds {
@@ -90,6 +95,7 @@ export function createWorld(t: SimTuning, art?: Art): World {
     silk: createSilk(at),
     run: createRun(art),
     out: [],
+    landedAt: 0,
   };
 }
 
@@ -110,6 +116,7 @@ export function loadSky(
   w.flight = createFlight(spawn, t);
   w.silk = createSilk(spawn);
   w.out = [];
+  w.landedAt = 0;
   resetRun(w.run);
 }
 
@@ -121,6 +128,7 @@ export function knottedStars(w: World): Set<number> {
 function drainSilk(w: World, t: SimTuning) {
   for (const e of w.silk.events) {
     w.out.push(e);
+    if (e.type === "land") w.landedAt = w.time;
     if (e.type === "pop") {
       const note = popStar(w.run, w.stars, e.star, t, w.time, e.knot);
       if (note) w.out.push(note);
@@ -165,10 +173,14 @@ export function stepWorld(w: World, input: WorldInput, t: SimTuning, dt: number,
 /**
  * Slingshot off a finished star: with at least tier 1 wound up, the
  * butterfly lets go and the moth is flung along its direction of travel.
- * Returns false if there's nothing to launch.
+ * `release` (letting go of a hold: Silk, the mouse, Space): any latched silk
+ * slingshots, tier 0 at least, and lets go; a constellation half tied starts
+ * over (owner, 2026-12-12: "boost, let go, lose the knots"). Not within
+ * RELEASE_GRACE of the latch. Returns false if there's nothing to launch.
  */
-export function launch(w: World, t: SimTuning): boolean {
-  const r = slingshot(w.flight, w.silk, t, w.time);
+export function launch(w: World, t: SimTuning, release = false): boolean {
+  const any = release && w.silk.phase === "anchored" && w.time - w.landedAt >= RELEASE_GRACE;
+  const r = slingshot(w.flight, w.silk, t, w.time, any);
   if (!r) return false;
   recallButterfly(w.silk, w.flight.moth);
   w.silk.events = [];

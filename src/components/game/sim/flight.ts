@@ -300,13 +300,14 @@ export function energyGauge(f: FlightState, t: FlightTuning, time: number) {
 /**
  * Fling the moth off a wound-up finished star along its direction of travel.
  * Returns the tier and speed added, or null if fewer than one tier is wound
- * (the caller recalls the butterfly).
+ * (the caller recalls the butterfly). `anyTier` (a release, see world.launch):
+ * tier 0 flings too, with `slingBase`.
  */
 export function slingshot(
-  f: FlightState, silk: SilkState, t: FlightTuning, time: number,
+  f: FlightState, silk: SilkState, t: FlightTuning, time: number, anyTier = false,
 ): { tier: number; add: number } | null {
   const { tier } = slingshotTier(silk);
-  if (tier < 1) return null;
+  if (tier < 1 && !anyTier) return null;
   const sp = Math.hypot(f.vel.x, f.vel.y);
   const dx = sp > 0.1 ? f.vel.x / sp : 0, dy = sp > 0.1 ? f.vel.y / sp : 1;
   const add = t.slingBase + t.slingPerTier * tier;
