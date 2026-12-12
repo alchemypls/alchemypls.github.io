@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
 import { useMedia } from "@/components/shared/lib/useMedia";
 import { cn } from "@/components/shared/lib/utils";
 import { PressBurst } from "@/components/shared/ui/effects/PressBurst";
@@ -114,10 +115,20 @@ export default function OrbStick() {
   // C.O.R's button and arc: hidden in the transmitter until the bumper's eye is open on it
   const orbOpen = useOpening((s) => s.orbOpen);
   const corHidden = transmitting && !orbOpen;
+  // The touch layout (owner, 2026-12-11), in the game on touch-only screens:
+  // the right half of the screen is the stick, the orb only shows it (its
+  // stick, the thruster on its rim, the gauge round it); Silk (held: latch,
+  // let go: slingshot) and C.O.R's button sit bottom left
+  const fine = useMedia("(any-pointer: fine)");
+  const pad = playing && !fine && !away;
   const centred = transmitting && !calm;
 
   const orbRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLButtonElement>(null);
+  /** The touch layout: the faint ring where the thumb went down, and the gauge round the orb. */
+  const baseRef = useRef<HTMLDivElement>(null);
+  const gaugeRef = useRef<SVGCircleElement>(null);
+  const silkId = useRef(-1);
   const drag = useRef<{ id: number; x: number; y: number; t: number; moved: boolean; ax: number; ay: number } | null>(null);
   const aimedRef = useRef<SectionId | null>(null);
   const [aimed, setAimed] = useState<SectionId | null>(null);
@@ -147,8 +158,10 @@ export default function OrbStick() {
   const items = corMenuItems(playing, hushed, muted, finaleReady, touring);
   const openMenu = (keyboard: boolean) => {
     setHot(null);
-    const left = sideRef.current?.getBoundingClientRect().left ?? MAX_W;
-    setMenuW(Math.max(120, Math.min(MAX_W, left - 8 - 12)));
+    const r = sideRef.current?.getBoundingClientRect();
+    // Rows run left of the ? (the touch layout: right of it, from the screen's left)
+    const room = r ? (pad ? window.innerWidth - r.right : r.left) : MAX_W;
+    setMenuW(Math.max(120, Math.min(MAX_W, room - 8 - 12)));
     setByKey(keyboard);
     playCue("menu.open");
     useCorMenu.getState().setOpen(true);
@@ -197,6 +210,53 @@ export default function OrbStick() {
       el.removeEventListener("transitionend", onEnd);
     };
   }, [phase]);
+
+  // The touch layout: the thruster's gauge round the orb, from the game each frame
+  const [silkHeld, setSilkHeld] = useState(false);
+  useEffect(() => {
+    if (!pad) {
+      orbRef.current?.removeAttribute("data-boost");
+      return;
+    }
+    let raf = 0;
+    const tick = () => {
+      const c = gaugeRef.current, gg = orbInput.gauge;
+      if (c) {
+        c.style.strokeDashoffset = String(100 - gg.frac * 100);
+        c.style.stroke = gg.dry ? "var(--color-text-faint)" : gg.free ? "var(--color-gold)" : "var(--color-flame)";
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      // Out of the layout mid-press: let go of everything it held
+      if (silkId.current !== -1) { silkId.current = -1; pressOrb("silkUp"); setSilkHeld(false); }
+    };
+  }, [pad]);
+  const onSilkDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (silkId.current !== -1 || e.button > 0) return;
+    e.preventDefault();
+    silkId.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* not capturable */
+    }
+    setSilkHeld(true);
+    pressOrb("silkDown");
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      /* not allowed */
+    }
+  };
+  const onSilkUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.pointerId !== silkId.current) return;
+    silkId.current = -1;
+    setSilkHeld(false);
+    pressOrb("silkUp");
+  };
 
   const flash = (which: Exclude<Lit, null>) => {
     setLit(which);
@@ -260,6 +320,35 @@ export default function OrbStick() {
     setSteering(true);
   };
 
+  /** The touch layout's start ring: centred on the stick's centre, the stick's reach across. */
+  const showBase = (x: number, y: number, r: number) => {
+    const b = baseRef.current;
+    if (!b) return;
+    b.style.width = b.style.height = `${r * 2}px`;
+    b.style.transform = `translate(${x - r}px, ${y - r}px)`;
+    b.style.opacity = "1";
+  };
+  const hideBase = () => {
+    if (baseRef.current) baseRef.current.style.opacity = "0";
+  };
+  const setBoost = (on: boolean) => {
+    orbInput.boost = on;
+    orbRef.current?.toggleAttribute("data-boost", on);
+  };
+  // The touch layout's right half: a press anywhere there is the stick
+  const onZoneDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current) return;
+    e.preventDefault();
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false, ax: e.clientX, ay: e.clientY };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* not capturable */
+    }
+    showBase(e.clientX, e.clientY, geom().R);
+    setSteering(true);
+  };
+
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
@@ -278,12 +367,13 @@ export default function OrbStick() {
         vy = e.clientY - d.ay;
       }
       const tilt = Math.min(1, len / TRAVEL);
+      if (pad) showBase(d.ax, d.ay, TRAVEL);
       const ux = len > 0 ? vx / Math.hypot(vx, vy) : 0, uy = len > 0 ? vy / Math.hypot(vx, vy) : 0;
       moveStick(ux * tilt * g.R * NUB_TRAVEL, uy * tilt * g.R * NUB_TRAVEL, false);
       const speed = tilt < DEAD ? 0 : CRAWL + (1 - CRAWL) * Math.min(1, (tilt - DEAD) / (THRUST - DEAD));
       orbInput.x = ux * speed;
       orbInput.y = uy * speed;
-      orbInput.boost = tilt >= EDGE;
+      setBoost(tilt >= EDGE);
       return;
     }
     const inner = g.R * 0.7;
@@ -308,16 +398,16 @@ export default function OrbStick() {
     drag.current = null;
     setSteering(false);
     try {
-      orbRef.current?.releasePointerCapture(e.pointerId);
+      e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       /* already released */
     }
     const up = e.type === "pointerup";
     moveStick(0, 0, true);
     orbInput.x = orbInput.y = 0;
-    orbInput.boost = false;
-    // Steering ended: the game lets go of the silk's hold, like the mouse (owner, 2026-12-10)
-    if (d.moved && useSurveyStore.getState().isGameActive) pressOrb("lift");
+    setBoost(false);
+    hideBase();
+    if (pad) return; // the touch layout's stick only steers: Silk latches
     if (!d.moved && up && e.timeStamp - d.t <= TAP_MS) {
       press("button1");
       return;
@@ -474,6 +564,9 @@ export default function OrbStick() {
         "right-[calc(var(--edge)+env(safe-area-inset-right))] bottom-[calc(var(--edge)+env(safe-area-inset-bottom))] size-(--size)",
         "transition-[translate,scale,opacity] duration-(--duration-scene) ease-(--ease-standard)",
         away && "opacity-0 pointer-events-none",
+        // The touch layout: the orb only shows the stick (its buttons, moved left, still take presses);
+        // --pad-x is the screen's left edge (plus the page edge) from the orb's own
+        pad && "pointer-events-none [--pad-x:calc(var(--edge)*2+var(--size)+env(safe-area-inset-left)+env(safe-area-inset-right)-100vw)]",
         centred && "translate-x-[calc(var(--size)/2+var(--edge)-50vw)] translate-y-[calc(var(--size)/2+var(--edge)-50dvh)] scale-150",
         // The Opening: hidden until the bumper's eye opens on it, then whole (home/opening/Bumper)
         "motion-safe:[html[data-opening]_&]:[clip-path:inset(calc(50%_-_var(--orb-reveal,0)_*_51%)_-100%_calc(50%_-_var(--orb-reveal,0)_*_51%)_-100%)]",
@@ -508,11 +601,19 @@ export default function OrbStick() {
       </svg>
       {/* The ring: a see-through frame, frosted outside the tank (the disc
           shows the moth clear) */}
-      <span aria-hidden="true" className="absolute inset-0 isolate rounded-full border border-signal/35 bg-void/35">
+      <span aria-hidden="true" className="absolute inset-0 isolate rounded-full border border-signal/35 bg-void/35 transition-[border-color,box-shadow] duration-(--duration-fast) [--glow-color:var(--color-flame)] [[data-boost]>&]:border-flame [[data-boost]>&]:shadow-glow-active">
         <span className="absolute inset-0 -z-20 rounded-full backdrop-blur-xs [mask-image:radial-gradient(circle,transparent_40%,#000_41%)]" />
         <span className="absolute inset-0 -z-10 rounded-full bg-signal/6" />
         <Projection />
       </span>
+
+      {/* The touch layout: the thruster's gauge round the rim (flame; gold while it's free; faint when dry) */}
+      {pad && (
+        <svg aria-hidden="true" viewBox="0 0 100 100" className="pointer-events-none absolute -inset-1.5 size-[calc(100%+12px)] -rotate-90 overflow-visible">
+          <circle ref={gaugeRef} cx="50" cy="50" r="49" pathLength={100} fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke"
+            strokeDasharray="100" strokeOpacity=".8" strokeLinecap="round" />
+        </svg>
+      )}
 
       {/* Site: a notch per section, the current one gold, the aimed one large */}
       {!playing &&
@@ -558,7 +659,7 @@ export default function OrbStick() {
       </button>
 
       {/* C.O.R's arc: the band up the ring's upper left (slide it; it's one control with the ? below) */}
-      {radius > 0 && <CorArc radius={radius} lit={lit === "side"} hidden={corHidden} drawIn={transmitting} gripRef={gripRef}
+      {radius > 0 && <CorArc radius={radius} lit={lit === "side"} hidden={corHidden || pad} drawIn={transmitting} gripRef={gripRef}
         onPointerDown={onSideDown} onPointerMove={onSideMove} onPointerUp={onSideUp} onPointerCancel={onSideUp} />}
       {/* Her ? at the arc's foot (a click: the site calls her over, the game disengages; slide: steps; hold: her menu) */}
       <button
@@ -586,7 +687,9 @@ export default function OrbStick() {
           else press("side");
         }}
         className={cn(
-          "absolute isolate top-[calc(50%-22px)] right-[calc(100%+8px)] size-11 overflow-hidden border bg-void/35 font-mono text-small backdrop-blur-xs [--glow-color:var(--color-flame)]",
+          "absolute isolate size-11 overflow-hidden border bg-void/35 font-mono text-small backdrop-blur-xs [--glow-color:var(--color-flame)]",
+          // The touch layout: bottom left, over Silk; else left of the orb, at its middle
+          pad ? "pointer-events-auto bottom-[104px] left-(--pad-x)" : "top-[calc(50%-22px)] right-[calc(100%+8px)]",
           ring,
           focus,
           "border-flame text-flame hover:text-text",
@@ -604,15 +707,58 @@ export default function OrbStick() {
       {hasNew && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[calc(50%-26px)] right-[calc(100%+48px)] size-2 rounded-full bg-signal shadow-[0_0_6px_var(--color-signal)]"
+          className={cn(
+            "pointer-events-none absolute size-2 rounded-full bg-signal shadow-[0_0_6px_var(--color-signal)]",
+            pad ? "bottom-[144px] left-[calc(var(--pad-x)+40px)]" : "top-[calc(50%-26px)] right-[calc(100%+48px)]",
+          )}
         />
       )}
-      {/* Her menu: rows left of the ?, from its centre (nothing over the arc) */}
-      <div className="pointer-events-none absolute top-1/2 right-[calc(100%+30px)] size-0 [&_[role=menuitem]]:pointer-events-auto">
+      {/* Her menu: rows left of the ?, from its centre (nothing over the arc); the touch layout: right of it */}
+      <div className={cn(
+        "pointer-events-none absolute size-0 [&_[role=menuitem]]:pointer-events-auto",
+        pad ? "bottom-[126px] left-[calc(var(--pad-x)+22px)]" : "top-1/2 right-[calc(100%+30px)]",
+      )}>
         <AnimatePresence>
-          {menuOpen && <CorMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} width={menuW} />}
+          {menuOpen && <CorMenu items={items} hot={hot} keyboard={byKey} onClose={closeMenu} width={menuW} side={pad ? "right" : "left"} />}
         </AnimatePresence>
       </div>
+      {/* The touch layout's Silk: held like the mouse (press: latch; let go: the slingshot) */}
+      {pad && (
+        <button
+          type="button"
+          data-orb-button=""
+          aria-label="Silk (hold: latch and tie; let go: slingshot)"
+          onPointerDown={onSilkDown}
+          onPointerUp={onSilkUp}
+          onPointerCancel={onSilkUp}
+          onContextMenu={(e) => e.preventDefault()}
+          className={cn(
+            "pointer-events-auto absolute bottom-0 left-(--pad-x) isolate size-[88px] touch-none select-none overflow-hidden border border-gold/89 bg-void/35 font-mono text-small uppercase tracking-spaced text-gold backdrop-blur-xs [--glow-color:var(--color-gold)]",
+            ring,
+            silkHeld && "shadow-glow-active bg-gold/16 text-text",
+          )}
+        >
+          Silk
+          <Projection />
+          <PressBurst />
+        </button>
+      )}
+      {/* The touch layout's stick: the right half of the screen, its centre where the thumb lands (a faint ring) */}
+      {pad && typeof document !== "undefined" && createPortal(
+        <div
+          aria-hidden="true"
+          data-own-swipe=""
+          // (A portal's events still bubble up React's tree, to the orb's own handlers: stop them here)
+          onPointerDown={(e) => { e.stopPropagation(); onZoneDown(e); }}
+          onPointerMove={(e) => { e.stopPropagation(); onMove(e); }}
+          onPointerUp={(e) => { e.stopPropagation(); onUp(e); }}
+          onPointerCancel={(e) => { e.stopPropagation(); onUp(e); }}
+          className="fixed inset-y-0 right-0 z-45 w-1/2 touch-none select-none"
+        >
+          <div ref={baseRef} className="pointer-events-none absolute top-0 left-0 rounded-full border border-signal/30 bg-signal/4 opacity-0 transition-opacity duration-(--duration-fast)" style={{ position: "fixed" }} />
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

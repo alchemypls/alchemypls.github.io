@@ -79,7 +79,10 @@ export default function CorMenu({
   keyboard,
   onClose,
   width = MAX_W,
+  side = "left",
 }: {
+  /** Which side of the ? the rows run (the touch layout's ? is bottom left: right). */
+  side?: "left" | "right";
   items: CorMenuItem[];
   hot: number | null;
   /** How wide the rows may run (px). */
@@ -133,9 +136,10 @@ export default function CorMenu({
       e.stopPropagation(); // arrows here move focus, not the moth
       all[(at + d + all.length) % all.length]?.focus();
     };
-    // The rows run left from the button: ← (or ↓) is the next item, away from it
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") move(1);
-    else if (e.key === "ArrowRight" || e.key === "ArrowUp") move(-1);
+    // The rows run away from the button: that way (or ↓) is the next item
+    const away = side === "left" ? "ArrowLeft" : "ArrowRight";
+    if (e.key === away || e.key === "ArrowDown") move(1);
+    else if (e.key.startsWith("Arrow")) move(-1);
     else if (e.key === "Home") move(-at);
     else if (e.key === "End") move(all.length - 1 - at);
     else if (e.key === "Tab") onClose(false);
@@ -148,8 +152,8 @@ export default function CorMenu({
       aria-label="C.O.R"
       onKeyDown={onKey}
       // From the ? button's centre: right edge GAP left of the button, first row level with it
-      style={{ right: HALF + GAP, top: -ROW / 2, width }}
-      className={cn("absolute flex flex-row-reverse flex-wrap content-start gap-1", playing ? "z-50" : "z-40")}
+      style={side === "left" ? { right: HALF + GAP, top: -ROW / 2, width } : { left: HALF + GAP, top: -ROW / 2, width }}
+      className={cn("absolute flex flex-wrap content-start gap-1", side === "left" && "flex-row-reverse", playing ? "z-50" : "z-40")}
     >
       {items.map((it, i) => {
         const off = !it.run;
@@ -165,7 +169,7 @@ export default function CorMenu({
             tabIndex={-1}
             onClick={() => pick(i)}
             // Out from the ?, one after another
-            initial={calm ? { opacity: 0 } : { opacity: 0, x: 16, scale: 0.8 }}
+            initial={calm ? { opacity: 0 } : { opacity: 0, x: side === "left" ? 16 : -16, scale: 0.8 }}
             animate={{
               opacity: 1,
               x: 0,

@@ -56,15 +56,15 @@ const starName = (e: { star: { name?: string; constellationName: string } }) =>
   e.star.name ?? `this star in ${e.star.constellationName}`;
 
 /**
- * No mouse or keys (a phone, a tablet): the lines that name keys name the orb
+ * No mouse or keys (a phone, a tablet): the lines that name keys name the touch layout (the right half steers, Silk latches)
  * instead (owner, 2026-12-09: "yes they should"). Drafts by Claude, sheet C.O.R · Game.
  */
 export const touchOnly = () => typeof matchMedia === "function" && !matchMedia("(any-pointer: fine)").matches;
 const TOUCH = {
-  controls: "Drag the orb to fly. When a star's close, tap the orb and I'll zip the silk over to it!",
-  near: "Ooo, that one's in reach! Tap the orb — I've got the silk.",
+  controls: "Drag anywhere on the right to fly. When a star's close, hold Silk and I'll zip the silk over to it!",
+  near: "Ooo, that one's in reach! Hold Silk — I've got it.",
   ask: "Lost? Hold the butterfly icon and pick Hint, and I'll point you to the next constellation.",
-  askAgain: "Wrap round it and let go to slingshot... or pick Hint in my menu and ask me again!",
+  askAgain: "Wrap round it and let go of Silk to slingshot... or pick Hint in my menu and ask me again!",
 };
 
 /** The one-time tutorial lines (for a player who skipped the first-flight tour): the same words as the tour's. */

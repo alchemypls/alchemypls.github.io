@@ -37,10 +37,12 @@ import { NEARBY_MS, useCorMenu } from "@/components/shared/lib/corMenu";
 import { GameStar } from "../types";
 import { DEFAULT_GAME_TUNING, GameTuning } from "../tuning";
 import { orbInput } from "./orbInput";
+import { touchOnly } from "../cor/scripted";
 import { orbCenter, pulse, pulseRadius } from "@/components/shared/lib/projection";
 import { prefersReducedMotion } from "@/components/shared/lib/motion";
 import { dropoutWing, newDropoutClock, pulseBand, type AvatarProjection } from "../fx/avatarProjection";
 import { addPiece, clearArt, loadArt, restoreArt, revealTime, saveArt } from "../sim/run";
+import { energyGauge } from "../sim/flight";
 import { Bounds, World, createWorld, holdStart, launch, loadSky, recall, spawnAbove, stepWorld } from "../sim/world";
 import {
   CONSTELLATION_NAMES, ConstellationFeature, DEFAULT_SKY, GAME_UNITS_PER_DEGREE, Sky, SkyField, buildSky, groupBounds,
@@ -400,6 +402,8 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     };
     const onPointerDown = (e: PointerEvent) => {
       if (!active() || !g.ready || g.show) return;
+      // Touch-only: the sky isn't a button (the Silk button latches; the right half steers)
+      if (e.pointerType === "touch" && touchOnly()) return;
       if (e.button === 0) {
         if (holdStart(g.world, TUNING) === "release") {
           // Capture so only this pointer's release ends the hold
@@ -474,13 +478,12 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       if (p === "button1") {
         if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
         else if (holdStart(g.world, TUNING) === "release") g.stickHold = true;
-      } else if (p === "lift") {
-        // Tap to latch, steer round with the thumb down, lift it to let go
-        // (owner, 2026-12-10), as the mouse's release does: the slingshot if
-        // wound up, else the silk reels in. Not while she's still taking the
-        // silk out (letting go then would drop it): a tap still lets go.
-        const ph = g.world.silk.phase;
-        if (g.stickHold && ph !== "fetch" && ph !== "flying") { g.stickHold = false; launch(g.world, TUNING); }
+      } else if (p === "silkDown") {
+        // The touch layout's Silk button (owner, 2026-12-11): held like the
+        // mouse. Press: latch (or launch if wound up); let go: the slingshot
+        if (!g.stickHold && holdStart(g.world, TUNING) === "release") g.stickHold = true;
+      } else if (p === "silkUp") {
+        if (g.stickHold) { g.stickHold = false; launch(g.world, TUNING); }
       } else if (p === "button2") {
         // With the Index open, button 2 closes it rather than recalling
         if (useCorMenu.getState().indexOpen) useCorMenu.getState().setIndexOpen(false);
@@ -732,6 +735,7 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
       g.talk = null;
     }
     pumpSong();
+    orbInput.gauge = energyGauge(f, TUNING, w.time); // the touch layout's orb shows it
     // The page's UI stands back while the show's on (GameHUD, the orb)
     const showing = !!g.show;
     if (useSurveyStore.getState().showtime !== showing) useSurveyStore.getState().setShowtime(showing);
