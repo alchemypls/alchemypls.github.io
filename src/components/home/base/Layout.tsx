@@ -10,6 +10,7 @@ import { MenuList } from "@/components/shared/ui/containers/MenuList";
 import { Body } from "@/components/shared/ui/content/Text";
 import { EntryDetail } from "@/components/shared/ui/content/EntryDetail";
 import { Leader } from "@/components/shared/ui/Leader";
+import { HowToPlay } from "@/components/home/base/HowToPlay";
 import { getSectionContent } from "@/components/home/pages";
 import { sectionById, type SectionId } from "@/components/home/sections";
 import { useSectionStore } from "@/components/home/sectionNav";
@@ -20,7 +21,8 @@ import { useSectionStore } from "@/components/home/sectionNav";
  * - menu-detail (Work, Projects, Open Source): the intro Frame, then from 1280
  *   wide the Menu list (280) and its alive Detail (460) side by side with a gold
  *   leader; below 1280 one Frame whose selected row opens in place.
- * - launch (Play): no frames; the info readout carries PLAY.
+ * - launch (Play): one Frame with the quick guide (wider from desktop: its
+ *   steps go four across); the info readout carries the title and PLAY.
  * Content stays between the rail and the bottom corners and scrolls inside
  * its Frame, never the page.
  *
@@ -91,7 +93,7 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
   const idBase = `section-${bId}`;
   const panelId = `${idBase}-detail`;
   const top = TOP[a.layout];
-  const hasFirst = a.layout !== "launch";
+  const launch = a.layout === "launch";
   const hasMenu = b.layout === "menu-detail";
 
   return (
@@ -106,7 +108,7 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
         tabIndex={-1}
         className={`flex w-full flex-col items-center gap-2 outline-none tablet:gap-4 ${COLUMN_HEIGHT}`}
       >
-        {/* Launch (Play): no frames; the info readout carries the title and PLAY */}
+        {/* Launch (Play): the info readout carries the title and PLAY; the h1 is here */}
         {a.layout === "launch" && (
           <div className="sr-only">
             <h1>{a.title}</h1>
@@ -116,12 +118,22 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
 
         {/* The first window: the readout, or the intro over a Menu list */}
         <AnimatePresence initial={false}>
-          {hasFirst && (
-            <motion.div
-              key="first"
-              {...appear}
-              className={`flex w-full max-w-(--width-panel) justify-center ${a.layout === "readout" ? "max-h-full min-h-0" : "shrink-0"}`}
-            >
+          <motion.div
+            key="first"
+            {...appear}
+            className={`flex w-full justify-center ${launch ? "max-h-full min-h-0 max-w-(--width-panel) desktop:max-w-[960px]" : a.layout === "readout" ? "max-h-full min-h-0 max-w-(--width-panel)" : "shrink-0 max-w-(--width-panel)"}`}
+          >
+            {launch ? (
+              <Frame
+                ref={firstRef}
+                variant="reading"
+                title="How to play"
+                className="pointer-events-auto max-h-full w-full"
+                scrollClassName=""
+              >
+                <HowToPlay />
+              </Frame>
+            ) : (
               <Frame
                 ref={firstRef}
                 variant="reading"
@@ -138,8 +150,8 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
                   </>
                 )}
               </Frame>
-            </motion.div>
-          )}
+            )}
+          </motion.div>
         </AnimatePresence>
 
         {/* The second window: the Menu list and its Detail */}
