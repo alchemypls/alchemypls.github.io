@@ -136,7 +136,11 @@ function drainSilk(w: World, t: SimTuning) {
 
 export function stepWorld(w: World, input: WorldInput, t: SimTuning, dt: number, bounds?: Bounds) {
   const f = w.flight;
-  stepFlight(f, input, w.stars, knottedStars(w), t, dt, w.time);
+  // Tied to a star, the stick just pushes, like the keys: its velocity
+  // steering would fight the silk and the star's pull round the swing
+  // (owner's playtests, 2026-12-11)
+  const tied = w.silk.phase === "anchored";
+  stepFlight(f, tied && input.analog ? { ...input, analog: false } : input, w.stars, knottedStars(w), t, dt, w.time);
   if (f.bump && f.bump.speed >= SLAM_SPEED) w.out.push({ type: "slam", star: f.bump.star, speed: f.bump.speed });
 
   if (bounds) {
