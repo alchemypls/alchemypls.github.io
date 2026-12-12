@@ -291,6 +291,8 @@ void main() {
 
 const BAKE_FRAG = /* glsl */ `
 precision highp float;
+// x², exact on every GPU: pow(x, 2.0) is undefined for x < 0 (NaN, drawn white, on some phones)
+float sq(float x) { return x * x; }
 varying vec2 vP;
 uniform vec2 uExtent;
 uniform float uFreq;
@@ -348,8 +350,8 @@ void main() {
     if (kind >= 4) {
       // Shell: a ring, ragged by the noise, gathered into arcs along pa
       float e = length(d) / A.z + (cloud - 0.5) * 0.3;
-      float ring = exp(-pow((e - 1.0) / max(B.w, 0.01), 2.0));
-      float arcs = mix(1.0, pow(abs(u) / max(length(d), 1e-4), 2.0), A.w);
+      float ring = exp(-sq((e - 1.0) / max(B.w, 0.01)));
+      float arcs = mix(1.0, sq(abs(u) / max(length(d), 1e-4)), A.w);
       arcs *= smoothstep(0.35, 0.6, q.y);   // gaps where the shock has faded
       float br = ring * arcs * amp * (0.25 + 1.3 * fil * fil + 0.5 * c);
       if (kind == 4) ha += br; else o3 += br;

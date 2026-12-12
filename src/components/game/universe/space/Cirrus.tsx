@@ -91,6 +91,8 @@ precision highp float;
 #else
 precision mediump float;
 #endif
+// x², exact on every GPU: pow(x, 2.0) is undefined for x < 0 (NaN, drawn white, on some phones)
+float sq(float x) { return x * x; }
 varying vec2 vSky;
 uniform float uFreq;
 uniform vec2 uSeed;
@@ -139,10 +141,10 @@ void main() {
 
   // Where there's cirrus at all: patchy at high latitude, fuller toward the plane
   float cover = smoothstep(0.36, 0.68, fbm(vSky * uFreq * 0.22 + uSeed * 0.3 + 40.0, fp * 0.22));
-  float plane = exp(-pow(bd / 22.0, 2.0));
+  float plane = exp(-sq(bd / 22.0));
   // MBM 53–55 (Pegasus, l ≈ 90°, b ≈ −35°) and the Cepheus flare (l ≈ 110°, b ≈ +15°)
-  float mbm = exp(-(pow((ld - 90.0) / 9.0, 2.0) + pow((bd + 35.0) / 7.0, 2.0)));
-  float flare = exp(-(pow((ld - 110.0) / 14.0, 2.0) + pow((bd - 15.0) / 8.0, 2.0)));
+  float mbm = exp(-(sq((ld - 90.0) / 9.0) + sq((bd + 35.0) / 7.0)));
+  float flare = exp(-(sq((ld - 110.0) / 14.0) + sq((bd - 15.0) / 8.0)));
   float amount = clamp(0.4 * cover + 0.25 * plane * (0.3 + cover) + 0.8 * (mbm + flare) * (0.5 + cover), 0.0, 1.1);
 
   float dens = smoothstep(0.32, 0.80, f) * amount;

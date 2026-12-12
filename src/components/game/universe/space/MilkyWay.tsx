@@ -63,6 +63,8 @@ precision highp float;
 #else
 precision mediump float;
 #endif
+// x², exact on every GPU: pow(x, 2.0) is undefined for x < 0 (NaN, drawn white, on some phones)
+float sq(float x) { return x * x; }
 varying vec2 vSky;
 
 const float D2R = 0.01745329;
@@ -91,19 +93,19 @@ void main() {
   vec3 g = vec3(cos(b) * cos(l), cos(b) * sin(l), sin(b));
 
   // The band: thin bright core in a broad glow, brighter toward the centre
-  float centre = 0.35 + 0.65 * exp(-pow(lc / 1.3, 2.0));
+  float centre = 0.35 + 0.65 * exp(-sq(lc / 1.3));
   float clumps = fbm3(g * 7.0);
   float fine = fbm3(g * 24.0 + 4.0);
-  float core = exp(-pow(bd / 4.5, 2.0));
-  float broad = exp(-pow(bd / 14.0, 2.0));
+  float core = exp(-sq(bd / 4.5));
+  float broad = exp(-sq(bd / 14.0));
   float glow = (0.75 * core * (0.4 + 1.1 * clumps) + 0.35 * broad * (0.6 + 0.6 * clumps)) * centre;
   glow *= 0.75 + 0.5 * fine;
 
   // Dust: dark filamentary lanes hugging the plane, and the Great Rift
   // (a dark lane just above the plane from Aquila to Cygnus, l ≈ 20…80°)
   float ridge = 1.0 - abs(fbm3(g * 11.0 + 7.0) * 2.0 - 1.0);
-  float dust = smoothstep(0.55, 0.9, ridge) * exp(-pow(bd / 7.0, 2.0));
-  float rift = exp(-pow((bd - 1.5) / 3.0, 2.0)) * smoothstep(12.0, 28.0, ld) * (1.0 - smoothstep(70.0, 88.0, ld));
+  float dust = smoothstep(0.55, 0.9, ridge) * exp(-sq(bd / 7.0));
+  float rift = exp(-sq((bd - 1.5) / 3.0)) * smoothstep(12.0, 28.0, ld) * (1.0 - smoothstep(70.0, 88.0, ld));
   rift *= 0.55 + 0.6 * fbm3(g * 14.0 + 2.0);
   float dim = clamp(dust * 0.8 + rift, 0.0, 0.92);
   glow *= 1.0 - dim;

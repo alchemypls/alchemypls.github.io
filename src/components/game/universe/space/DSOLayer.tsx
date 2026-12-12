@@ -259,14 +259,16 @@ void main() {
 
 const FRAG_PN = /* glsl */ `
 ${HEADER}
+// x², exact on every GPU: pow(x, 2.0) is undefined for x < 0 (NaN, drawn white, on some phones)
+float sq(float x) { return x * x; }
 void main() {
   vec2 a = axes(vP, uPA);
   vec2 s = vP * 5.0 + uSeed;
   float n = fbm(s);
   float r = length(vec2(a.x, a.y / 0.8)) + (n - 0.5) * 0.25;
-  float shell = exp(-pow((r - 0.75) / 0.18, 2.0));
+  float shell = exp(-sq((r - 0.75) / 0.18));
   // Bipolar lobes along the long axis, pinched at the waist
-  float lobes = exp(-pow(abs(a.x) - 0.45, 2.0) * 9.0) * exp(-a.y * a.y * 5.0) * smoothstep(0.0, 0.3, abs(a.x));
+  float lobes = exp(-sq(abs(a.x) - 0.45) * 9.0) * exp(-a.y * a.y * 5.0) * smoothstep(0.0, 0.3, abs(a.x));
   float core = exp(-r * r * 6.0);
   vec3 rgb = vec3(0.95, 0.3, 0.38) * (shell * 0.9 + lobes * 0.4) * (0.6 + 0.8 * n)
            + vec3(0.25, 0.85, 0.8) * (core * 0.9 + lobes * 0.6);
@@ -279,6 +281,8 @@ void main() {
 
 const FRAG_SNR = /* glsl */ `
 ${HEADER}
+// x², exact on every GPU: pow(x, 2.0) is undefined for x < 0 (NaN, drawn white, on some phones)
+float sq(float x) { return x * x; }
 void main() {
   vec2 a = axes(vP, uPA);
   vec2 d = vec2(a.x, a.y / max(0.3, uAxisRatio));
@@ -287,7 +291,7 @@ void main() {
   float r = length(d) + (warp - 0.5) * 0.3;
   float env = exp(-r * r * 2.2);
   float fil = ridged(s * 1.5 + warp * 2.0);
-  vec3 rgb = vec3(0.95, 0.45, 0.2) * env * pow(fil, 2.0) * 1.3
+  vec3 rgb = vec3(0.95, 0.45, 0.2) * env * sq(fil) * 1.3
            + vec3(0.45, 0.65, 1.0) * exp(-r * r * 4.0) * 0.45;
   float fade = 1.0 - smoothstep(1.1, 1.5, length(vP));
   emit(tone(rgb) * fade);
