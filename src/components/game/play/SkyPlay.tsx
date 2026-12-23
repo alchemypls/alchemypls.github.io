@@ -461,13 +461,13 @@ export default function SkyPlay({ nodes, features, dsos = [], field, layers, onR
     }
   }), []);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const g = game.current;
     if (!g.ready || !sky) return;
     const store = useSurveyStore.getState();
     const playing = store.isGameActive;
     const w = g.world, f = w.flight;
-    const cam = camera as THREE.PerspectiveCamera;
+    const cam = state.camera as THREE.PerspectiveCamera;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
 
     // ── The orb stick: its presses (button 1 ties the silk, again lets go;

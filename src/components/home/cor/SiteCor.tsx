@@ -132,6 +132,13 @@ export default function SiteCor() {
   const [said, setSaid] = useState("");
   const [typed, setTyped] = useState({ key: -1, n: 0 });
   if (say && say.text !== said) setSaid(say.text);
+  // Her line goes when she leaves, and a tour's line when the tour ends (set while rendering, not in an effect)
+  const [was, setWas] = useState({ active, stop });
+  if (was.active !== active || was.stop !== stop) {
+    setWas({ active, stop });
+    if (!active) setSay(null);
+    else if (stop === null && say?.tour) setSay(null);
+  }
 
   // Her body and plans, outside React (one rAF loop)
   const me = useRef({
@@ -255,7 +262,6 @@ export default function SiteCor() {
       me.current.arrived = false;
       me.current.flight = null;
       me.current.perch = null;
-      setSay(null);
       return;
     }
     // She beams in just off the orb's upper left (fx/beam, as the moth does), a beat after him, and
@@ -317,18 +323,11 @@ export default function SiteCor() {
     const t = window.setTimeout(() => setSay(null), Math.min(9000, Math.max(4000, say.text.length * 60)));
     return () => clearTimeout(t);
   }, [say]);
-  useEffect(() => {
-    if (stop === null) setSay((s) => (s?.tour ? null : s));
-  }, [stop]);
 
   // The typewriter (calm: whole)
-  const n = say ? (typed.key === say.key ? typed.n : 0) : 0;
+  const n = !say ? 0 : prefersReducedMotion() ? say.text.length : typed.key === say.key ? typed.n : 0;
   useEffect(() => {
-    if (!say) return;
-    if (prefersReducedMotion()) {
-      setTyped({ key: say.key, n: say.text.length });
-      return;
-    }
+    if (!say || prefersReducedMotion()) return;
     const id = window.setInterval(() => {
       setTyped((t) => {
         const cur = t.key === say.key ? t.n : 0;
