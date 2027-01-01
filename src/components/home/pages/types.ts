@@ -18,6 +18,12 @@ export interface Entry {
   body?: string;
   tags?: string[];
   links?: { label: string; href: string }[];
+  /**
+   * Projects: show the entry as three tiles (About: body, tags and links;
+   * PDF; Clip). Paths under public/, e.g. /projects/alchemy-lab/clip.mp4;
+   * a file left out shows a placeholder.
+   */
+  tiles?: { pdf?: string; shot?: string; clip?: string };
 }
 
 /** A section's content; its id, rail label, title and layout live in home/sections.ts. */
