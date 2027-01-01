@@ -11,7 +11,8 @@ import { useOpening } from '@/components/home/opening/openingStore';
 import SiteCor from '@/components/home/cor/SiteCor';
 import { useSurveyStore } from '@/store/surveyStore';
 import { useEffect } from 'react';
-import { initSound } from '@/components/shared/lib/sound';
+import { initSound, loadSavedMute } from '@/components/shared/lib/sound';
+import { loadSavedHush } from '@/components/shared/lib/corMenu';
 
 const Scene = dynamic(() => import('@/components/game/Scene'), { ssr: false });
 
@@ -19,8 +20,13 @@ export default function Home() {
   const isGameActive = useSurveyStore((state) => state.isGameActive);
   // No WebGL (the Opening checks): no sky to mount, the site shows on the void
   const noSky = useOpening((s) => s.noSky);
-  // Sound wakes on the visitor's first click or key (browsers hold it till then)
-  useEffect(() => initSound(), []);
+  // Sound wakes on the visitor's first click or key (browsers hold it till then).
+  // The saved mute and hush are read here, after the first draw (hydration)
+  useEffect(() => {
+    loadSavedMute();
+    loadSavedHush();
+    initSound();
+  }, []);
 
   return (
     // Calm: framer-motion follows the visitor's reduced-motion setting everywhere

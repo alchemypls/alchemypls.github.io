@@ -55,13 +55,19 @@ interface CorMenuState {
   skipTour: () => void;
 }
 
+/** Read the hush saved on an earlier visit (once the page has loaded: Home's effect). */
+export function loadSavedHush() {
+  useCorMenu.setState({ hushed: loadJson(HUSH_KEY) === true });
+}
+
 /** How long Nearby's rings stay up (ms). */
 export const NEARBY_MS = 6000;
 
 export const useCorMenu = create<CorMenuState>((set, get) => ({
   open: false,
   setOpen: (open) => set({ open }),
-  hushed: loadJson(HUSH_KEY) === true,
+  // Off until the page has loaded (loadSavedHush), like the mute
+  hushed: false,
   toggleHush: () => {
     const hushed = !get().hushed;
     saveJson(HUSH_KEY, hushed);
