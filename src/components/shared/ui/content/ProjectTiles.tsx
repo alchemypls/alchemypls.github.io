@@ -83,6 +83,7 @@ export function ProjectTiles({ entry, about }: { entry: Entry; about: ReactNode 
           upright={upright(t)}
           onToggle={() => toggle(t)}
           title={entry.title}
+          noPdf={!files.pdf && !!files.shot}
         >
           {/* Shut, the text is cut off (a tap opens the tile); open, it scrolls only if it must */}
           {t === "about" && (
@@ -91,7 +92,7 @@ export function ProjectTiles({ entry, about }: { entry: Entry; about: ReactNode 
             </div>
           )}
           {t === "pdf" && <PdfTile pdf={files.pdf} shot={files.shot} title={entry.title} live={wide && open === "pdf"} />}
-          {t === "clip" && <ClipTile clip={files.clip} poster={files.shot} />}
+          {t === "clip" && <ClipTile clip={files.clip} poster={files.poster} />}
         </TileBox>
       ))}
     </div>
@@ -115,7 +116,9 @@ function useFitHeight() {
     // much room there is: the window it sits in (Layout's data-fit) does
     const win = grid.closest<HTMLElement>("[data-fit]");
     const measure = () => {
-      const row = grid.closest("[role=region]")?.previousElementSibling;
+      // Below 1280: the accordion region under the project's row (not any
+      // role=region: the Detail's scroll box takes that role when it overflows)
+      const row = grid.closest("[data-row-detail]")?.previousElementSibling;
       const g = grid.getBoundingClientRect().top;
       let room: number;
       if (row) room = box.clientHeight - (g - row.getBoundingClientRect().top);
@@ -143,6 +146,7 @@ function TileBox({
   upright,
   onToggle,
   title,
+  noPdf = false,
   children,
 }: {
   tile: Tile;
@@ -151,9 +155,11 @@ function TileBox({
   upright: boolean;
   onToggle: () => void;
   title: string;
+  /** The PDF tile holds only a picture: it's labelled Image */
+  noPdf?: boolean;
   children: ReactNode;
 }) {
-  const label = LABEL[tile];
+  const label = LABEL[tile] === "PDF" && noPdf ? "Image" : LABEL[tile];
   return (
     <section
       aria-label={`${title}: ${label}`}
@@ -225,7 +231,7 @@ function PdfTile({ pdf, shot, title, live }: { pdf?: string; shot?: string; titl
       <div className="h-full">
         {shot ? (
           // eslint-disable-next-line @next/next/no-img-element -- static export: no image optimiser
-          <img src={shot} alt={`${title}: the PDF's first page`} className="h-full w-full object-cover object-top" loading="lazy" />
+          <img src={shot} alt={pdf ? `${title}: the PDF's first page` : `${title}: an image`} className="h-full w-full object-cover object-top" loading="lazy" />
         ) : (
           <Placeholder>Screenshot coming</Placeholder>
         )}

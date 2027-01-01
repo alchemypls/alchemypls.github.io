@@ -21,9 +21,10 @@ export interface Entry {
   /**
    * Projects: show the entry as three tiles (About: body, tags and links;
    * PDF; Clip). Paths under public/, e.g. /projects/alchemy-lab/clip.mp4;
-   * a file left out shows a placeholder.
+   * shot: the PDF tile's picture (phones, or no PDF); poster: the clip's
+   * still until it plays. A file left out shows a placeholder.
    */
-  tiles?: { pdf?: string; shot?: string; clip?: string };
+  tiles?: { pdf?: string; shot?: string; clip?: string; poster?: string };
 }
 
 /** A section's content; its id, rail label, title and layout live in home/sections.ts. */
