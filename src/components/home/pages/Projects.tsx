@@ -1,7 +1,8 @@
 import type { Entry, SectionConfig } from "./types";
 
 // Links and eyebrows from the owner (2026-11-25)
-const PROJECTS: { name: string; eyebrow: string; description: string; tech: string; repo?: string }[] = [
+// Each gets the three tiles (Entry.tiles); files under public/projects/<slug>/ once the owner sends them
+const PROJECTS: { name: string; eyebrow: string; description: string; tech: string; repo?: string; tiles?: Entry["tiles"] }[] = [
   {
     name: "Housing Application Assistant",
     eyebrow: "Ollama Powered Application Assistant",
@@ -34,6 +35,7 @@ const ENTRIES: Entry[] = PROJECTS.map((p) => {
   return {
     eyebrow: p.eyebrow, title: p.name, meta: tags.join(" · "), body: p.description, tags,
     ...(p.repo ? { links: [{ label: "Repo", href: p.repo }] } : {}),
+    tiles: p.tiles ?? {},
   };
 });
 

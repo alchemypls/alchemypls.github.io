@@ -19,7 +19,8 @@ import { useSectionStore } from "@/components/home/sectionNav";
  * The content column (Layouts). Three layouts, picked per section in SECTIONS:
  * - readout (About, Skills): one 540 Frame.
  * - menu-detail (Work, Projects, Open Source): the intro Frame, then from 1280
- *   wide the Menu list (280) and its alive Detail (460) side by side with a gold
+ *   wide the Menu list (280) and its alive Detail (460; Projects 720, for its
+ *   tiles) side by side with a gold
  *   leader; below 1280 one Frame whose selected row opens in place.
  * - launch (Play): one Frame with the quick guide (wider from desktop: its
  *   steps go four across); the info readout carries the title and PLAY.
@@ -157,10 +158,10 @@ export default function ContentLayout({ activeSection }: { activeSection: Sectio
         {/* The second window: the Menu list and its Detail */}
         <AnimatePresence initial={false}>
           {hasMenu && (
-            <motion.div key="menu" ref={menuRef} {...appear} className="flex min-h-0 w-full flex-1 justify-center">
+            <motion.div key="menu" ref={menuRef} {...appear} data-fit="" className="flex min-h-0 w-full flex-1 justify-center">
               {wide ? (
                 /* From 1280: Menu list + Detail side by side, joined by a gold leader */
-                <div className="grid min-h-0 grid-cols-[280px_460px] grid-rows-[minmax(0,1fr)] items-start gap-5">
+                <div className={`grid min-h-0 ${bId === "projects" ? "grid-cols-[280px_720px]" : "grid-cols-[280px_460px]"} grid-rows-[minmax(0,1fr)] items-start gap-5`}>
                   <MenuList
                     entries={entries}
                     selected={selected}
