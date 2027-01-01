@@ -56,9 +56,11 @@ export function MenuList({
   // Accordion: a project row tapped again shuts its tiles (it stays selected);
   // selecting another entry, here or from the orb stick, opens that one
   const [shutAt, setShutAt] = useState<number | null>(null);
-  const [seen, setSeen] = useState(selected);
-  if (seen !== selected) {
-    setSeen(selected);
+  // (the list is reused across sections: a new section or entry clears it)
+  const at = `${idBase}:${selected}`;
+  const [seen, setSeen] = useState(at);
+  if (seen !== at) {
+    setSeen(at);
     setShutAt(null);
   }
 
