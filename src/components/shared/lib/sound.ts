@@ -61,7 +61,9 @@ interface SoundState {
 }
 
 export const useSound = create<SoundState>((set, get) => ({
-  muted: loadJson(MUTE_KEY) === true,
+  // Off until the page has loaded (loadSavedMute): the server can't read the
+  // saved setting, and the first draw must match what it sent
+  muted: false,
   toggleMute: () => {
     const muted = !get().muted;
     saveJson(MUTE_KEY, muted);
@@ -116,6 +118,11 @@ function wake() {
 
 let listening = false;
 /** Wake the audio on the visitor's first click or key (call once, from the page). */
+/** Read the mute saved on an earlier visit (once the page has loaded: Home's effect). */
+export function loadSavedMute() {
+  useSound.setState({ muted: loadJson(MUTE_KEY) === true });
+}
+
 export function initSound() {
   if (listening || typeof window === "undefined") return;
   listening = true;
