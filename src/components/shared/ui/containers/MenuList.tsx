@@ -151,6 +151,7 @@ export function MenuList({
                       key={regionId}
                       id={regionId}
                       role="region"
+                      data-row-detail=""
                       aria-labelledby={`${idBase}-tab-${i}`}
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1, transition: { duration: DUR.enter, ease: EASE.standard } }}
